@@ -147,6 +147,7 @@ kbd{display:inline-block;min-width:22px;padding:1px 5px;border-radius:5px;backgr
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="models.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -154,19 +155,19 @@ const PI=Math.PI,TAU=PI*2,clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,r
 
 /* ===== LUTADORES: edite aqui cores, nomes e atributos ===== */
 const ROSTER=[
- {id:'benny',nome:'B3NNY 44',tit:'Rápido e cacheado',cor:'#ffd21f',desc:'Magrinho e ligeiro. Na ULT vira o BENNET forte: maior, bate mais e não se abala com golpe fraco.',esp:'Rajada 44',ult:'Modo Bennet',
-  pele:0x8a5534,cab:0x1a120b,cabelo:'cachos',camisa:0xffd21f,calca:0x1d4ed8,sapato:0xf4f4f4,shorts:1,regata:1,num:'44',magro:1,vel:1.2,pow:.95,hp:950},
+ {id:'benny',nome:'B3NNY 44',tit:'Rápido e cacheado',cor:'#ffd21f',desc:'Magrinho e ligeiro. Na ULT vira o BENNET: um monstro de músculos que bate mais e não se abala com golpe fraco.',esp:'Rajada 44',ult:'Modo Bennet',
+  pele:0x8a5534,cab:0x1a120b,cabelo:'cachos',camisa:0xffd21f,calca:0x1d4ed8,sapato:0xf4f4f4,shorts:1,regata:1,num:'44',magro:1,alt:'bennet',vit:'flex',vel:1.2,pow:.95,hp:950},
  {id:'geraldo',nome:'GERALDO',tit:'Peso-pesado',cor:'#cfc6b4',desc:'Lento, mas cada golpe pesa. Arremessa o chinelo e faz a terra tremer.',esp:'Chinelada',ult:'Terremoto',
   pele:0xc98b5e,cab:0x2a1d14,cabelo:'curto',camisa:0xf2f2f2,calca:0x8a6a3a,sapato:0x2563eb,shorts:1,regata:1,gordo:1,chinelo:1,hw:.5,vel:.8,pow:1.25,hp:1150},
- {id:'stef',nome:'STEF',tit:'Mestre da capoeira',cor:'#13b5a5',desc:'Ginga de capoeira: chute giratório e uma roda que não acaba mais.',esp:'Meia-Lua',ult:'Roda de Capoeira',
+ {id:'stef',nome:'STEF',tit:'Mestra da capoeira',cor:'#13b5a5',desc:'Ginga de capoeira: chute giratório e uma roda que não acaba mais.',esp:'Meia-Lua',ult:'Roda de Capoeira',
   pele:0xb7794f,cab:0x3a2416,cabelo:'rabo',camisa:0x13b5a5,calca:0xf5f5f5,cinto:0xffd21f,vel:1.08,pow:1,hp:1000},
  {id:'cavalo',nome:'CAVALO',tit:'Coice de respeito',cor:'#d62828',desc:'Forte e bruto. O coice joga longe e o galope atropela.',esp:'Coice',ult:'Galope Furioso',
   pele:0x7a4a2a,cab:0x161010,cavalo:1,camisa:0xd62828,calca:0x2b3a67,sapato:0x3b2a1a,regata:1,casco:1,hw:.36,esc:1.08,vel:.95,pow:1.15,hp:1050},
- {id:'neex',nome:'NEEX',tit:'Glitch ninja',cor:'#7c3aed',desc:'Some e aparece nas suas costas. A ULT dá lag no adversário.',esp:'Lag',ult:'Ping 999',
+ {id:'neex',nome:'NEEX',tit:'Rei do lag',cor:'#7c3aed',desc:'Sempre sorrindo, some e aparece nas suas costas. A ULT dá lag no adversário.',esp:'Lag',ult:'Ping 999',
   pele:0xd8a47c,cab:0x111111,cabelo:'capuz',camisa:0x3b1d6e,calca:0x141414,sapato:0x39ff88,manga:1,olhos:0x39ff88,vel:1.15,pow:.95,hp:950},
  {id:'doolzita',nome:'DOOLZITA',tit:'Estrela do giro',cor:'#ff4fa3',desc:'Gira feito pião e faz chover estrelas na cabeça do adversário.',esp:'Pirueta',ult:'Chuva de Estrelas',
   pele:0xe2ad8c,cab:0x2b1712,cabelo:'coque',laco:0xff4fa3,camisa:0xff4fa3,calca:0x8b5cf6,sapato:0xffffff,esc:.95,vel:1.12,pow:.95,hp:950},
- {id:'davi',nome:'DAVI ANGEL',tit:'Asas divinas',cor:'#f5d76e',desc:'Pulo duplo com as asas, penas de longe e um raio do céu na ULT.',esp:'Penas Divinas',ult:'Julgamento Celestial',
+ {id:'davi',nome:'DAVI ANGEL',tit:'Asas divinas',cor:'#f5d76e',desc:'Barbudo de asas: pulo duplo, penas de longe e um raio do céu na ULT.',esp:'Penas Divinas',ult:'Julgamento Celestial',
   pele:0xc88d63,cab:0xa0692e,cabelo:'liso',camisa:0xfafafa,calca:0xeeeeee,sapato:0xe9b949,cinto:0xe9b949,asas:1,aureola:1,vel:1,pow:1,hp:1000},
 ];
 
@@ -192,8 +193,43 @@ const toon=(c,e)=>{const m=new THREE.MeshToonMaterial({color:c,gradientMap:grad}
 function addM(g,m,p,x=0,y=0,z=0,ol=1.08){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;p.add(o);if(ol){const q=new THREE.Mesh(g,OL);q.scale.setScalar(ol);o.add(q);}return o;}
 const starG=(()=>{const s=new THREE.Shape();for(let i=0;i<10;i++){const r=i%2?.12:.3,a=i/10*TAU+PI/2;i?s.lineTo(Math.cos(a)*r,Math.sin(a)*r):s.moveTo(Math.cos(a)*r,Math.sin(a)*r);}const g=new THREE.ExtrudeGeometry(s,{depth:.08,bevelEnabled:false});g.center();return g;})();
 
-/* ===== MODELOS (feitos com formas simples) ===== */
+/* ===== BONECOS FEITOS NO BLENDER (models.js, gerado por blender/gerar_modelos.py) ===== */
+const MD=(window.TRETA_MODELS||{}).chars||{},EYE0=toon(0);
+const OLM=new THREE.MeshBasicMaterial({color:0x0d0d12,side:THREE.BackSide});
+OLM.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n\tvec3 oN=normalize(normalMatrix*normal);mvPosition.xy+=oN.xy*.013;mvPosition.z-=.03;gl_Position=projectionMatrix*mvPosition;');};
+const b64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer;};
+const mdlGeo=(id,pn)=>gg('M'+id+pn,()=>{
+  const d=MD[id].parts[pn],g=new THREE.BufferGeometry(),q=new Int16Array(b64(d.p)),P=new Float32Array(q.length),I=new Uint16Array(b64(d.i));
+  for(let i=0;i<q.length;i++)P[i]=q[i]/16384;
+  const pa=new THREE.BufferAttribute(P,3),na=new THREE.BufferAttribute(new Int8Array(b64(d.q)),3,true);
+  g.setAttribute('position',pa);g.setAttribute('normal',na);g.setAttribute('color',new THREE.BufferAttribute(new Uint8Array(b64(d.c)),3,true));g.setIndex(new THREE.BufferAttribute(I,1));
+  const o=new THREE.BufferGeometry();o.setAttribute('position',pa);o.setAttribute('normal',na);o.setIndex(new THREE.BufferAttribute(I.subarray(0,d.m),1));
+  g.computeBoundingSphere();o.boundingSphere=g.boundingSphere;g.userData.ol=o;return g;});
+function skApply(J,k){
+  J.hipY=k.hipY;J.head.position.y=k.ny;
+  for(let i=0;i<2;i++){const s=i?-1:1;J.sh[i].position.set(s*k.sx,k.sy,0);J.el[i].position.y=-k.ual;J.hp[i].position.set(s*k.hx,-.02,0);J.kn[i].position.y=-k.tl;}
+}
+function buildMdl(c){
+  const mats=[],root=new THREE.Group(),body=new THREE.Group();root.add(body);body.scale.setScalar(c.esc||1);
+  const mm=new THREE.MeshToonMaterial({vertexColors:true,gradientMap:grad});mm.userData.e=0;mats.push(mm);
+  const grp=p=>{const g=new THREE.Group();p.add(g);return g;};
+  const hips=grp(body),chest=grp(hips),head=grp(chest);head.scale.setScalar(1.15);
+  const J={root,body,mats,hips,chest,head,eye:EYE0,mdl:1,sh:[],el:[],hp:[],kn:[]};
+  for(let i=0;i<2;i++){J.sh.push(grp(chest));J.el.push(grp(J.sh[i]));J.hp.push(grp(hips));J.kn.push(grp(J.hp[i]));}
+  const M=(id,pn,par,mir,L)=>{const g=mdlGeo(id,pn),o=new THREE.Mesh(g,mm);o.castShadow=true;if(mir)o.scale.x=-1;o.add(new THREE.Mesh(g.userData.ol,OLM));par.add(o);if(L)L.push(o);return o;};
+  const put=id=>{const L=[];M(id,'pelvis',hips,0,L);M(id,'torso',chest,0,L);M(id,'head',head,0,L);
+    for(let i=0;i<2;i++){M(id,'uarm',J.sh[i],i,L);M(id,'farm',J.el[i],i,L);M(id,'thigh',J.hp[i],i,L);M(id,'shin',J.kn[i],i,L);}return L;};
+  J.setA=put(c.id);J.skA=MD[c.id].sk;
+  if(c.alt&&MD[c.alt]){J.setB=put(c.alt);J.skB=MD[c.alt].sk;J.setB.forEach(o=>o.visible=false);}
+  const k=J.skA;skApply(J,k);
+  if(k.wx!=null){J.wings=[];for(let i=0;i<2;i++){const w=grp(chest),s=i?-1:1;w.position.set(s*k.wx,k.wy,k.wz);M(c.id,'wing',w,i);w.rotation.y=s*.35;J.wings.push(w);}}
+  if(k.halo){const hm=new THREE.MeshBasicMaterial({color:0xffe066});mats.push(hm);const h=new THREE.Mesh(gg('halo',()=>new THREE.TorusGeometry(.16,.024,8,28)),hm);h.rotation.x=PI/2;h.position.y=J.haloY=k.halo;head.add(h);J.halo=h;}
+  return J;
+}
+
+/* ===== MODELOS SIMPLES (reserva, se o models.js não carregar) ===== */
 function buildChar(c){
+  if(MD[c.id])return buildMdl(c);
   const mc={},mats=[];
   const mt=(col,e)=>{const k=col+'_'+(e||0);if(!mc[k]){mc[k]=toon(col,e);mats.push(mc[k]);}return mc[k];};
   const root=new THREE.Group(),body=new THREE.Group();root.add(body);body.scale.setScalar(c.esc||1);
@@ -283,6 +319,7 @@ function buildChar(c){
 }
 function setMusc(F,m){
   const J=F.J;F.musc=m;F.sz=(F.c.esc||1)*(1+.28*m);J.body.scale.setScalar(F.sz);
+  if(J.mdl){const b=!!J.setB&&m>=.5;if(b!==!!J.isB){J.isB=b;J.setA.forEach(o=>o.visible=!b);J.setB.forEach(o=>o.visible=b);skApply(J,b?J.skB:J.skA);}return;}
   J.torso.scale.set(J.tB.x*(1+.6*m),J.tB.y*(1+.06*m),J.tB.z*(1+.5*m));
   J.ua.forEach(u=>u.scale.set(1+.95*m,1+.08*m,1+.95*m));J.fa.forEach(u=>u.scale.set(1+.75*m,1,1+.75*m));
   J.th.forEach(u=>u.scale.set(1+.55*m,1,1+.55*m));J.sn.forEach(u=>u.scale.set(1+.45*m,1,1+.45*m));
@@ -309,6 +346,7 @@ const P0={guarda:GU,agach:AG,
  defesa:{...GU,cx:.22,cy:.15,hx:.25,hy:-.1,aRx:-1.35,aRz:-.3,eR:-2.5,aLx:-1.25,aLz:-.2,eL:-2.5},
  defbaixa:{...AG,hx:.2,aRx:-1.35,aRz:-.3,eR:-2.5,aLx:-1.25,aLz:-.2,eL:-2.5},
  caido:{bx:-1.5,hx:-.3,aRx:-2.6,aRz:.45,aLx:-2.6,aLz:.45,eR:-.3,eL:-.3,lRx:-.1,kR:.25,lLx:.12,kL:.35},
+ flex:{y:-.03,cx:-.06,hx:-.18,aLx:-1.57,aLz:1.35,eL:-1.95,aRx:-1.57,aRz:1.35,eR:-1.95,lLx:.06,lRx:-.06,lLz:.2,lRz:.2,kL:.1,kR:.1},
  vitoria:{cx:-.1,hx:-.35,aRx:-3,aRz:.15,eR:-.3,aLx:-.25,aLz:.6,eL:-1.7,lRx:-.12,lLx:.12,lRz:.1,lLz:.1},
  poder:{y:-.15,cx:-.3,hx:-.45,aRx:-.5,aRz:1.3,eR:-.5,aLx:-.5,aLz:1.3,eL:-.5,lRx:-.3,lRz:.3,kR:.4,lLx:.3,lLz:.3,kL:.4},
  parrem:{...GU,cy:-.6,cx:-.1,aRx:-2.8,aRz:.3,eR:-1.3,aLx:-1,eL:-.6},
@@ -665,7 +703,7 @@ function animF(F){
   else if(F.st==='hit'||F.st==='lock')nm='dano';
   else if(F.st==='block')nm=F.crouch?'defbaixa':'defesa';
   else if(F.st==='down'||F.st==='ko')nm='caido';
-  else if(F.st==='win')nm='vitoria';
+  else if(F.st==='win')nm=F.c.vit||'vitoria';
   else if(F.air)nm='pulo';
   else if(F.st==='crouch')nm='agach';
   tg.set(PA[nm]);
@@ -678,10 +716,10 @@ function animF(F){
   J.sh[0].rotation.set(p[6],0,p[7]);J.el[0].rotation.x=p[8];J.sh[1].rotation.set(p[9],0,-p[10]);J.el[1].rotation.x=p[11];
   J.hp[0].rotation.set(p[12],0,p[13]);J.kn[0].rotation.x=p[14];J.hp[1].rotation.set(p[15],0,-p[16]);J.kn[1].rotation.x=p[17];
   J.body.rotation.x=p[18];J.body.position.y=Math.abs(Math.sin(p[18]))*.18*F.sz;
-  F.ry+=(F.face*(PI/2-.38)-F.ry)*.3;
+  F.ry+=(F.face*(nm==='vitoria'||nm==='flex'?.6:PI/2-.38)-F.ry)*.3;
   J.root.rotation.y=F.ry+p[19]+F.spinA;J.root.position.set(F.x,F.y,0);J.root.visible=!F.hide;
   if(J.wings){const a=Math.sin(T*(F.air?.35:.1))*(F.air?.5:.2);J.wings[0].rotation.y=.35+a;J.wings[1].rotation.y=-.35-a;}
-  if(J.halo)J.halo.position.y=.66+Math.sin(T*.06)*.02;
+  if(J.halo)J.halo.position.y=(J.haloY||.66)+Math.sin(T*.06)*.02;
   const fl=F.flash>0;
   if(fl!==F.flOn||fl){F.flOn=fl;for(const m of J.mats)if(m.emissive)m.emissive.setHex(fl?(F.flashC||0x777777):m.userData.e);if(!fl&&F.musc>.5)J.eye.emissive.setHex(0xffd21f);}
   if(F.flash>0)F.flash--;
@@ -790,7 +828,7 @@ function setPrev(s,i){
   if(i<0){if(cur){removeFighter(cur);prev[s]=null;}return;}
   if(cur&&cur.c===ROSTER[i])return;
   if(cur)removeFighter(cur);
-  const F=prev[s]=makeFighter(ROSTER[i],s?1.35:-1.35,s?-1:1);F.forcePose='vitoria';F.fpT=50;
+  const F=prev[s]=makeFighter(ROSTER[i],s?1.35:-1.35,s?-1:1);F.forcePose=F.c.vit||'vitoria';F.fpT=50;
 }
 function updSel(){
   const c=ROSTER[G.hov],st=(v,a,b)=>'■'.repeat(Math.round(clamp((v-a)/(b-a)*4+1,1,5))).padEnd(5,'□');

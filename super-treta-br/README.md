@@ -16,6 +16,8 @@ Jogo de luta 3D rápido para o navegador, no clima de torneio noturno. Abra o `i
   - **Joseph:** Rajada Dourada (o lutador dourado soca por ele) e Facas. ULT: ZA WARUDO (o tempo para, as facas cercam o adversário e caem juntas quando o tempo volta).
   - **Nexus, o pug fofinho:** Olhar Pidão (encanta: o adversário fica sem bater) e Barrigada. ULT: Fofura Extrema (5 s sem conseguir bater e chuva de coração).
 - **Visual de torneio:** todos usam roupa de luta (faixas nas mãos, faixa na cintura com aba, caneleiras, braçadeiras, ombreira) e guarda alta, no estilo dos jogos de luta clássicos.
+- **Acabamento dos bonecos:** punho fechado com dedos e nós dos dedos, dobras de pano nas calças e mangas compridas e sombra "pintada" nos cantos (axila, pescoço, dobras), gravada em cada vértice pelo script.
+- **Chapa giratória (capoeira):** frente + chute faz todo mundo girar o corpo e acertar um chute pra trás que derruba. As poses vieram de uma animação de capoeira usada só como referência (nenhum modelo ou animação de fora vai junto com o jogo).
 - **Modos:** jogo rápido, 1 jogador contra a CPU (3 dificuldades) e 2 jogadores no mesmo teclado. Celular com botões na tela e controle de videogame também funcionam.
 - **Personalizar:** nomes, textos e atributos ficam na lista `ROSTER`; os golpes ficam em `SPEC` (especiais) e `ULT`.
 - **Bonecos 3D:** cada personagem é uma malha humana só, com esqueleto, feita pelo script `blender/gerar_modelos.py`. Ele monta o corpo com formas suaves (campo de distância), gera a malha, limpa e simplifica no Blender e grava o `models.js` (deixe ele ao lado do `index.html`).

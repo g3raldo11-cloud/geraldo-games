@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Super Treta BR</title>
-<meta name="claude:search" content="Jogo de luta 3D rápido no navegador, no clima de torneio noturno, com doze lutadores modelados no Blender (gente com faixas e roupa de luta, um pato e um pug), poderes especiais e ultimates, como parar o tempo e pausar o vídeo. Dá para jogar contra o computador ou com um amigo no mesmo teclado, e com botões de toque no celular. Arena no calçadão de Copacabana à noite, com tochas e lua, e menus em preto, ouro e vermelho.">
+<meta name="claude:search" content="Jogo de luta 3D rápido no navegador, no clima de torneio noturno, com doze lutadores modelados no Blender (gente com faixas e roupa de luta, um pato e um pug), poderes especiais e ultimates, como parar o tempo e pausar o vídeo, e uma chapa giratória de capoeira para todos. Dá para jogar contra o computador ou com um amigo no mesmo teclado, e com botões de toque no celular. Arena no calçadão de Copacabana à noite, com tochas e lua, e menus em preto, ouro e vermelho.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -143,7 +143,7 @@ body.tp #sky,body.tp #cv{filter:grayscale(1) brightness(.6)}
   <div class="keys">
     <div><b>1 jogador</b>Andar <kbd>A</kbd><kbd>D</kbd> pular <kbd>W</kbd> agachar <kbd>S</kbd> (ou setas)<br>Soco <kbd>J</kbd> Chute <kbd>K</kbd> Especial <kbd>L</kbd> ULT <kbd>I</kbd><br>Também vale <kbd>F</kbd><kbd>G</kbd><kbd>H</kbd><kbd>T</kbd>. Pausa <kbd>Esc</kbd></div>
     <div><b>2 jogadores</b>J1: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> + <kbd>F</kbd><kbd>G</kbd><kbd>H</kbd> e ULT <kbd>T</kbd><br>J2: setas + <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> e ULT <kbd>I</kbd> (ou Num 1 2 3 0)<br>Controle de videogame também funciona.</div>
-    <div><b>Dicas</b>Segure para trás para defender (agachado defende rasteira). Soco, soco, chute e especial fazem combo. Baixo + Especial solta o golpe extra. Bata e apanhe para encher a ULT.</div>
+    <div><b>Dicas</b>Segure para trás para defender (agachado defende rasteira). Soco, soco, chute e especial fazem combo. Frente + Chute dá a chapa giratória (capoeira). Baixo + Especial solta o golpe extra. Bata e apanhe para encher a ULT.</div>
   </div>
 </div></div>
 
@@ -229,7 +229,7 @@ const MD=(window.TRETA_MODELS||{}).chars||{};
 const b64=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer;};
 function mGeo(d){
   const g=new THREE.BufferGeometry(),q=new Int16Array(b64(d.p)),P=new Float32Array(q.length);for(let i=0;i<q.length;i++)P[i]=q[i]/1e4;
-  const ci=new Uint8Array(b64(d.c)),C=new Uint8Array(ci.length*3);ci.forEach((k,i)=>{const h=d.pal[k];C[i*3]=h>>16;C[i*3+1]=h>>8&255;C[i*3+2]=h&255;});
+  const ci=new Uint8Array(b64(d.c)),C=new Uint8Array(ci.length*3),ao=d.ao?new Uint8Array(b64(d.ao)):null;ci.forEach((k,i)=>{const h=d.pal[k];let r=h>>16,g=h>>8&255,u=h&255;if(ao){const f=ao[i]/255;r*=Math.pow(f,.82);g*=f;u*=Math.pow(f,1.22);}C[i*3]=r;C[i*3+1]=g;C[i*3+2]=u;});/* sombra pintada: cantos ficam mais escuros e quentes */
   g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(b64(d.n)),3,true));
   g.setAttribute('color',new THREE.BufferAttribute(C,3,true));g.setIndex(new THREE.BufferAttribute(new Uint16Array(b64(d.i)),1));
   if(d.j){const j=new Uint8Array(b64(d.j)),w=new Uint8Array(b64(d.w)),n=w.length,SI=new Uint16Array(n*4),SW=new Float32Array(n*4);
@@ -420,6 +420,8 @@ const P0={guarda:GU,agach:AG,
  retrato:{y:-.02,cx:.04,cy:.18,hx:-.04,hy:-.12,aRx:-.3,aRz:.32,eR:-1.15,aLx:-.22,aLz:.36,eL:-1.1,lRx:-.12,lRz:.05,kR:.15,lLx:.1,lLz:.05,kL:.1},
  voo:{y:0,cx:.1,cy:0,hx:-.95,hy:0,aRx:-2.95,aRz:.08,eR:-.05,aLx:-.25,aLz:.18,eL:-.35,lRx:.28,lRz:.05,kR:.35,lLx:.06,lLz:.05,kL:.12,bx:1.3},
  zw:{y:-.04,cx:-.2,cy:.5,hx:-.3,hy:-.4,aRx:-1.5,aRz:.5,eR:-.15,aLx:-.6,aLz:.1,eL:-2.6,lRx:-.3,lRz:.25,kR:.3,lLx:.35,lLz:.2,kL:.2},
+ gingaC:{y:-.12,cx:.6,cy:-.95,cz:-.3,hx:.85,hy:.2,aLx:-1.25,aLz:.45,eL:-1.5,aRx:.35,aRz:.75,eR:-.5,lLx:-.32,lLz:.42,kL:.75,lRx:-.38,lRz:.45,kR:.62},
+ chapa:{y:-.03,cx:1.3,cy:-.6,cz:.05,hx:.7,hy:.25,aLx:-.2,aLz:1.05,eL:-1.4,aRx:-1.,aRz:.5,eR:-1.5,lLx:-.16,lLz:-.2,kL:.7,lRx:1.95,lRz:.35,kR:.15},
  mog:{...GU,y:-.02,cx:-.14,cy:.25,hx:-.28,hy:-.25,aRx:-1.2,aRz:-.42,eR:-2.2,aLx:-1.1,aLz:-.48,eL:-2.2,lRx:-.2,lRz:.12,kR:.15,lLx:.2,lLz:.12,kL:.15},
 };
 const PA={};for(const k in P0)PA[k]=Float32Array.from(KEYS,n=>P0[k][n]||0);
@@ -615,7 +617,10 @@ const MV={
  rasteira:{dur:34,crouch:1,an:[[0,'agach'],[4,'rasteira'],[24,'agach']],hit:[H(7,5,.95,.18,1.2,.36,60,20,3,0,{low:1,kd:1,hs:8})]},
  asoco:{dur:22,air:1,an:[[0,'asoco']],hit:[H(3,9,.62,1.0,.8,.7,40,16,2.5,0,{air:1,hs:5})]},
  achute:{dur:30,air:1,an:[[0,'pulo'],[3,'voadora']],hit:[H(5,13,.72,.62,.9,.65,60,18,4,0,{air:1,hs:7})]},
+ chapa:{dur:42,an:[[0,'gingaC'],[7,'chapa'],[26,'guarda']],vel:[[3,2.6],[16,0]],hit:[H(13,6,1.0,1.2,1.15,.75,80,24,7.5,5,{kd:1,hs:11,sh:.3})], // chapa giratória (capoeira): gira o corpo todo
+   onF:(F,O,f)=>{const e=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};F.spinA=f<14?-PI*e((f-2)/12):-PI-PI*e((f-14)/18);if(f===4)sfx('whoosh');}},
 };
+const kMv=F=>F.in.d?MV.rasteira:(F.face>0?F.in.r:F.in.l)?MV.chapa:MV.chute; // frente + chute = chapa giratória
 const SUG=['JOGA ESSE!','VAI VICIAR!','JOGO DO ANO!','ZERA ESSE!','TOP 1!'];
 function SPEC(F){ // especial; F.in.d = segurando pra baixo (golpe extra)
   const d=F.in.d;
@@ -842,7 +847,7 @@ function tryAtk(F,O){
   if(b.x>0&&F.meter>=100&&!F.buff&&!mu){b.x=0;startMove(F,ULT(F));return true;}
   if(b.s>0&&!mu){b.s=0;const m=SPEC(F);if(m){startMove(F,m);return true;}}
   if(b.p>0){b.p=0;startMove(F,F.in.d?MV.csoco:MV.soco);return true;}
-  if(b.k>0){b.k=0;startMove(F,F.in.d?MV.rasteira:MV.chute);return true;}
+  if(b.k>0){b.k=0;startMove(F,kMv(F));return true;}
   return false;
 }
 function runMove(F,O){
@@ -860,7 +865,7 @@ function runMove(F,O){
     if(b.x>0&&F.meter>=100&&!F.buff&&!(F.mute>0)){b.x=0;startMove(F,ULT(F));return;}
     if(b.s>0&&!(F.mute>0)){const s=SPEC(F);if(s){b.s=0;startMove(F,s);return;}}
     if(m.chain&&b.p>0&&F.chain<2){b.p=0;F.chain++;startMove(F,F.in.d?MV.csoco:MV.soco);return;}
-    if(m.chain&&b.k>0){b.k=0;startMove(F,F.in.d?MV.rasteira:MV.chute);return;}
+    if(m.chain&&b.k>0){b.k=0;startMove(F,kMv(F));return;}
   }
   if(++F.mf>=m.dur){if(m.arm)F.armor=!!F.buff;F.mv=null;F.chain=0;F.spinA=0;F.airAtk=F.air;F.st=F.air?'air':F.in.d?'crouch':'idle';}
 }
@@ -998,6 +1003,7 @@ function ai(F,O){
     if(zon&&dist<3.5&&Math.random()<.3){I[bk]=true;A.h=12;return;}
     I[fw]=true;A.h=6+(Math.random()*14|0);A.t=1;return;
   }
+  if(dist>1.05&&Math.random()<.1*D.a){I[fw]=true;I.k=true;A.h=4;return;}
   if(Math.random()<D.a){const q=Math.random();if(q<.32)I.p=true;else if(q<.56)I.k=true;else if(q<.7){I.d=true;I.k=true;}else if(q<.8){I.d=true;I.p=true;}else I.s=true;}
   else if(Math.random()<.5){I[bk]=true;A.h=10;}
 }

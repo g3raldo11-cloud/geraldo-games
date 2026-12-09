@@ -16,7 +16,8 @@ Como funciona
 """
 import bpy, bmesh, json, base64, os, math, time
 import numpy as np
-from mathutils import Matrix
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 from skimage.measure import marching_cubes
 
 OUT = os.environ.get('TRETA_OUT') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'models.js')
@@ -82,6 +83,10 @@ def sdp(p, P):
         d = np.maximum(d, P @ n - off)
     if p.get('nz'):
         d = d + noise(P, *p['nz'])
+    if p.get('fd'):   # dobras de pano: anéis tortos em volta do membro
+        a, lam = p['fd']; c = (p['a'] + p['b']) / 2 if t == 'c' else p['c']
+        th = np.arctan2(P[:, 2] - c[2], P[:, 0] - c[0]); y = P[:, 1] * (6.2832 / lam)
+        d = d + a * np.sin(y + 1.6 * np.sin(2 * th + P[:, 1] * 13.) + .8 * np.sin(3 * th)) * (.55 + .45 * np.sin(th * 1. + y * .21))
     return d.astype(F32)
 
 def aabb(p):
@@ -102,7 +107,7 @@ class GridEv:   # avalia formas numa grade 3D (só dentro da caixa de cada forma
     def union(s, prims):
         F = np.full(tuple(s.n), 1., F32)
         for p in prims:
-            lo, hi = aabb(p); pad = p.get('k', 0) + 2 * s.h + (abs(p['nz'][0]) if p.get('nz') else 0)
+            lo, hi = aabb(p); pad = p.get('k', 0) + 2 * s.h + (abs(p['nz'][0]) if p.get('nz') else 0) + (p['fd'][0] if p.get('fd') else 0)
             i0 = np.maximum(np.floor((lo - pad - s.lo) / s.h).astype(int), 0)
             i1 = np.minimum(np.ceil((hi + pad - s.lo) / s.h).astype(int) + 1, s.n)
             if np.any(i1 <= i0): continue
@@ -214,7 +219,7 @@ def skin_w(D, sig=.013):
 
 def b64(a): return base64.b64encode(np.ascontiguousarray(a).tobytes()).decode()
 
-def pack(V, N, T, tc, W=None, stf=None):
+def pack(V, N, T, tc, W=None, stf=None, ao=None):
     pal = sorted(set(tc.tolist())); pi = {c: i for i, c in enumerate(pal)}
     ci = np.array([pi[c] for c in tc.tolist()], np.int64)
     uk, inv = np.unique((T.astype(np.int64) * 256 + ci[:, None]).ravel(), return_inverse=True)
@@ -225,11 +230,35 @@ def pack(V, N, T, tc, W=None, stf=None):
              c=b64((uk % 256).astype(np.uint8)), i=b64(inv.reshape(-1, 3).astype(np.uint16)), pal=pal)
     if W is not None:
         d['j'] = b64(W[0][vi]); d['w'] = b64(np.round(W[1][vi] * 255).astype(np.uint8))
+    if ao is not None:   # sombra "pintada" (cantos, dobras, axilas): o jogo multiplica na cor
+        d['ao'] = b64(np.round(np.clip(ao[vi], 0, 1) * 255).astype(np.uint8))
     if stf is not None:   # listras: (fase, máscara) por vértice, em centésimos
         r = stf(vi, np.array(pal, np.int64)[uk % 256])
         if r is not None:
             d['st'] = b64(np.stack([np.clip(np.round(r[0] * 100), -32000, 32000), r[1] * 100], 1).astype(np.int16))
     return d
+
+# ------------------------------------------------------------------ sombra pintada (oclusão de ambiente por vértice)
+def bake_ao(V, N, occV, occT, nray=24, dist=.16):
+    bvh = BVHTree.FromPolygons(occV.astype(float).tolist(), occT.astype(int).tolist(), all_triangles=True)
+    k = np.arange(nray) + .5; r = np.sqrt(k / nray); ph = k * 2.39996323
+    loc = np.stack([r * np.cos(ph), r * np.sin(ph), np.sqrt(1 - r * r)], 1)
+    nl = np.linalg.norm(N, axis=1, keepdims=True); Nn = np.where(nl > 1e-6, N / np.maximum(nl, 1e-9), V3((0, 1, 0)))
+    a = np.where(np.abs(Nn[:, :1]) < .9, V3((1, 0, 0)), V3((0, 1, 0)))
+    T1 = np.cross(a, Nn); T1 /= np.linalg.norm(T1, axis=1, keepdims=True); T2 = np.cross(Nn, T1)
+    O = (V + Nn * .0022).astype(float); occ = np.zeros(len(V), F32)
+    for i in range(len(V)):
+        o = Vector(O[i]); h = 0.
+        for d in (loc[:, :1] * T1[i] + loc[:, 1:2] * T2[i] + loc[:, 2:] * Nn[i]).tolist():
+            hit = bvh.ray_cast(o, d, dist)
+            if hit[0] is not None: h += 1. - .55 * hit[3] / dist
+        occ[i] = h / nray
+    return occ
+
+def shade(occ, y=None, top=1.8):
+    f = 1. - 1.15 * occ
+    if y is not None: f = f * (.9 + .1 * np.clip(y / top, 0, 1))   # pés um pouco mais escuros, como textura pintada
+    return np.clip(f, .22, 1.)
 
 # ------------------------------------------------------------------ peças pequenas (olhos, óculos, presilha)
 def bm_arrays(bm):
@@ -272,9 +301,16 @@ def hand(s, x, yw, hs=1., mit=False):
     if mit:
         return [El((x, yw - .046 * hs, .004), (.031 * hs, .052 * hs, .041 * hs), k=.02),
                 El((x - s * .01 * hs, yw - .03 * hs, .036 * hs), (.014 * hs, .025 * hs, .013 * hs), R=rot(x=.3), k=.01)]
-    return [El((x, yw - .042 * hs, .002), (.023 * hs, .045 * hs, .04 * hs), k=.02),
-            Bx((x - s * .004 * hs, yw - .08 * hs, .005 * hs), (.025 * hs, .023 * hs, .041 * hs), .016 * hs, k=.012),
-            Cn((x - s * .015 * hs, yw - .028 * hs, .03 * hs), (x - s * .02 * hs, yw - .07 * hs, .036 * hs), .012 * hs, .0105 * hs, k=.01)]
+    h = hs; yb = yw - .071 * h   # punho fechado: dorso, 4 dedos dobrados (nós embaixo) e polegar por cima
+    P = [El((x + s * .002 * h, yw - .033 * h, .001), (.021 * h, .036 * h, .039 * h), k=.016)]
+    for zf, r in ((.0285, .0106), (.0095, .011), (-.0095, .0104), (-.027, .0092)):
+        z = zf * h; r *= h
+        P += [Cn((x + s * .007 * h, yb, z), (x - s * .013 * h, yb + .001 * h, z), r, r * .96, k=.0045, fpart='finger'),
+              Cn((x - s * .015 * h, yb + .003 * h, z), (x - s * .017 * h, yb + .027 * h, z * .96), r * .95, r * .86, k=.0045, fpart='finger'),
+              El((x + s * .009 * h, yb + .004 * h, z), (r * .8, r * .9, r * .85), k=.004)]
+    P += [Cn((x - s * .004 * h, yw - .026 * h, .036 * h), (x - s * .021 * h, yb + .021 * h, .022 * h), .0125 * h, .0108 * h, k=.007, fpart='finger'),
+          Cn((x - s * .021 * h, yb + .021 * h, .022 * h), (x - s * .025 * h, yb + .019 * h, .002 * h), .0106 * h, .0094 * h, k=.004, fpart='finger')]
+    return P
 
 def foot(s, x, fs=1.):
     P = [El((x, .036, .058 * fs), (.042 * fs, .031, .105 * fs), k=.02), El((x, .042, -.018), (.033, .04, .045), k=.02)]
@@ -322,7 +358,7 @@ def human(o):
         A(Cn((x, ye, 0), (x, yw, 0), o['fr1'], o['fr2'], k=.03), 'farm', EL(s), s)
         if not doll:
             A(El((s * (sx + .005), ye - fal * .28, .006), (o['fr1'] * 1.02, fal * .28, o['fr1'] * .95), k=.025), 'farm', EL(s), s)
-        for p in hand(s, x, yw, o.get('hs', 1.), doll): A(p, 'hand', EL(s), s)
+        for p in hand(s, x, yw, o.get('hs', 1.) * (1. if doll else 1.08), doll): A(p, p.pop('fpart', 'hand'), EL(s), s)
     for s in LR:   # pernas
         x, yh = s * hx, Y(-.02); yk = yh - tl; ya = yk - sl
         A(Cn((x, Y(0), 0), (x, yk, 0), o['tr1'], o['tr2'], k=.04), 'thigh', HP(s), s)
@@ -340,13 +376,15 @@ def human(o):
 # ------------------------------------------------------------------ roupas
 TORSO = {'pelvis', 'glute', 'abdomen', 'belly', 'chest', 'pec', 'lat', 'trap'}
 
-def pick(S, parts, cuts=None, nz=None):
+FOLD = {'thigh', 'knee', 'shin', 'calf', 'uarm', 'farm'}   # partes onde o pano faz dobra
+def pick(S, parts, cuts=None, nz=None, fd=None):
     out = []
     for p in S:
         if p.get('op') == 'sub' or p['part'] not in parts: continue
         q = dict(p); q['col'] = None
         q['cuts'] = list(p.get('cuts', [])) + list((cuts or {}).get(p['part'], []))
         if nz: q['nz'] = nz
+        if fd and p['part'] in FOLD: q['fd'] = fd
         out.append(q)
     return out
 
@@ -357,7 +395,7 @@ def top_layer(S, o, kind, col, hem, sleeve=0., t=.009, post=None):
         parts |= {'delt', 'uarm'}
         if kind == 'tee': cuts['uarm'] = [above(Y(o['sy'] - sleeve))]
         else: parts |= {'farm'}; cuts['farm'] = [above(Y(o['sy'] - o['ual'] - o['fal'] + .012))]
-    L = dict(name='top', prims=pick(S, parts, cuts), t=t, col=col, post=post)
+    L = dict(name='top', prims=pick(S, parts, cuts, fd=(.0032, .055) if kind == 'long' else None), t=t, col=col, post=post)
     if kind == 'tank':
         L['carve'] = [El((s * o['sx'], Y(o['sy'] - .07), -.005), (o['dr'] + .035, .12, o['cd'] * 1.1)) for s in LR] + \
                      [Cn((0, Y(o['sy'] + .12), .02), (0, Y(o['sy'] - .07), o['cd'] * 1.3), o['nr'] + .004, o['nr'] + .012)]
@@ -376,7 +414,8 @@ def bottom_layer(S, o, kind, col, waist=.06, t=.007, post=None):
         parts |= {'knee'}; cuts['thigh'] = cuts['knee'] = [above(yk - .035)]
     elif kind == 'bloomer':
         cuts['thigh'] = [above(yk + o['tl'] * .25)]
-    return dict(name='bottom', prims=pick(S, parts, cuts), t=t, col=col, post=post)
+    fd = (.0036, .06) if kind in ('pants', 'bermuda') else None
+    return dict(name='bottom', prims=pick(S, parts, cuts, fd=fd), t=t, col=col, post=post)
 
 def band(S, parts, y0, y1, t, col, name='band', nz=None):
     c = [above(y0), below(y1)]
@@ -561,7 +600,7 @@ def outfit(cid, S, o):
             cl[(B == CHEST) & (Z[:, 1] > Y(o['sy'] - .035))] = WHT
             return cl
         L += [dict(top_layer(S, o, 'long', RED, hem=-.06, t=.007, post=suit), sharp=1),
-              dict(name='glove', prims=pick(S, {'hand', 'farm'}, {'farm': [below(yw + o['fal'] * .45)]}), t=.011, col=RED),
+              dict(name='glove', prims=pick(S, {'hand', 'finger', 'farm'}, {'farm': [below(yw + o['fal'] * .45)]}), t=.011, col=RED),
               bottom_layer(S, o, 'pants', RED, waist=.06, t=.006),
               band(S, TORSO, Y(.0), Y(.05), .014, 0x111114, 'belt'),
               shoes('boot', o, WHT, 0x9a9aa0)]
@@ -606,18 +645,31 @@ def outfit(cid, S, o):
     elif cid in ('joseph', 'stand'):
         YEL, GRN, BLK, DG = 0xe8bf2a, 0x2fae4f, 0x141416, 0xa8841f
         yw = Y(o['sy'] - o['ual'] - o['fal'])
-        if cid == 'joseph':   # colete amarelo aberto, calça amarela, joelheiras de coração
-            vest = top_layer(S, o, 'tank', YEL, hem=.17, t=.017)
-            vest['carve'] = vest['carve'] + [Bx((0, Y(o['sy'] - .2), o['cd'] + .03), (.032, .32, .07), .01)]
-            zf = front_z([dict(prims=S)], 0., Y(.03)) + .018
-            L += [top_layer(S, o, 'tank', BLK, hem=-.06, t=.007), vest,
-                  bottom_layer(S, o, 'pants', YEL, waist=.05, t=.007),
-                  band(S, TORSO, Y(.005), Y(.05), .014, BLK, 'belt'),
-                  dict(name='heart', prims=heart((0, Y(.03), zf), .8, HIPS), col=GRN), knee_pads(o, GRN, hearts=True, z=.064),
-                  bracer(S, o, BLK, t=.008, lo=.02, hi=.25), shoes('boot', o, 0xc9a227, 0x2a2010)]
+        if cid == 'joseph':   # jaqueta curta aberta de manga comprida, gola alta, calça bufante, joelheiras de coração
+            jk = top_layer(S, o, 'long', YEL, hem=.25, t=.012)
+            jk['carve'] = [Cn((0, Y(o['sy'] + .03), o['cd'] + .02), (0, Y(.2), o['cd'] + .02), .045, .07)]
+            zf = front_z([dict(prims=S)], 0., Y(.03)) + .02
+            L += [top_layer(S, o, 'tank', BLK, hem=-.06, t=.007), jk,
+                  band(S, {'neck'}, Y(o['sy'] - .01), Y(o['sy'] + .052), .013, YEL, 'collar'),
+                  bracer(S, o, 0xb8902a, t=.024, lo=.03, hi=.13, name='cuff'),
+                  bottom_layer(S, o, 'pants', YEL, waist=.05, t=.013),
+                  band(S, TORSO, Y(.005), Y(.05), .022, BLK, 'belt'),
+                  dict(name='heart', prims=heart((0, Y(.03), zf), .8, HIPS), col=GRN), knee_pads(o, GRN, hearts=True, z=.074),
+                  shoes('boot', o, 0xc9a227, 0x2a2010)]
         else:   # o "suporte" dourado que luta junto
-            L += [dict(name='gaunt', prims=pick(S, {'hand', 'farm'}, {'farm': [below(yw + o['fal'] * .7)]}), t=.012, col=DG),
+            Sk = [dict(prims=S)]; pads = []
+            for sd in LR:   # alças acolchoadas: do ombro, pelo peito, até o cinto (e um pouco nas costas)
+                for i in range(9):
+                    t_ = i / 8; x = sd * (.105 + .065 * (1 - t_)); y = Y(o['sy'] + .01 - t_ * (o['sy'] - .07))
+                    z = front_z(Sk, x, y) + .004
+                    pads.append(Bx((x, y, z), (.034, .042, .017), .012, R=rot(x=-.2 if i == 0 else 0, z=sd * .12), bone=CHEST, part='pad', k=.003))
+                for i in range(4):
+                    y = Y(o['sy'] - .01 - i * .065); x = sd * .13
+                    pads.append(Bx((x, y, front_z(Sk, x, y, -.6, .2) - .004), (.034, .042, .017), .012, bone=CHEST, part='pad', k=.003))
+            zf = front_z(Sk, 0., Y(-.05)) + .02
+            L += [dict(name='gaunt', prims=pick(S, {'hand', 'finger', 'farm'}, {'farm': [below(yw + o['fal'] * .7)]}), t=.012, col=DG),
                   band(S, TORSO, Y(.0), Y(.06), .016, DG, 'belt'), bottom_layer(S, o, 'shorts', DG, waist=.0, t=.008),
+                  dict(name='pads', prims=pads, col=0xf3dfa6), dict(name='sheart', prims=heart((0, Y(-.05), zf), .95, HIPS), col=0xd8502a),
                   pauldron(o, DG, LR), knee_pads(o, GRN, hearts=True, z=.066), shoes('boot', o, DG, 0x6a5210)]
     elif cid == 'nexus':   # pug de pé: rabinho enrolado, bandana e faixas
         zf = front_z([dict(prims=S)], 0., Y(.02)) + .014
@@ -758,7 +810,8 @@ def head_human(h, nr):
                   Cn((s * .086 * w, HC - .005, .06), (s * .078 * w, HC - .075, .045), .014, .005, k=.01, nz=(.001, 300, 1))]
         L.append(dict(name='hair', col=hc, prims=P, shell=dict(base=[cran], t=.013, mask=[BIG([plane((0, -1, .9), (0, HC + .02, 0))])])))
     elif hk == 'helm':   # capacete liso com crista e discos nas orelhas
-        P = [Bx((0, HC + .1, -.01), (.006, .022, .075), .004, k=.006)] + [El((s * .083 * w, HC + .002, -.004), (.014, .032, .032), k=.006) for s in LR]
+        P = [Bx((0, HC + .1, -.01), (.006, .022, .075), .004, k=.006), Bx((0, HC + .125, -.004), (.06 * w, .035, .075), .012, k=.02)] + \
+            [El((s * .083 * w, HC + .002, -.004), (.014, .032, .032), k=.006) for s in LR]
         L.append(dict(name='hair', col=hc, prims=P, shell=dict(base=[cran, face], t=.008, mask=[BIG([plane((0, -1, .9), (0, HC - .04, 0))])])))
     if h.get('band'):   # faixa na testa com coraçãozinho
         L.append(dict(name='hband', col=h['band'], shell=dict(base=[cran], t=.018, mask=[BIG([above(HC + .046), below(HC + .068)])])))
@@ -923,12 +976,11 @@ def build_head(h, o):
     V, N, T = extract(L, .0027, h.get('tris', 4800))
     tc = colorize(L, V[T].mean(1))
     V, N, T, tc = merge(V, N, T, tc, D)
-    ie = len(T) * 3
+    ie = len(T) * 3; ng = len(V)
     V, N, T, tc = merge(V, N, T, tc, Dg)
     V = V * h.get('hs', 1.)
-    d = pack(V, N, T, tc); d['ie'] = ie
     print('  cabeça', len(T), 'tri', round(time.time() - t0, 1), 's')
-    return d
+    return dict(V=V, N=N, T=T, tc=tc, ie=ie, ng=ng)
 
 def wing():
     E = [V3((0, 0, 0)), V3((.2, .24, -.02)), V3((.42, .48, -.06))]
@@ -1032,7 +1084,7 @@ def build_body(cid, ch):
             sel = np.nonzero(vc == L['col'])[0]
             U[sel], M[sel] = L['stripe'](Zv[vi[sel]], Bv[vi[sel]])
         return U, M
-    body = pack(V, N, Tr, tc, (J, w), stf)
+    body = dict(V=V, N=N, T=Tr, tc=tc, W=(J, w), stf=stf)
     sk = {k: round(float(o[k]), 4) for k in ('hipY', 'hx', 'tl', 'sl', 'sx', 'sy', 'ual', 'fal', 'ny', 'aA', 'aL')}
     if cid == 'cavalo':   # curva do peito para o letreiro "SPEED" (no osso do peito)
         yz = o['hipY'] + o['sy'] - .19; xs = np.linspace(-.12, .12, 9)
@@ -1051,9 +1103,18 @@ if __name__ == '__main__':
     out = {}
     for cid, ch in CH.items():
         if only and cid not in only: continue
-        o, sk, body = build_body(cid, ch)
-        d = dict(sk=sk, body=body)
-        d['head'] = ch['head'] if isinstance(ch['head'], str) else build_head(dict(ch['head'], skin=ch['skin']), o)
+        o, sk, B = build_body(cid, ch)
+        Hd = None if isinstance(ch['head'], str) else build_head(dict(ch['head'], skin=ch['skin']), o)
+        t0 = time.time(); off = V3((0, o['hipY'] + o['ny'], 0))
+        occV, occT = B['V'], B['T']
+        if Hd: occV, occT = np.concatenate([occV, Hd['V'] + off]), np.concatenate([occT, Hd['T'] + len(B['V'])])
+        aoB = shade(bake_ao(B['V'], B['N'], occV, occT), B['V'][:, 1], o['hipY'] + o['ny'] + .2)
+        d = dict(sk=sk, body=pack(B['V'], B['N'], B['T'], B['tc'], B['W'], B['stf'], aoB))
+        if Hd:
+            aoH = shade(bake_ao(Hd['V'] + off, Hd['N'], occV, occT)); aoH[Hd['ng']:] = np.maximum(aoH[Hd['ng']:], .9)   # olho fica vivo
+            d['head'] = pack(Hd['V'], Hd['N'], Hd['T'], Hd['tc'], ao=aoH); d['head']['ie'] = Hd['ie']
+        else: d['head'] = ch['head']
+        print('  sombra', round(time.time() - t0, 1), 's')
         if ch.get('wings'): d['wing'] = wing()
         out[cid] = d
     with open(OUT, 'w') as f:

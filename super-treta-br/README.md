@@ -2,6 +2,8 @@
 
 Jogo de luta 3D rápido para o navegador, no clima de torneio noturno. Abra o `index.html` (precisa de internet para carregar o Three.js e as fontes) e jogue.
 
+**Jogue no site (com online):** https://g3raldo11-cloud.github.io/Jujutsu-kaisen-addon/
+
 - **Lutadores e poderes** (Baixo + Especial solta o golpe extra de quem tem):
   - **B3NNY 44:** Rajada 44. ULT: vira o BENNET, monstro de músculos.
   - **Geraldo, o moggador:** Olhar de Mog (trava o adversário) e Chinelada. ULT: Mog Supremo (o adversário fica pequeno e mais fraco por 8 s).

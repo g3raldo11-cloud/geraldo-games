@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Super Treta BR</title>
-<meta name="claude:search" content="Jogo de luta 3D rápido no navegador, no clima de torneio noturno, com doze lutadores modelados no Blender (e um secreto) (gente com faixas e roupa de luta, um pato e um pug), poderes especiais e ultimates, como parar o tempo e pausar o vídeo, cinco combos diferentes para cada lutador e uma chapa giratória de capoeira para todos. Dá para jogar contra o computador, com um amigo no mesmo teclado ou online contra outra pessoa (sala com código ou busca de adversário), e com botões de toque no celular. Arena no calçadão de Copacabana à noite, com tochas e lua, e menus em preto, ouro e vermelho.">
+<meta name="claude:search" content="Jogo de luta 3D rápido no navegador, no clima de torneio noturno, com doze lutadores modelados no Blender (e um secreto) (gente com faixas e roupa de luta, um pato e um pug), poderes especiais e ultimates, como parar o tempo e pausar o vídeo, cinco combos diferentes para cada lutador e uma chapa giratória de capoeira para todos. Dá para jogar contra o computador ou online contra outra pessoa (sala com código, cada um com seu nick), tem tela de configuração (dificuldade, volume, gráficos) e botões de toque no celular. Arena no calçadão de Copacabana à noite, com tochas e lua, e menus em preto, ouro e vermelho.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -103,6 +103,7 @@ body.dw #sky,body.dw #cv{filter:sepia(.4) saturate(1.6) brightness(1.2) hue-rota
 .ftx{position:fixed;transform:translate(-50%,-100%);font:700 clamp(17px,2.2vw,26px) Oswald,sans-serif;letter-spacing:.1em;white-space:nowrap;pointer-events:none;text-shadow:0 2px 0 #000,0 0 3px #000,0 0 14px currentColor;animation:ftx 1s ease-out forwards}
 @keyframes ftx{0%{opacity:0;transform:translate(-50%,-60%) scale(1.7)}14%{opacity:1;transform:translate(-50%,-100%) scale(1)}100%{opacity:0;transform:translate(-50%,-230%)}}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+#lbx{position:fixed;inset:0;pointer-events:none}#lbx::before,#lbx::after{content:'';position:absolute;left:0;right:0;height:0;background:#000;transition:height .35s}#lbx::before{top:0}#lbx::after{bottom:0}#lbx.on::before,#lbx.on::after{height:11vh}
 #sup{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 55%,transparent 16%,rgba(30,0,2,.82));opacity:0;transition:opacity .15s}
 #tc{position:fixed;inset:0;pointer-events:none}
 #joy{position:absolute;left:max(16px,3vw);bottom:34px;width:150px;height:150px;border-radius:50%;background:rgba(0,0,0,.35);border:2px solid rgba(232,184,74,.55);pointer-events:auto;touch-action:none}
@@ -125,7 +126,24 @@ body.dw #sky,body.dw #cv{filter:sepia(.4) saturate(1.6) brightness(1.2) hue-rota
 #net-s{max-width:640px;letter-spacing:.08em;text-transform:none}
 #net-p{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);font:600 13px Oswald,sans-serif;letter-spacing:.16em;color:#9fe0a8;text-shadow:0 1px 2px #000,0 0 8px #000;pointer-events:none;white-space:nowrap}
 #net-p.ruim{color:#ffb35a}
-.nm.eu::after{content:"VOCÊ";display:inline-block;margin:0 10px;padding:1px 7px;font-size:12px;letter-spacing:.18em;color:#0d2416;background:#9fe0a8;border-radius:2px;vertical-align:middle;text-shadow:none}
+.nm[data-nick]::after{content:attr(data-nick);display:block;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin:3px 0 0;padding:1px 7px;font-size:12px;letter-spacing:.14em;color:#ffe2d6;background:#7a1218;border-radius:2px;text-shadow:none}
+.pr .nm[data-nick]::after{margin-left:auto}
+.nm.eu[data-nick]::after{content:attr(data-nick) " · VOCÊ";color:#0d2416;background:#9fe0a8}
+input{user-select:text;-webkit-user-select:text}
+.nick{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;font:600 15px Oswald,sans-serif;letter-spacing:.2em;color:var(--o)}
+.tx{font:500 20px Oswald,sans-serif;letter-spacing:.06em;width:min(260px,64vw);min-height:48px;padding:0 12px;border:1px solid var(--o3);border-radius:2px;background:#0b0a0c;color:var(--o2);box-shadow:0 0 0 2px #000;text-align:center}
+.tx::placeholder{color:#6f6350}
+.tx:focus{outline:none;border-color:var(--o);box-shadow:0 0 0 2px #000,0 0 18px rgba(255,70,20,.5)}
+.tx.erro{border-color:#ff3b30;box-shadow:0 0 0 2px #000,0 0 18px rgba(255,59,48,.65)}
+.cfg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 18px;align-items:center;width:min(640px,100%);background:rgba(8,6,6,.8);border:1px solid #3e3014;border-radius:2px;padding:14px 18px;text-align:left}
+.cfg>span,.cfg>label{font:600 15px Oswald,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--o)}
+.cfg .row{justify-content:flex-start}
+.cfg .tx{text-align:left}
+.cfg small{grid-column:2;margin-top:-6px;font-size:13px;color:#b9a98a;letter-spacing:.02em}
+.vol{display:flex;align-items:center;gap:12px}
+.vol input{flex:1;height:32px;accent-color:#e8b84a;cursor:pointer}
+.vol output{min-width:46px;text-align:right;font:600 16px Oswald,sans-serif;color:var(--o2)}
+@media(max-width:560px){.cfg{grid-template-columns:minmax(0,1fr);gap:6px;padding:12px}.cfg>span,.cfg>label{margin-top:6px}.cfg small{grid-column:1;margin-top:0}}
 </style>
 </head>
 <body>
@@ -133,6 +151,7 @@ body.dw #sky,body.dw #cv{filter:sepia(.4) saturate(1.6) brightness(1.2) hue-rota
 <div id="cv"></div>
 <div id="sup"></div>
 
+<div id="lbx"></div>
 <div id="hud" class="hid">
   <div class="pl"><div class="nm" id="n1"></div><div class="hp"><i class="tr" id="t1"></i><i class="fi" id="h1"></i></div><div class="wins" id="w1"></div></div>
   <div id="tm">60</div>
@@ -158,13 +177,11 @@ body.dw #sky,body.dw #cv{filter:sepia(.4) saturate(1.6) brightness(1.2) hue-rota
   <div class="tag">Luta 3D rápida. É só entrar e meter a mão!</div>
   <button class="btn big" id="b-rap">JOGO RÁPIDO</button>
   <button class="btn v" id="b-1p">1 JOGADOR (contra a CPU)</button>
-  <button class="btn z" id="b-2p">2 JOGADORES (mesmo teclado)</button>
   <button class="btn" id="b-on">ONLINE (contra outra pessoa)</button>
-  <div class="row"><span>CPU:</span><button class="chip" data-d="0">Fácil</button><button class="chip on" data-d="1">Normal</button><button class="chip" data-d="2">Difícil</button><button class="chip" id="b-som">Som: ligado</button></div>
+  <button class="btn w" id="b-cfg">CONFIGURAÇÃO</button>
   <div id="rot">Vire o celular de lado para jogar melhor.</div>
   <div class="keys">
-    <div><b>1 jogador</b>Andar <kbd>A</kbd><kbd>D</kbd> pular <kbd>W</kbd> agachar <kbd>S</kbd> (ou setas)<br>Soco <kbd>J</kbd> Chute <kbd>K</kbd> Especial <kbd>L</kbd> ULT <kbd>I</kbd><br>Também vale <kbd>F</kbd><kbd>G</kbd><kbd>H</kbd><kbd>T</kbd>. Pausa <kbd>Esc</kbd></div>
-    <div><b>2 jogadores</b>J1: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> + <kbd>F</kbd><kbd>G</kbd><kbd>H</kbd> e ULT <kbd>T</kbd><br>J2: setas + <kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> e ULT <kbd>I</kbd> (ou Num 1 2 3 0)<br>Controle de videogame também funciona.</div>
+    <div><b>Controles</b>Andar <kbd>A</kbd><kbd>D</kbd> pular <kbd>W</kbd> agachar <kbd>S</kbd> (ou setas)<br>Soco <kbd>J</kbd> Chute <kbd>K</kbd> Especial <kbd>L</kbd> ULT <kbd>I</kbd><br>Também vale <kbd>F</kbd><kbd>G</kbd><kbd>H</kbd><kbd>T</kbd>. Pausa <kbd>Esc</kbd>. Som <kbd>M</kbd><br>Controle de videogame também funciona.</div>
     <div><b>Dicas</b>Segure para trás para defender (agachado defende rasteira). Cada lutador tem 5 combos: aperte soco e chute na ordem certa, rapidinho (a lista aparece na escolha e na pausa). Frente + Chute dá a chapa giratória (capoeira). Baixo + Especial solta o golpe extra. Bata e apanhe para encher a ULT. Psiu: tem um lutador secreto. Na escolha, digite BENNET (no celular, toque 5 vezes no título).</div>
   </div>
 </div></div>
@@ -197,12 +214,32 @@ body.dw #sky,body.dw #cv{filter:sepia(.4) saturate(1.6) brightness(1.2) hue-rota
   <div class="tag" id="net-s" role="status" aria-live="polite">Lute com outra pessoa pela internet.</div>
   <div id="n-code" class="hid"><div id="n-cv"></div><button class="chip" id="n-copy">Copiar link da sala</button></div>
   <div id="n-acts">
-    <button class="btn big" id="n-busca">PROCURAR ADVERSÁRIO</button>
-    <button class="btn" id="n-cria">CRIAR SALA (com um amigo)</button>
+    <label class="nick">SEU NICK <input class="tx" id="n-nick" maxlength="12" placeholder="Digite seu nick" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></label>
+    <button class="btn big" id="n-cria">CRIAR SALA</button>
     <div class="row"><input id="n-cod" maxlength="5" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código da sala"><button class="btn" id="n-ent">ENTRAR</button></div>
   </div>
   <button class="btn w" id="n-volta">VOLTAR</button>
-  <div class="keys"><div><b>Como funciona</b>PROCURAR ADVERSÁRIO junta você com quem também estiver procurando. Para jogar com um amigo, um cria a sala e manda o código (ou o link) e o outro digita o código e entra. Cada um joga no seu computador ou celular com os controles de 1 jogador.</div></div>
+  <div class="keys"><div><b>Como funciona</b>Coloque seu nick: é o nome que o adversário vê na luta. Um de vocês cria a sala e manda o código (ou o link) pro outro. O outro digita o código e aperta ENTRAR. Cada um joga no seu computador ou celular.</div></div>
+</div></div>
+
+<div id="m-cfg" class="ov dim hid"><div class="in">
+  <div class="logo" style="font-size:clamp(30px,5.6vw,64px)">CONFIGURAÇÃO</div>
+  <div class="cfg">
+    <label for="c-nick">Nick</label><div class="row"><input class="tx" id="c-nick" maxlength="12" placeholder="Digite seu nick" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>
+    <small>O nome que aparece pro adversário no online. Tudo aqui fica salvo neste aparelho.</small>
+    <span>CPU</span><div class="row"><button class="chip" data-c="dif" data-v="0">Fácil</button><button class="chip" data-c="dif" data-v="1">Normal</button><button class="chip" data-c="dif" data-v="2">Difícil</button></div>
+    <span>Som</span><div class="row"><button class="chip" data-c="mute" data-v="0">Ligado</button><button class="chip" data-c="mute" data-v="1">Desligado</button></div>
+    <label for="c-mus">Música</label><div class="vol"><input type="range" id="c-mus" min="0" max="100" step="5"><output id="o-mus"></output></div>
+    <label for="c-sfx">Efeitos</label><div class="vol"><input type="range" id="c-sfx" min="0" max="100" step="5"><output id="o-sfx"></output></div>
+    <label for="c-voz">Vozes</label><div class="vol"><input type="range" id="c-voz" min="0" max="100" step="5"><output id="o-voz"></output></div>
+    <span>Gráficos</span><div class="row"><button class="chip" data-c="q" data-v="2">Alto</button><button class="chip" data-c="q" data-v="1">Médio</button><button class="chip" data-c="q" data-v="0">Leve</button></div>
+    <small>Se o jogo travar no celular, use Leve.</small>
+    <span>Tremer a tela</span><div class="row"><button class="chip" data-c="tr" data-v="1">Sim</button><button class="chip" data-c="tr" data-v="0">Não</button></div>
+    <span>Clarão nos golpes</span><div class="row"><button class="chip" data-c="fl" data-v="1">Sim</button><button class="chip" data-c="fl" data-v="0">Não</button></div>
+    <span>Palavrões</span><div class="row"><button class="chip" data-c="pal" data-v="1">Sim</button><button class="chip" data-c="pal" data-v="0">Não</button></div>
+    <small>Os xingamentos do Souza. Com Não, aparece #@$%! no lugar.</small>
+  </div>
+  <div class="row"><button class="btn w" id="c-pad" style="min-width:170px">PADRÃO</button><button class="btn big" id="c-ok" style="min-width:210px">PRONTO</button></div>
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
@@ -241,11 +278,11 @@ const ROSTER=[
   pele:0xf0d2b8,cab:0xf0cc4a,cabelo:'liso',camisa:0xe8bf2a,calca:0xe8bf2a,sapato:0xc9a227,stand:'stand',vel:1.05,pow:1.05,hp:1000},
  {id:'nexus',nome:'NEXUS',tit:'Pug fofinho',cor:'#ff7ab6',desc:'Pug que luta em pé e usa a fofura como arma: o olhar pidão encanta o adversário, que fica sem conseguir bater. Na ULT, ninguém resiste: por 6 segundos ninguém consegue bater nele, e chove coração.',esp:'Olhar Pidão',esp2:'Barrigada',ult:'Fofura Extrema',
   pele:0xd6ad78,cab:0x1c1512,cabelo:'curto',camisa:0xd6ad78,calca:0xd62839,sapato:0xd6ad78,hh:1.32,hw:.3,vel:1.1,pow:.9,hp:950},
- {id:'prime',mdl:'bennet',pal:'prime',secret:1,semCombo:1,nome:'BENNET PRIME',tit:'O Bennet vermelho',cor:'#ff2a2a',desc:'Lutador secreto: o Bennet vermelho, puro músculo e sem combo nenhum, só pancada pesada. Na ULT ele MADRUGA: o despertador toca, amanhece na arena, o adversário cai no sono e ele fica mais forte e mais rápido.',esp:'Soco Prime',esp2:'Pisão Prime',ult:'Madrugar',glow:0xff2a2a,
-  pele:0x9a3720,cab:0x15151a,cabelo:'cachos',camisa:0xe0262e,calca:0x1c1c22,sapato:0xf2f2f2,shorts:1,regata:1,num:'44',vit:'flex',hw:.4,vel:1.05,pow:1.2,hp:1100}, // fica sempre por último
+ {id:'prime',mdl:'bennet',pal:'prime',secret:1,semCombo:1,socoPct:.25,nome:'BENNET PRIME',tit:'O Bennet vermelho',cor:'#ff2a2a',desc:'Lutador secreto: o Bennet vermelho, com tudo no máximo. Não tem especial nem combo, mas cada soco que acerta tira 25% da vida. Na ULT ele MADRUGA: o despertador toca, o adversário cai no sono e o Prime desce a mão nele até acabar com a barra de vida.',ult:'Madrugar',glow:0xff2a2a,
+  pele:0x9a3720,cab:0x15151a,cabelo:'cachos',camisa:0xe0262e,calca:0x1c1c22,sapato:0xf2f2f2,shorts:1,regata:1,num:'44',vit:'flex',hw:.4,vel:1.2,pow:1.25,hp:1150}, // fica sempre por último (força, velocidade e vida no máximo)
 ];
 
-const G={st:'title',mode:1,dif:1,round:1,time:60,t:0,T:0,F:[null,null],pick:[0,1],picking:0,hov:0,hs:0,slow:0,sup:0,supF:null,shake:0,paused:false,muted:false,fightOn:false,win:null};
+const G={st:'title',mode:1,dif:1,round:1,time:60,t:0,T:0,F:[null,null],pick:[0,1],hov:0,hs:0,slow:0,sup:0,supF:null,shake:0,paused:false,muted:false,fightOn:false,win:null};
 
 /* ===== RENDER ===== */
 const R=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
@@ -598,6 +635,11 @@ const xingMat=()=>iconMat('xingM',x=>{ // balão de xingamento (só símbolos)
   x.beginPath();x.ellipse(64,54,56,39,0,0,TAU);x.moveTo(44,82);x.lineTo(30,122);x.lineTo(70,88);x.closePath();
   x.lineWidth=10;x.strokeStyle='#111';x.stroke();x.fillStyle='#fff';x.fill();
   x.font='900 33px Oswald,Impact,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#d61f1f';x.fillText('#@$%!',64,56);});
+const XW=['CARALHO!','FILHA DA PUTA!','PORRA!','IDIOTA!','SEU MERDA!','FILHO DO MOLOCH!']; // palavrões do Souza
+const xingWord=i=>gg('xingW'+i,()=>{const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d'); // balão com o palavrão escrito
+  x.beginPath();x.ellipse(128,54,120,40,0,0,TAU);x.moveTo(84,84);x.lineTo(62,124);x.lineTo(118,90);x.closePath();x.lineWidth=9;x.strokeStyle='#111';x.stroke();x.fillStyle='#fff';x.fill();
+  let z=46;x.textAlign='center';x.textBaseline='middle';do x.font='900 '+z+'px Oswald,Impact,sans-serif';while(x.measureText(XW[i]).width>212&&--z>14);
+  x.fillStyle='#d61f1f';x.fillText(XW[i],128,56);return new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true});});
 const clipMat=()=>iconMat('clipM',x=>{ // claquete de clipe
   x.fillStyle='#1b1b1f';x.fillRect(14,50,100,64);x.strokeStyle='#fff';x.lineWidth=4;x.strokeRect(14,50,100,64);
   x.save();x.translate(14,48);x.rotate(-.3);x.fillStyle='#1b1b1f';x.fillRect(0,-22,104,22);x.fillStyle='#fff';
@@ -619,10 +661,10 @@ function hammer(x){ // martelo do ban caindo do céu
 }
 
 /* ===== SOM (gerado na hora) ===== */
-let AC=null,MG=null,NB=null,mStep=0,mT=0;
+let AC=null,MG=null,NB=null,GM=null,GS=null,GV=null,OUT=null,mStep=0,mT=0; // GM música, GS efeitos, GV vozes
 function audioInit(){
   if(AC){if(AC.state==='suspended')AC.resume();return;}
-  try{AC=new(window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.gain.value=G.muted?0:.55;MG.connect(AC.destination);
+  try{AC=new(window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.connect(AC.destination);[GM,GS,GV]=[0,0,0].map(()=>{const g=AC.createGain();g.connect(MG);return g;});OUT=GS;volUpd();
     NB=AC.createBuffer(1,AC.sampleRate*.6|0,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}catch(e){AC=null;}
   vozLoad();
 }
@@ -630,12 +672,12 @@ function audioInit(){
 const VZ={buf:{},t:{},ok:0};
 function vozLoad(){if(!AC||VZ.ok)return;VZ.ok=1;const D=window.TRETA_VOZES||{};
   for(const id in D)for(const k in D[id]){try{const p=AC.decodeAudioData(b64(D[id][k]),x=>{VZ.buf[id+k]=x;},()=>{});if(p&&p.catch)p.catch(()=>{});}catch(e){}}}
-function voz(F,k,dl=0,ch=1){if(!AC||!F||!F.c)return;const id=F.c.vz||F.c.id,b=VZ.buf[id+k];if(!b||Math.random()>ch)return;
+function voz(F,k,dl=0,ch=1){if(!AC||!F||!F.c||G.muted||!CFG.voz)return;const id=F.c.vz||F.c.id,b=VZ.buf[id+k];if(!b||Math.random()>ch)return;
   const now=AC.currentTime;if(VZ.t[id]&&now<VZ.t[id]&&k!=='derrota'&&k!=='vitoria')return;
   const o=VZ.src&&VZ.src[id];if(o)try{o.stop();}catch(e){}
-  const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=1.15;s.connect(g);g.connect(MG);s.start(now+dl);(VZ.src||(VZ.src={}))[id]=s;VZ.t[id]=now+dl+b.duration;}
-function tone(f0,f1,dur,type,vol,t0=0){if(!AC)return;const t=AC.currentTime+t0,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(MG);o.start(t);o.stop(t+dur+.03);}
-function noise(dur,vol,freq,q=1,t0=0){if(!AC)return;const t=AC.currentTime+t0,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NB;f.type='bandpass';f.frequency.value=freq;f.Q.value=q;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);s.connect(f);f.connect(g);g.connect(MG);s.start(t,Math.random()*.3);s.stop(t+dur+.03);}
+  const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=1.15;s.connect(g);g.connect(GV||MG);s.start(now+dl);(VZ.src||(VZ.src={}))[id]=s;VZ.t[id]=now+dl+b.duration;}
+function tone(f0,f1,dur,type,vol,t0=0){if(!AC)return;const t=AC.currentTime+t0,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(OUT||MG);o.start(t);o.stop(t+dur+.03);}
+function noise(dur,vol,freq,q=1,t0=0){if(!AC)return;const t=AC.currentTime+t0,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NB;f.type='bandpass';f.frequency.value=freq;f.Q.value=q;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);s.connect(f);f.connect(g);g.connect(OUT||MG);s.start(t,Math.random()*.3);s.stop(t+dur+.03);}
 const SFX={hit:()=>{noise(.12,.55,900,.8);tone(170,50,.14,'sine',.55);},forte:()=>{noise(.28,.7,450,.6);tone(120,32,.32,'sine',.8);},block:()=>{noise(.07,.4,3200,2);tone(950,620,.05,'square',.07);},
  whoosh:()=>noise(.1,.18,1900,.8),proj:()=>tone(620,260,.16,'triangle',.18),ult:()=>{tone(180,950,.55,'sawtooth',.13);noise(.55,.25,2600,.5);},ko:()=>{tone(420,55,1,'sawtooth',.22);noise(.7,.55,280,.5);},
  jump:()=>tone(320,560,.08,'sine',.1),
@@ -647,10 +689,10 @@ const SFX={hit:()=>{noise(.12,.55,900,.8);tone(170,50,.14,'sine',.55);},forte:()
  zw:()=>{tone(60,30,1.2,'sawtooth',.2);tone(1200,90,1,'sine',.12);noise(1,.25,300,.4);},zw2:()=>tone(90,260,.5,'sawtooth',.12),
  fofo:()=>{tone(880,1320,.12,'sine',.12);tone(1320,1760,.14,'sine',.1,.12);},adapt:()=>{tone(220,440,.2,'triangle',.12);tone(330,660,.25,'triangle',.1,.1);},
  coin:()=>{tone(1760,1760,.06,'square',.05);tone(2350,2350,.14,'square',.05,.06);},ui:()=>tone(720,980,.06,'square',.07),alarm:()=>{for(let i=0;i<10;i++)tone(i%2?1800:2250,i%2?1800:2250,.055,'square',.07,i*.075);},glitch:()=>{for(let i=0;i<4;i++)tone(rnd(250,1600),rnd(120,900),.05,'square',.06,i*.035);}};
-const sfx=k=>{if(AC&&!G.muted)SFX[k]();};
+const sfx=k=>{if(AC&&!G.muted&&CFG.sfx)SFX[k]();};
 function music(){ // batucada: surdo, tamborim, agogô e ganzá
-  if(!AC||G.muted)return;
-  if(mT<AC.currentTime)mT=AC.currentTime+.05;
+  if(!AC||G.muted||!CFG.mus)return;
+  if(mT<AC.currentTime)mT=AC.currentTime+.05;OUT=GM;
   while(mT<AC.currentTime+.2){
     const s=mStep%16,t0=mT-AC.currentTime;
     if(s===4||s===12)tone(78,46,.42,'sine',.5,t0);
@@ -660,8 +702,10 @@ function music(){ // batucada: surdo, tamborim, agogô e ganzá
     noise(.03,s%4===2?.07:.03,8500,1,t0);
     mT+=.115;mStep++;
   }
+  OUT=GS;
 }
-function toggleMute(){G.muted=!G.muted;if(MG)MG.gain.value=G.muted?0:.55;$('b-som').textContent='Som: '+(G.muted?'desligado':'ligado');$('b-som').classList.toggle('on',G.muted);}
+function volUpd(){if(!AC)return;MG.gain.value=G.muted?0:.55;GM.gain.value=CFG.mus/100;GS.gain.value=CFG.sfx/100;GV.gain.value=CFG.voz/100;}
+function toggleMute(){CFG.mute=CFG.mute?0:1;cfgSet();}
 
 /* ===== LUTADOR ===== */
 function makeFighter(c,x0,f0){
@@ -676,11 +720,11 @@ const hurt=O=>{const w=(O.c.hw||.32)*O.sz,hh=O.c.hh||1.78,h=(O.st==='down'||O.st
 function hitBox(F,O,h){const s=F.sz,cx=F.x+F.face*h.x*s,cy=F.y+h.y*s,hw=h.w*s/2,hh=h.h*s/2,b=hurt(O);return cx+hw>b.x0&&cx-hw<b.x1&&cy+hh>b.y0&&cy-hh<b.y1;}
 const H=(f,a,x,y,w,h,d,st,kx,ky,o)=>Object.assign({f,a,x,y,w,h,d,st,kb:[kx,ky]},o);
 const MV={
- soco:{dur:16,chain:1,an:[[0,'guarda'],[1,'soco'],[9,'guarda']],hit:[H(3,3,.72,1.25,.8,.5,35,15,2.5,0,{hs:5})]},
+ soco:{dur:16,chain:1,an:[[0,'guarda'],[1,'soco'],[9,'guarda']],hit:[H(3,3,.72,1.25,.8,.5,35,15,2.5,0,{hs:5,soco:1})]},
  chute:{dur:28,an:[[0,'pchute'],[6,'chute'],[18,'guarda']],hit:[H(8,4,.95,1.0,1,.6,70,21,5,0,{hs:8})]},
- csoco:{dur:15,chain:1,crouch:1,an:[[0,'agach'],[1,'csoco'],[9,'agach']],hit:[H(3,3,.72,.7,.8,.4,30,14,2,0,{hs:5})]},
+ csoco:{dur:15,chain:1,crouch:1,an:[[0,'agach'],[1,'csoco'],[9,'agach']],hit:[H(3,3,.72,.7,.8,.4,30,14,2,0,{hs:5,soco:1})]},
  rasteira:{dur:34,crouch:1,an:[[0,'agach'],[4,'rasteira'],[24,'agach']],hit:[H(7,5,.95,.18,1.2,.36,60,20,3,0,{low:1,kd:1,hs:8})]},
- asoco:{dur:22,air:1,an:[[0,'asoco']],hit:[H(3,9,.62,1.0,.8,.7,40,16,2.5,0,{air:1,hs:5})]},
+ asoco:{dur:22,air:1,an:[[0,'asoco']],hit:[H(3,9,.62,1.0,.8,.7,40,16,2.5,0,{air:1,hs:5,soco:1})]},
  achute:{dur:30,air:1,an:[[0,'pulo'],[3,'voadora']],hit:[H(5,13,.72,.62,.9,.65,60,18,4,0,{air:1,hs:7})]},
  chapa:{dur:42,an:[[0,'gingaC'],[7,'chapa'],[26,'guarda']],vel:[[3,2.6],[16,0]],hit:[H(13,6,1.0,1.2,1.15,.75,80,24,7.5,5,{kd:1,hs:11,sh:.3})], // chapa giratória (capoeira): gira o corpo todo
    onF:(F,O,f)=>{const e=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};F.spinA=f<14?-PI*e((f-2)/12):-PI-PI*e((f-14)/18);if(f===4)sfx('whoosh');}},
@@ -875,9 +919,7 @@ function SPEC(F){ // especial; F.in.d = segurando pra baixo (golpe extra)
       hit:[H(14,20,.5,.6,1.3,1.1,75,24,5,5,{kd:1,hs:10,air:1})]};
     if(F.proj>0)return null;
     return{esp:1,dur:34,an:[[0,'provoca'],[8,'penas'],[24,'guarda']],onF:(F,O,f)=>{if(f===8){sfx('fofo');shoot(F,{k:'cora',vx:7,vy:.4,y:1,d:30,st:16,kb:[1,0],fx:(A,O)=>{O.charm=Math.max(O.charm,100);tag(O,'QUE FOFO!','#ff7ab6');}});}}};
-  case 'prime':
-    if(d){if(F.proj>0)return null;return{esp:1,dur:44,an:[[0,'agach'],[6,'joelhada'],[16,'agach'],[32,'guarda']],onF:(F,O,f)=>{if(f===16){G.shake=.45;sfx('forte');dust(F.x+F.face*.5);ring(F.x,.06,0xff2a2a,3.5);shoot(F,{k:'onda',vx:9,y:.3,d:60,st:24,kb:[5,5],kd:1,r:.42,life:70});}}};}
-    return{esp:1,keepV:1,dur:46,an:[[0,'agach'],[9,'soco'],[30,'guarda']],vel:[[8,8],[17,0]],hit:[H(10,4,1,1.3,1.4,1,110,30,10,6,{kd:1,hs:14,sh:.35})],onF:(F,O,f)=>{if(f===10)ring(F.x+F.face*1.2,1.3,0xff2a2a,2,true);}};
+  case 'prime':return null; // o Prime não tem especial
   }
 }
 function ULT(F){
@@ -922,10 +964,7 @@ function ULT(F){
   case 'nexus':return{...b,nome:'FOFURA EXTREMA!',dur:76,an:[[0,'provoca'],[16,'poder'],[60,'guarda']],onF:(F,O,f)=>{
     if(f===12){ring(F.x,1,0xff7ab6,7,true);flashScr();burst(F.x,1,0xff7ab6,30,7,30);sfx('fofo');if(!O.dead){O.charm=360;tag(O,'QUE FOFO!','#ff7ab6');}F.fofo=360;tag(F,'NINGUÉM BATE!','#ff7ab6');}
     if(f>=18&&f<=60&&(f-18)%6===0)shoot(F,{k:'cora',x:O.x+grnd(-1.3,1.3),y:9,vx:0,vy:-14,d:30,st:18,kb:[1,2],air:1,big:1});}};
-  case 'prime':return{...b,nome:'MADRUGAR!',dur:64,inv:[0,40],an:[[0,'dormir'],[20,'flex'],[50,'guarda']],onF:(F,O,f)=>{
-    if(f===2){alarm(F);sfx('alarm');}
-    if(f===20){dawn(true);F.buff=F.buffMax=420;F.armor=true;F.bDmg=1.3;F.bSpd=1.25;tag(F,'BOM DIA!','#ffb347');ring(F.x,.1,0xff2a2a,5);ring(F.x,1.2,0xffb347,3,true);flashScr();G.shake=.5;sfx('forte');burst(F.x,1.2,0xff3b1f,30,8,30);}
-    if(f===26&&!O.dead)dormir(O,240);}};
+  case 'prime':return{...b,nome:'MADRUGAR!',dur:185,inv:[0,185],an:[[0,'dormir'],[20,'flex'],[30,'guarda']],onF:primeUlt};
   }
 }
 const clockMat=()=>iconMat('clockM',x=>{ // despertador
@@ -938,9 +977,31 @@ function alarm(F){ // despertador tocando em cima da cabeça
   anims.push(()=>{t++;s.position.set(F.x+Math.sin(t*1.7)*.05,F.y+2.25*F.sz+Math.sin(t*.4)*.04,0);s.material.rotation=Math.sin(t*1.3)*.25;if(t%9===0)burst(s.position.x,s.position.y,0xffe08a,2,2,12,.7);if(t>=70){scene.remove(s);return false;}return true;});
 }
 function dawn(on){document.body.classList.toggle('dw',!!on);G.dawn=on?330:0;} // amanhece na arena
-function dormir(O,n){ // MADRUGAR: quem não madrugou cai no sono
-  if(O.dead)return;O.sleep=n;tag(O,'Z z z','#bcd4ff');
-  if(['idle','walk','crouch','atk','block','air'].includes(O.st)&&!O.cine){O.st='sleep';O.mv=null;O.spinA=0;O.forcePose=null;O.hide=0;O.crouch=false;O.vx=0;O.cs=O.cq='';if(!O.buff)O.armor=false;}
+const PRIME_P=['soco','socoL','gancho','joelhada','soco','cotov','socoL','martelo','cabecada','chute'];
+function primeUlt(F,O,f){ // MADRUGAR: o despertador toca, o outro apaga e o Prime desce a mão até zerar a vida dele (cutscene)
+  if(f===2){alarm(F);sfx('alarm');}
+  if(f===20){dawn(true);tag(F,'BOM DIA!','#ffb347');ring(F.x,.1,0xff2a2a,5);ring(F.x,1.2,0xffb347,3,true);flashScr();G.shake=.5;sfx('forte');burst(F.x,1.2,0xff3b1f,30,8,30);}
+  if(f===26){if(O.dead||G.cut){F.mf=F.mv.dur-1;return;}cutStart(F,O);}
+  const C=G.cut;if(!C||C.m!==F.mv||f<30)return;
+  const dir=Math.sign(O.x-F.x)||F.face,gap=Math.max(1,(F.c.hw||.32)*F.sz+(O.c.hw||.32)*O.sz+.2),tx=clamp(O.x-dir*gap,-7.6,7.6);
+  F.face=dir;F.vx=0;
+  if(f<=40){const k=(f-30)/10;F.x=lerp(C.x0,tx,k*k*(3-2*k));F.forcePose='agach';F.fpT=2;if(f%2===0)dust(F.x);if(f===30)sfx('whoosh');return;} // corre até ele
+  const H0=44,EV=8,N=PRIME_P.length,FB=H0+EV*N+8;
+  if(f<FB){F.x=tx;if(O.y>0){O.y=0;O.vy=0;O.air=false;}} // até o gancho final os dois ficam colados no chão
+  if(f>=H0&&f<H0+EV*N){const k=(f-H0)/EV|0,ph=(f-H0)%EV; // a surra: cada pancada tira um pedaço da barra
+    if(ph===0){F.forcePose=PRIME_P[k];F.fpT=EV-1;}
+    if(ph===3){O.hp=Math.max(1,C.hp0*(N-k)/(N+1));O.combo++;O.flash=6;O.flashC=0xffffff;O.forcePose='dano';O.fpT=5;comboTxt(F===G.F[0]?0:1,O.combo);
+      const sx=O.x-dir*.25,sy=1.2*O.sz,big=k%3===2;burst(sx,sy,0xffe14d,big?20:12,big?8:5,16,1.3);burst(sx,sy,0xff2a2a,6,5,14);spark(sx,sy,big);sfx(big?'forte':'hit');G.hs=3;G.shake=Math.max(G.shake,big?.3:.14);}}
+  if(f===FB-8){F.forcePose='agach';F.fpT=8;}
+  if(f===FB){F.forcePose='gancho';F.fpT=24;O.sleep=0;O.inv=0;O.fofo=0;O.forcePose=null; // gancho final: zera a vida
+    ring(O.x,1.2,0xff2a2a,6,true);ring(O.x,.06,0xffb347,7);burst(O.x,1.3,0xffe14d,34,10,30,1.5);
+    const ma=F.meter,mo=O.meter;doHit(F,O,H(0,0,0,1,0,0,1e6,40,9,12,{kd:1,unb:1,super:1,hs:22,sh:.9,py:1.3}),dir);F.meter=ma;O.meter=mo;} // o golpe final não enche a ULT de ninguém
+  if(f===FB+45)G.cut=null;
+}
+function cutStart(F,O){ // o adversário apaga na hora, esteja onde estiver (a luta para de contar o tempo)
+  Object.assign(O,{st:'sleep',sleep:900,mv:null,cine:null,forcePose:null,spinA:0,hide:0,crouch:false,vx:0,vy:Math.min(O.vy,0),cs:'',cq:'',inv:0,fofo:0,charm:0,kdPending:0,combo:0,standT:0});
+  if(!O.buff)O.armor=false;tag(O,'Z z z','#bcd4ff');
+  G.cut={F,O,m:F.mv,x0:F.x,hp0:O.hp};
 }
 function clipou(F){ // RIP Duck: a cada 3 clipes que acertam ele se adapta (fica maior e mais forte)
   F.clips++;F.wheelA+=PI/4;F.wheelF=30;
@@ -956,7 +1017,8 @@ function projMesh(k){
   const g=new THREE.Group(),T=(c,e)=>PM[c]||(PM[c]=toon(c,e));
   if(k==='chinelo'){addM(boxG(.36,.045,.15),T(0x2563eb),g);addM(boxG(.36,.02,.15),T(0xffffff),g,0,.03,0,0);addM(gg('strap',()=>new THREE.TorusGeometry(.06,.014,6,14,PI)),T(0xfacc15),g,.06,.03,0,0).rotation.y=PI/2;}
   else if(k==='moeda'){addM(gg('coin',()=>new THREE.CylinderGeometry(.17,.17,.05,20)),T(0xffc83d,0x5a3d00),g,0,0,0,1.12).rotation.x=PI/2;addM(gg('coin2',()=>new THREE.CylinderGeometry(.1,.1,.06,16)),T(0xffe9a0,0x6a5000),g,0,0,0,0).rotation.x=PI/2;}
-  else if(k==='xing'||k==='xingG'||k==='clip'||k==='cora'){const s=new THREE.Sprite(k==='clip'?clipMat():k==='cora'?heartMat():xingMat());s.scale.setScalar(k==='xingG'?1.6:k==='cora'?.55:.8);g.add(s);}
+  else if(k==='xing'||k==='xingG'){const w=CFG.pal,z=k==='xingG'?2:1,s=new THREE.Sprite(w?xingWord(Math.random()*XW.length|0):xingMat());if(w)s.scale.set(1.5*z,.75*z,1);else s.scale.setScalar(.8*z);g.add(s);} // o palavrão é só visual: não muda a luta
+  else if(k==='clip'||k==='cora'){const s=new THREE.Sprite(k==='clip'?clipMat():heartMat());s.scale.setScalar(k==='cora'?.55:.8);g.add(s);}
   else if(k==='faca'){addM(boxG(.3,.05,.012),T(0xdfe6ee,0x30363e),g,.08,0,0,0);addM(boxG(.03,.11,.03),T(0xc9a227),g,-.08,0,0,0);addM(boxG(.12,.035,.035),T(0x3a2414),g,-.15,0,0,0);}
   else if(k==='mute'||k==='call'){const s=new THREE.Sprite(k==='mute'?muteMat():callMat());s.scale.setScalar(.62);g.add(s);}
   else if(k==='cart'){addM(boxG(.3,.34,.07),T(0x8f96a3),g);addM(boxG(.22,.18,.076),T([0xe11d48,0x2563eb,0x16a34a,0xf59e0b][Math.random()*4|0]),g,0,-.03,0,0);addM(boxG(.24,.05,.08),T(0x5b616e),g,0,.15,0,0);}
@@ -1029,6 +1091,7 @@ function doHit(A,O,h,dir){
     gain(A,dmg*.04);gain(O,dmg*.06);G.hs=Math.max(G.hs,4);burst(sx,sy,0x60a5fa,8,4,14);sfx('block');return'block';
   }
   O.combo++;dmg*=Math.max(.4,1-.09*(O.combo-1));if(O.armor&&!h.super)dmg*=.75;
+  if(h.soco&&A.c.socoPct)dmg=O.hpMax*A.c.socoPct; // BENNET PRIME: cada soco que acerta tira 25% da vida
   O.hp-=dmg;O.flash=7;O.flashC=0x777777;gain(A,dmg*.11);gain(O,dmg*.07);
   const cn=A.mv&&A.mv.combo?A.mv.nome:0;if(O.combo>=2||cn)comboTxt(A===G.F[0]?0:1,O.combo,cn);
   burst(sx,sy,0xffe14d,dmg>60?22:12,dmg>60?9:6,18,1.3);burst(sx,sy,0xff5a1a,dmg>60?10:5,5,14,1);spark(sx,sy,dmg>60);
@@ -1230,7 +1293,7 @@ function ai(F,O){
   if(F.meter>=100&&!F.buff&&Math.random()<D.u&&(far?dist<8:dist<2.6)){I.x=true;return;}
   if(zon&&dist>3&&F.proj===0&&Math.random()<.55){I.s=true;return;}
   if(dist>1.7){
-    if((F.c.id==='neex'||F.c.id==='omni'||F.c.id==='prime')&&dist<5.5&&Math.random()<.18){I.s=true;return;}
+    if((F.c.id==='neex'||F.c.id==='omni')&&dist<5.5&&Math.random()<.18){I.s=true;return;}
     if(Math.random()<.14){I.u=true;I[fw]=true;A.h=10;return;}
     if(zon&&dist<3.5&&Math.random()<.3){I[bk]=true;A.h=12;return;}
     I[fw]=true;A.h=6+(Math.random()*14|0);A.t=1;return;
@@ -1242,10 +1305,11 @@ function ai(F,O){
 
 /* ===== ONLINE: cada um joga no seu aparelho. Os dois jogos rodam iguaizinhos e só trocam os botões apertados (PeerJS + WebRTC) ===== */
 const NETV=(()=>{let h=2166136261;const t=(document.currentScript&&document.currentScript.textContent)||'';for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);if(c!==13)h=Math.imul(h^c,16777619);}return'stbr-'+(h>>>0).toString(36)+'|'+(window.TRETA_MODELS?'m':'x');})(), // versão = impressão digital do código: só joga junto quem tem o jogo igualzinho
-  BT='lrudpksx',NQ=10,NCH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const NET={on:false,me:0,host:false,peer:null,conn:null,cand:null,gen:0,qt:0,tm:0,dialing:0,m:0,D:3,f:0,IB:[{},{}],held:[0,0],sq:[[],[]],rl:[{},{}],rmax:-1,menu:false,pick:[-1,-1],re:[0,0],pings:[],ping:0,stall:0,lastRx:0,sums:{},rsum:{},bad:0};
+  BT='lrudpksx',NCH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const NET={on:false,me:0,host:false,peer:null,conn:null,cand:null,gen:0,tm:0,nick:['',''],m:0,D:3,f:0,IB:[{},{}],held:[0,0],sq:[[],[]],rl:[{},{}],rmax:-1,menu:false,pick:[-1,-1],re:[0,0],pings:[],ping:0,stall:0,lastRx:0,sums:{},rsum:{},bad:0};
 const bitsIn=h=>{const I={};for(let i=0;i<8;i++)I[BT[i]]=!!(h>>i&1);return I;};
 const netS=t=>{$('net-s').textContent=t;};
+const rv=c=>NET.nick[1-NET.me]||(c?'O adversário':'o adversário'); // nick de quem está do outro lado
 function netSend(o){const c=NET.conn;if(c&&c.open)try{c.send(o);}catch(e){}}
 function netLib(){return new Promise((ok,no)=>{if(window.Peer)return ok();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';s.onload=()=>window.Peer?ok():no('lib');s.onerror=()=>no('lib');document.head.appendChild(s);});}
 function mkPeer(id){ // abre um "número" no servidor gratuito do PeerJS (null = número aleatório)
@@ -1260,25 +1324,26 @@ function dial(p,id,ms){ // liga pra um número e espera o "alô" do outro lado
     t=setTimeout(()=>{fin(no,'tempo');bye();},ms);p._dial=fail;
     try{c=p.connect(id,{reliable:true,serialization:'json'});}catch(e){c=null;}
     if(!c){fin(no,'net');return;}
-    c.on('open',()=>c.send({t:'hi',v:NETV}));
-    c.on('data',d=>{if(done||!d)return;if(d.t==='busy'){fin(no,'ocupado');bye();}else if(d.t==='hi'){if(d.v===NETV)fin(ok,c);else{fin(no,'versao');bye();}}});
+    c.on('open',()=>c.send({t:'hi',v:NETV,n:myNick}));
+    c.on('data',d=>{if(done||!d)return;if(d.t==='busy'){fin(no,'ocupado');bye();}else if(d.t==='hi'){if(d.v===NETV){c._nk=nickOk(d.n);fin(ok,c);}else{fin(no,'versao');bye();}}});
     c.on('error',()=>fail('net'));c.on('close',()=>fail('fechou'));});}
 function netHost(p){ // espera alguém ligar neste número
   p.on('connection',c=>{
     if(NET.on||NET.cand){c.on('open',()=>{try{c.send({t:'busy'});}catch(e){}setTimeout(()=>{try{c.close();}catch(e){}},500);});return;}
     NET.cand=c;const t=setTimeout(()=>{if(NET.cand===c){NET.cand=null;try{c.close();}catch(e){}}},9000);
-    c.on('data',d=>{if(NET.cand!==c||!d||d.t!=='hi')return;clearTimeout(t);NET.cand=null;c.send({t:'hi',v:NETV});
+    c.on('data',d=>{if(NET.cand!==c||!d||d.t!=='hi')return;clearTimeout(t);NET.cand=null;c.send({t:'hi',v:NETV,n:myNick});c._nk=nickOk(d.n);
       if(d.v!==NETV){netS('Alguém tentou entrar com outra versão do jogo: os dois precisam recarregar a página.');setTimeout(()=>{try{c.close();}catch(e){}},500);return;}
       netLink(c,true);});
     c.on('close',()=>{if(NET.cand===c){clearTimeout(t);NET.cand=null;}});});}
 function netLink(c,host){ // achou! os dois vão pra escolha de lutador
-  clearInterval(NET.qt);clearInterval(NET.tm);
+  clearInterval(NET.tm);
   if(NET.cand&&NET.cand!==c){const x=NET.cand;NET.cand=null;try{x.send({t:'busy'});}catch(e){}setTimeout(()=>{try{x.close();}catch(e){}},500);}
   Object.assign(NET,{conn:c,host,me:host?0:1,on:true,lastRx:performance.now(),pick:[-1,-1],re:[0,0],pings:[],ping:0,m:0,menu:false});
-  c.on('data',netRx);c.on('close',()=>{if(NET.conn===c)netLost('O adversário saiu.');});c.on('error',()=>{if(NET.conn===c)netLost('A conexão caiu.');});
+  NET.nick[NET.me]=myNick;NET.nick[1-NET.me]=c._nk||'';
+  c.on('data',netRx);c.on('close',()=>{if(NET.conn===c)netLost(rv(1)+' saiu.');});c.on('error',()=>{if(NET.conn===c)netLost('A conexão caiu.');});
   NET.tm=setInterval(()=>{if(!NET.on)return;netSend({t:'png',a:performance.now()});if(performance.now()-NET.lastRx>10000)netLost('A conexão caiu.');},1000);
   try{if(location.hash)history.replaceState(null,'',location.href.split('#')[0]);}catch(e){}
-  netSend({t:'png',a:performance.now()});sfx('ult');openSel(3);say('ACHOU!','small top');
+  netSend({t:'png',a:performance.now()});sfx('ult');openSel(3);say('VS '+rv(1).toUpperCase(),'small top');
 }
 function netRx(d){
   if(!d||typeof d!=='object'||!NET.on)return;NET.lastRx=performance.now();const o=1-NET.me,I=Number.isInteger;
@@ -1288,10 +1353,10 @@ function netRx(d){
     case 'pong':if(typeof d.a==='number'){NET.pings.push(performance.now()-d.a);if(NET.pings.length>6)NET.pings.shift();NET.ping=Math.round(NET.pings.reduce((a,b)=>a+b,0)/NET.pings.length);}break;
     case 'pk':if(G.st==='select'&&I(d.i)&&d.i>=0&&d.i<ROSTER.length){NET.pick[o]=d.i;updSel();netTryGo();}break;
     case 'go':if(!NET.host&&I(d.m)&&Array.isArray(d.p)&&d.p.length===2&&d.p.every(i=>I(i)&&i>=0&&i<ROSTER.length)&&I(d.d)&&d.d>=1&&d.d<=12&&(d.v===0||d.v===1))netGo(d);break;
-    case 're':NET.re[o]=1;if(G.st==='over'&&!NET.re[NET.me])$('end-s').textContent='O adversário quer revanche! Aperte REVANCHE.';netTryGo(true);break;
+    case 're':NET.re[o]=1;if(G.st==='over'&&!NET.re[NET.me])$('end-s').textContent=rv(1)+' quer revanche! Aperte REVANCHE.';netTryGo(true);break;
     case 'sel':if(G.st!=='select')netSel();break;
     case 'c':if(d.m===NET.m&&I(d.f)){const l=NET.sums[d.f];if(l!=null){if(l!==d.s)netBad(d.f);}else NET.rsum[d.f]=d.s;}break;
-    case 'bye':netLost('O adversário saiu.');break;
+    case 'bye':netLost(rv(1)+' saiu.');break;
   }
 }
 function netTryGo(re){ // quem recebeu a ligação dá a largada quando os dois estão prontos
@@ -1307,12 +1372,12 @@ function netGo(d){ // largada: os dois começam do quadro 0, com a mesma semente
 }
 function netSample(){ // botões deste jogador agora (valem daqui a D quadros nos dois aparelhos)
   if(NET.menu){PQ[0].length=0;return[0,''];}
-  const I=rawIn(0);let b=0;for(let i=0;i<8;i++)if(I[BT[i]])b|=1<<i;
+  const I=rawIn();let b=0;for(let i=0;i<8;i++)if(I[BT[i]])b|=1<<i;
   return[b,PQ[0].splice(0,3).join('')];
 }
 function netStep(){ // true = já tem os botões dos dois pra este quadro
   const f=NET.f,a=NET.IB[0][f],b=NET.IB[1][f];
-  if(!a||!b){if(++NET.stall>60*25)netLost('O adversário parou de responder.');return false;}
+  if(!a||!b){if(++NET.stall>60*25)netLost(rv(1)+' parou de responder.');return false;}
   NET.stall=0;if(f%30===0)netCheck(f);
   [a,b].forEach((x,pi)=>{NET.held[pi]=x[0];const q=NET.sq[pi];for(const c of x[1])if(q.length<3)q.push(c);delete NET.IB[pi][f];});
   const s=netSample(),g=f+NET.D;NET.IB[NET.me][g]=s;netSend({t:'i',m:NET.m,f:g,b:s[0],q:s[1]});
@@ -1328,18 +1393,22 @@ function netCheck(f){const s=stateSum();NET.sums[f]=s;netSend({t:'c',m:NET.m,f,s
 function netBad(f){NET.bad++;console.warn('online: os dois jogos ficaram diferentes no quadro',f);}
 function netPick(i){if(NET.pick[NET.me]>=0)return;sfx('ui');voz({c:ROSTER[i]},'escolha');NET.pick[NET.me]=i;netSend({t:'pk',i});updSel();netTryGo();}
 function netSel(){NET.pick=[-1,-1];NET.re=[0,0];openSel(3);}
-function netRe(){if(!NET.on||NET.re[NET.me])return;sfx('ui');NET.re[NET.me]=1;netSend({t:'re'});$('end-s').textContent='Esperando o adversário aceitar a revanche...';netTryGo(true);}
+function netRe(){if(!NET.on||NET.re[NET.me])return;sfx('ui');NET.re[NET.me]=1;netSend({t:'re'});$('end-s').textContent='Esperando '+rv()+' aceitar a revanche...';netTryGo(true);}
 function netClose(){ // desliga a conexão e o número
-  NET.on=false;NET.menu=false;clearInterval(NET.tm);clearInterval(NET.qt);const c=NET.conn,p=NET.peer;NET.conn=NET.cand=NET.peer=null;NET.dialing=0;
+  NET.on=false;NET.menu=false;clearInterval(NET.tm);const c=NET.conn,p=NET.peer;NET.conn=NET.cand=NET.peer=null;
   setTimeout(()=>{try{c&&c.close();}catch(e){}try{p&&p.destroy();}catch(e){}},250);
-  E.nm.forEach(e=>e.classList.remove('eu'));
+  E.nm.forEach(e=>{e.classList.remove('eu');delete e.dataset.nick;});
 }
 function netLeave(){netSend({t:'bye'});netClose();}
 function netLost(msg){if(!NET.on)return;netClose();toTitle();netOpen(msg);sfx('glitch');}
-function netStop(){NET.gen++;clearInterval(NET.qt);NET.dialing=0;if(!NET.on){const p=NET.peer;NET.peer=NET.cand=null;if(p)try{p.destroy();}catch(e){}}}
+function netStop(){NET.gen++;if(!NET.on){const p=NET.peer;NET.peer=NET.cand=null;if(p)try{p.destroy();}catch(e){}}}
 function netOpen(msg){ // tela do online
   if(G.st!=='title')toTitle();show('m-net');netS(msg||'Lute com outra pessoa pela internet.');$('n-code').classList.add('hid');$('n-acts').classList.remove('hid');
+  const n=$('n-nick');n.value=myNick;n.classList.remove('erro');if(!myNick&&!isTouch)n.focus();
 }
+function nickNeed(){ // pra jogar online precisa de nick
+  nickSet($('n-nick').value);if(myNick)return true;
+  netS('Digite seu nick antes de jogar online (letras ou números, até 12).');const n=$('n-nick');n.classList.add('erro');n.focus();sfx('glitch');return false;}
 function netFail(g,msg){if(g!==NET.gen)return;netStop();netOpen(msg);}
 const netErr=e=>e==='lib'?'Não consegui carregar o online. Confira a internet e tente de novo.':e==='browser-incompatible'?'Esse navegador não tem o online. Use o Chrome, Edge, Firefox ou Safari atualizado.':'Não consegui falar com o servidor do online. Se você abriu o jogo pelo Claude, ali o online é bloqueado: abra pelo site ou pelo arquivo do jogo.';
 async function netStart(kind,code){
@@ -1356,52 +1425,38 @@ async function netStart(kind,code){
   }
   let p;try{p=await mkPeer(null);}catch(e){return netFail(g,netErr(e));}
   if(g!==NET.gen){p.destroy();return;}NET.peer=p;
-  if(kind==='entra'){netS('Entrando na sala '+code+'...');
-    try{const c=await dial(p,'stbr-sala-'+code,15000);if(g===NET.gen)netLink(c,false);}
-    catch(e){netFail(g,e==='vazio'?'Não achei a sala '+code+'. Confira o código.':e==='ocupado'?'Essa sala já está com duas pessoas.':e==='versao'?'Versões diferentes do jogo: os dois precisam recarregar a página.':'Não consegui entrar na sala. Tente de novo.');}
-    return;}
-  netS('Procurando adversário...');
-  for(let i=1,tries=0;i<=NQ;i++){ // fila: lugares stbr-fila-1..10. Lugar ocupado = alguém esperando, então liga pra ele
-    if(g!==NET.gen)return;const id='stbr-fila-'+i;
-    try{const c=await dial(p,id,7000);if(g===NET.gen)netLink(c,false);return;}
-    catch(e){if(g!==NET.gen)return;
-      if(e==='vazio'){ // ninguém nesse lugar: fica esperando aqui
-        try{const h=await mkPeer(id);if(g!==NET.gen){h.destroy();return;}try{p.destroy();}catch(_){}NET.peer=h;netHost(h);netWait(g,h,i);return;}
-        catch(e2){if(e2==='unavailable-id'&&tries++<4)i--;}}}}
-  netFail(g,'Não achei lugar na fila agora. Tente de novo daqui a pouco.');
-}
-function netWait(g,h,i){ // esperando na fila; de vez em quando confere se tem alguém esperando nos lugares de antes
-  netS('Esperando alguém aparecer... Chame um amigo: ele abre o jogo, clica em ONLINE e em PROCURAR ADVERSÁRIO.');
-  let j=0;clearInterval(NET.qt);
-  if(i>1)NET.qt=setInterval(async()=>{if(g!==NET.gen||NET.on||NET.cand||NET.dialing)return;j=j%(i-1)+1;NET.dialing=1;
-    try{const c=await dial(h,'stbr-fila-'+j,6000);NET.dialing=0;if(g===NET.gen&&!NET.on&&!NET.cand)netLink(c,false);else try{c.close();}catch(e){}}catch(e){NET.dialing=0;}},8000);
+  netS('Entrando na sala '+code+'...');
+  try{const c=await dial(p,'stbr-sala-'+code,15000);if(g===NET.gen)netLink(c,false);}
+  catch(e){netFail(g,e==='vazio'?'Não achei a sala '+code+'. Confira o código.':e==='ocupado'?'Essa sala já está com duas pessoas.':e==='versao'?'Versões diferentes do jogo: os dois precisam recarregar a página.':'Não consegui entrar na sala. Tente de novo.');}
 }
 function netHud(){const e=$('net-p'),v=NET.on&&G.mode===3&&!!G.F[0]&&G.st!=='select'&&G.st!=='title';
   if(e.classList.contains('hid')===v)e.classList.toggle('hid',!v);if(!v)return;
-  const w=NET.stall>30,t=w?'ESPERANDO O ADVERSÁRIO...':'ONLINE · '+NET.ping+' ms';if(e.textContent!==t)e.textContent=t;e.classList.toggle('ruim',w);}
-function netHash(){const m=/^#sala-([A-Za-z0-9]{5})$/.exec(location.hash);if(m){const c=m[1].toUpperCase();netOpen();$('n-cod').value=c;netStart('entra',c);}}
+  const w=NET.stall>30,t=w?'ESPERANDO '+rv(1).toUpperCase()+'...':'ONLINE · '+NET.ping+' ms';if(e.textContent!==t)e.textContent=t;e.classList.toggle('ruim',w);}
+function netHash(){const m=/^#sala-([A-Za-z0-9]{5})$/.exec(location.hash);if(!m)return;const c=m[1].toUpperCase();netOpen();$('n-cod').value=c; // chegou pelo link da sala
+  if(myNick)netStart('entra',c);else{netS('Você foi chamado pra sala '+c+'! Digite seu nick e aperte ENTRAR.');$('n-nick').focus();}}
 const netCode=()=>$('n-cod').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
 $('n-cod').oninput=()=>{const v=netCode().slice(0,5);if($('n-cod').value!==v)$('n-cod').value=v;};
-$('n-ent').onclick=()=>{const c=netCode();if(c.length===5)netStart('entra',c);else{netS('Digite o código de 5 letras que seu amigo mandou.');$('n-cod').focus();}};
+$('n-ent').onclick=()=>{if(!nickNeed())return;const c=netCode();if(c.length===5)netStart('entra',c);else{netS('Digite o código de 5 letras que seu amigo mandou.');$('n-cod').focus();}};
 $('n-cod').onkeydown=e=>{if(e.key==='Enter')$('n-ent').onclick();};
-$('n-busca').onclick=()=>netStart('busca');$('n-cria').onclick=()=>netStart('cria');
+$('n-cria').onclick=()=>{if(nickNeed())netStart('cria');};
 $('n-volta').onclick=()=>{netStop();toTitle();};
 $('b-on').onclick=()=>{sfx('ui');netOpen();};
 $('n-copy').onclick=()=>{const c=$('n-cv').textContent,f=location.protocol==='file:',u=f?c:location.href.split('#')[0]+'#sala-'+c;
   const ok=()=>netS(f?'Código copiado: '+c+'. Mande pro seu amigo.':'Link copiado! Mande pro seu amigo: '+u),no=()=>netS(f?'Mande esse código pro seu amigo: '+c:'Mande esse link pro seu amigo: '+u);
   try{navigator.clipboard.writeText(u).then(ok,no);}catch(e){no();}};
 addEventListener('pagehide',()=>{if(NET.on)netSend({t:'bye'});});
+addEventListener('hashchange',()=>{if(!NET.on)netHash();}); // colou o link da sala com o jogo já aberto
 
 /* ===== CONTROLES ===== */
 const KS=new Set(),TS={l:0,r:0,u:0,d:0,p:0,k:0,s:0,x:0},PQ=[[],[]],RL=[{},{}];
 const K1={l:['KeyA'],r:['KeyD'],u:['KeyW','Space'],d:['KeyS'],p:['KeyF'],k:['KeyG'],s:['KeyH'],x:['KeyT','KeyR']};
 const K2={l:['ArrowLeft'],r:['ArrowRight'],u:['ArrowUp'],d:['ArrowDown'],p:['KeyJ','Numpad1'],k:['KeyK','Numpad2'],s:['KeyL','Numpad3'],x:['KeyI','KeyU','Numpad0']};
-function rawIn(pi){ // botões segurados agora (teclado, toque e controle)
-  const I={l:false,r:false,u:false,d:false,p:false,k:false,s:false,x:false},MS=G.mode!==2?[K1,K2]:[pi?K2:K1];
-  for(const m of MS)for(const b in m)if(m[b].some(c=>KS.has(c)))I[b]=true;
-  if(pi===0)for(const b in TS)if(TS[b])I[b]=true;
-  const gp=navigator.getGamepads?navigator.getGamepads()[pi]:null;
-  if(gp){const B=i=>gp.buttons[i]&&gp.buttons[i].pressed,ax=gp.axes[0]||0,ay=gp.axes[1]||0;
+function rawIn(){ // botões segurados agora (teclado, toque e controle)
+  const I={l:false,r:false,u:false,d:false,p:false,k:false,s:false,x:false};
+  for(const m of [K1,K2])for(const b in m)if(m[b].some(c=>KS.has(c)))I[b]=true;
+  for(const b in TS)if(TS[b])I[b]=true;
+  let GP=[];try{GP=navigator.getGamepads?[...navigator.getGamepads()]:[];}catch(e){}
+  for(const gp of GP)if(gp){const B=i=>gp.buttons[i]&&gp.buttons[i].pressed,ax=gp.axes[0]||0,ay=gp.axes[1]||0;
     if(ax<-.45||B(14))I.l=true;if(ax>.45||B(15))I.r=true;if(ay<-.6||B(12))I.u=true;if(ay>.55||B(13))I.d=true;
     if(B(2))I.p=true;if(B(0))I.k=true;if(B(1))I.s=true;if(B(3)||B(5)||B(7))I.x=true;}
   return I;
@@ -1411,12 +1466,12 @@ function mixIn(I,q,L){ // um toque guardado por quadro, na ordem
   for(const b in I)L[b]=I[b];
   return I;
 }
-const readIn=pi=>mixIn(rawIn(pi),PQ[pi],RL[pi]);
+const readIn=()=>mixIn(rawIn(),PQ[0],RL[0]);
 addEventListener('keydown',e=>{
   audioInit();
-  if(e.target&&e.target.tagName==='INPUT')return; // digitando o código da sala
+  if(e.target&&e.target.tagName==='INPUT'){if(e.key==='Escape')e.target.blur();return;} // digitando (nick, código da sala) ou mexendo no volume
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
-  if(e.repeat)return;KS.add(e.code);for(const[m,pi]of G.mode===2?[[K1,0],[K2,1]]:[[K1,0],[K2,0]])for(const b of 'pksx')if(m[b].includes(e.code)&&PQ[pi].length<3)PQ[pi].push(b);
+  if(e.repeat)return;KS.add(e.code);for(const m of [K1,K2])for(const b of 'pksx')if(m[b].includes(e.code)&&PQ[0].length<3)PQ[0].push(b);
   const c=e.code;
   if(c==='KeyM')toggleMute();
   if(G.st==='select'){
@@ -1429,7 +1484,7 @@ addEventListener('keydown',e=>{
     else if(c==='Enter'||c==='KeyJ'||c==='KeyF'){e.preventDefault();pickChar(G.hov);}
     else if(c==='Escape')toTitle();
   }else if(['intro','fight','ko'].includes(G.st)&&(c==='Escape'||c==='KeyP'))pause(G.mode===3?!NET.menu:!G.paused);
-  else if(G.st==='title'&&c==='Escape'&&!$('m-net').classList.contains('hid')){netStop();toTitle();}
+  else if(G.st==='title'&&c==='Escape'){if(!$('m-net').classList.contains('hid')){netStop();toTitle();}else if(!$('m-cfg').classList.contains('hid'))cfgClose();}
 });
 addEventListener('keyup',e=>KS.delete(e.code));
 addEventListener('blur',()=>{KS.clear();PQ[0].length=PQ[1].length=0;});
@@ -1446,10 +1501,10 @@ document.querySelectorAll('#acts b').forEach(b=>{const k=b.dataset.k,off=()=>{TS
 
 /* ===== TELAS E HUD ===== */
 const E={hp:[$('h1'),$('h2')],tr:[$('t1'),$('t2')],nm:[$('n1'),$('n2')],w:[$('w1'),$('w2')],ub:[$('ub1'),$('ub2')],cb:[$('cb1'),$('cb2')],tm:$('tm'),msg:$('msg'),fl:$('flash')};
-const SCR=['m-title','m-sel','m-end','m-pause','m-net'];
+const SCR=['m-title','m-sel','m-end','m-pause','m-net','m-cfg'];
 const show=id=>SCR.forEach(s=>$(s).classList.toggle('hid',s!==id));
 function say(t,c){const m=E.msg;m.textContent=t;m.className='';void m.offsetWidth;m.className='go'+(c?' '+c:'');}
-function flashScr(){const f=E.fl;f.style.transition='none';f.style.opacity=.85;requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='opacity .45s';f.style.opacity=0;}));}
+function flashScr(){if(!CFG.fl)return;const f=E.fl;f.style.transition='none';f.style.opacity=.85;requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='opacity .45s';f.style.opacity=0;}));}
 function comboTxt(i,n,nm){const el=E.cb[i];el.innerHTML=(n>1?n+' HITS':'COMBO')+'<small>'+(nm?nm.toUpperCase():n>=8?'QUE ISSO?!':n>=6?'SINISTRO!':n>=4?'BRABO!':'BOA!')+'</small>';el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),1100);}
 function updWins(){G.F.forEach((F,i)=>{E.w[i].innerHTML=`<u class="${F.wins>0?'on':''}"></u><u class="${F.wins>1?'on':''}"></u>`;});}
 function setHud(on){$('hud').classList.toggle('hid',!on);$('tc').classList.toggle('hid',!(on&&isTouch));}
@@ -1461,13 +1516,39 @@ function hud(){
     E.ub[i].classList.toggle('mut',F.mute>0);
     const n=F.buff&&F.c.bnome?F.c.bnome:F.c.nome;if(E.nm[i].textContent!==n)E.nm[i].textContent=n;
   });
-  $('tx').classList.toggle('full',G.F[0].meter>=100&&!G.F[0].buff);
+  const me=G.F[G.mode===3?NET.me:0];$('tx').classList.toggle('full',me.meter>=100&&!me.buff);
   E.tm.textContent=Math.max(0,Math.ceil(G.time));
 }
 const grid=$('grid');
 grid.innerHTML=ROSTER.map(c=>`<button class="card${c.secret?' sec':''}"><i style="background-image:radial-gradient(circle at 50% 35%,${c.cor}77,transparent 70%)"></i><span>${c.nome}<small>${c.tit}</small></span></button>`).join('');
 const cards=[...grid.children];
 const LS=(k,v)=>{try{if(v==null)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){}return null;};
+/* ===== CONFIGURAÇÃO (fica salva neste aparelho; nada disso muda a luta, então não atrapalha o online) ===== */
+const CFG0={dif:1,mute:0,mus:70,sfx:100,voz:100,q:2,tr:1,fl:1,pal:1},CFG=Object.assign({},CFG0);
+try{const o=JSON.parse(LS('stbr_cfg')||'{}');for(const k in CFG0)if(typeof o[k]==='number')CFG[k]=o[k];}catch(e){}
+function cfgFix(){for(const k in CFG0){const v=+CFG[k],mx=k==='mus'||k==='sfx'||k==='voz'?100:k==='dif'||k==='q'?2:1;CFG[k]=isFinite(v)?clamp(Math.round(v),0,mx):CFG0[k];}}
+function cfgApply(){G.dif=CFG.dif;G.muted=!!CFG.mute;volUpd();
+  const pr=Math.min(devicePixelRatio||1,[1,1.25,2][CFG.q]);if(R.getPixelRatio()!==pr)R.setPixelRatio(pr); // Leve: menos pixels e sem sombra
+  ST.sun.castShadow=CFG.q>0;}
+function cfgUi(){
+  document.querySelectorAll('#m-cfg [data-c]').forEach(b=>b.classList.toggle('on',CFG[b.dataset.c]===+b.dataset.v));
+  for(const k of ['mus','sfx','voz']){$('c-'+k).value=CFG[k];$('o-'+k).textContent=CFG[k]+'%';}}
+function cfgSet(){cfgFix();cfgApply();LS('stbr_cfg',JSON.stringify(CFG));cfgUi();}
+cfgFix();cfgApply();
+/* nick do online: letras, números, espaço e _ . - ! ? (até 12) */
+const nickOk=s=>{const n=[...String(s||'').normalize('NFC').replace(/[^\p{L}\p{N} _.\-!?]/gu,'').replace(/\s+/g,' ').trim()].slice(0,12).join('').trim();return/[\p{L}\p{N}]/u.test(n)?n:'';};
+let myNick=nickOk(LS('stbr_nick'));
+function nickSet(v){myNick=nickOk(v);LS('stbr_nick',myNick);$('n-nick').value=$('c-nick').value=myNick;}
+for(const el of [$('n-nick'),$('c-nick')]){el.onchange=()=>nickSet(el.value);el.oninput=()=>el.classList.remove('erro');el.onkeydown=e=>{if(e.key==='Enter')el.blur();};}
+document.querySelectorAll('#m-cfg [data-c]').forEach(b=>b.onclick=()=>{CFG[b.dataset.c]=+b.dataset.v;cfgSet();sfx('ui');});
+for(const k of ['mus','sfx','voz']){const el=$('c-'+k);
+  el.oninput=()=>{CFG[k]=+el.value;cfgFix();volUpd();$('o-'+k).textContent=CFG[k]+'%';};
+  el.onchange=()=>{cfgSet();if(k==='sfx')sfx('hit');if(k==='voz')voz({c:ROSTER[0]},'escolha');};}
+function cfgClose(){nickSet($('c-nick').value);sfx('ui');show('m-title');}
+$('b-cfg').onclick=()=>{sfx('ui');$('c-nick').value=myNick;cfgUi();show('m-cfg');};
+$('c-ok').onclick=cfgClose;
+$('c-pad').onclick=()=>{Object.assign(CFG,CFG0);cfgSet();sfx('ui');};
+
 let primeOn=LS('stbr_prime')==='1';
 const NV=()=>ROSTER.length-(primeOn?0:1); // o secreto é o último e só aparece depois de liberado
 function cardsUpd(){cards[ROSTER.length-1].classList.toggle('hid',!primeOn);grid.classList.toggle('g7',primeOn);}
@@ -1501,18 +1582,17 @@ function setPrev(s,i){
 function updSel(){
   const c=ROSTER[G.hov],st=(v,a,b)=>'■'.repeat(Math.round(clamp((v-a)/(b-a)*4+1,1,5))).padEnd(5,'□');
   const on=G.mode===3,mp=on?NET.pick[NET.me]:-1; // online: cada um escolhe o seu (a escolha do outro só aparece na luta)
-  cards.forEach((el,i)=>{el.classList.toggle('hov',i===G.hov);if(on?mp===i:G.picking&&G.pick[0]===i)el.dataset.p=on?'VOCÊ':'J1';else delete el.dataset.p;});
-  $('sel-h').textContent=on?(mp>=0?'ESPERANDO O ADVERSÁRIO...':NET.pick[1-NET.me]>=0?'O ADVERSÁRIO JÁ ESCOLHEU!':'ESCOLHA SEU LUTADOR'):G.mode===2?(G.picking?'JOGADOR 2, ESCOLHA':'JOGADOR 1, ESCOLHA'):'ESCOLHA SEU LUTADOR';
-  $('info').innerHTML=`<b>${c.nome}</b> · ${c.tit}<br>${c.desc}<br>Especial: <b>${c.esp}</b>${c.esp2?` · Baixo + Especial: <b>${c.esp2}</b>`:''} · ULT: <b>${c.ult}</b><br>Força ${st(c.pow,.9,1.25)} · Velocidade ${st(c.vel,.8,1.2)} · Vida ${st(c.hp,900,1150)}<span class="cbl"><br>Combos (S = soco, C = chute): ${cbInfo(c)}</span>`;
-  if(on){setPrev(1-NET.me,-1);setPrev(NET.me,mp>=0?mp:G.hov);}else if(G.picking===0){setPrev(0,G.hov);setPrev(1,-1);}else{setPrev(0,G.pick[0]);setPrev(1,G.hov);}
+  cards.forEach((el,i)=>{el.classList.toggle('hov',i===G.hov);if(on&&mp===i)el.dataset.p='VOCÊ';else delete el.dataset.p;});
+  const rn=rv(1).toUpperCase();$('sel-h').textContent=on&&mp>=0?'ESPERANDO '+rn+'...':on&&NET.pick[1-NET.me]>=0?rn+' JÁ ESCOLHEU!':'ESCOLHA SEU LUTADOR';
+  $('info').innerHTML=`<b>${c.nome}</b> · ${c.tit}<br>${c.desc}<br>${c.esp?`Especial: <b>${c.esp}</b>${c.esp2?` · Baixo + Especial: <b>${c.esp2}</b>`:''}`:'<b>Sem especial</b>'} · ULT: <b>${c.ult}</b><br>Força ${st(c.pow,.9,1.25)} · Velocidade ${st(c.vel,.8,1.2)} · Vida ${st(c.hp,900,1150)}<span class="cbl"><br>Combos (S = soco, C = chute): ${cbInfo(c)}</span>`;
+  if(on){setPrev(1-NET.me,-1);setPrev(NET.me,mp>=0?mp:G.hov);}else{setPrev(0,G.hov);setPrev(1,-1);}
 }
-function clearMatch(){tsEnd();dawn(false);G.F.forEach(f=>f&&removeFighter(f));G.F=[null,null];clearProj();G.sup=G.hs=G.slow=0;$('sup').style.opacity=0;}
-function openSel(m){G.mode=m;G.st='select';G.paused=false;G.picking=0;G.pick=[-1,-1];clearMatch();setHud(false);show('m-sel');updSel();}
+function clearMatch(){G.cut=null;tsEnd();dawn(false);G.F.forEach(f=>f&&removeFighter(f));G.F=[null,null];clearProj();G.sup=G.hs=G.slow=0;$('sup').style.opacity=0;}
+function openSel(m){G.mode=m;G.st='select';G.paused=false;G.pick=[-1,-1];clearMatch();setHud(false);show('m-sel');updSel();}
 function pickChar(i){
   if(G.mode===3){netPick(i);return;}
-  sfx('ui');G.pick[G.picking]=i;voz({c:ROSTER[i]},'escolha');
-  if(G.mode===2&&G.picking===0){G.picking=1;updSel();return;}
-  if(G.mode===1){let j;do j=Math.random()*NV()|0;while(j===i);G.pick[1]=j;}
+  sfx('ui');G.pick[0]=i;voz({c:ROSTER[i]},'escolha');
+  let j;do j=Math.random()*NV()|0;while(j===i);G.pick[1]=j; // a CPU pega outro lutador
   startMatch();
 }
 function toTitle(){if(NET.on)netLeave();netStop();G.st='title';G.paused=false;clearMatch();setHud(false);show('m-title');setPrev(0,Math.random()*NV()|0);setPrev(1,Math.random()*NV()|0);}
@@ -1521,10 +1601,10 @@ function startMatch(v,s){ // v = cenário e s = semente (vêm juntos no online)
   RS=s!=null?s>>>0:Math.random()*4294967296>>>0;
   G.F=[makeFighter(ROSTER[G.pick[0]],-2.2,1),makeFighter(ROSTER[G.pick[1]],2.2,-1)];
   setVar(v!=null?v:Math.random()<.5?0:1);setHud(true);startRound(1);
-  E.nm.forEach((e,i)=>e.classList.toggle('eu',G.mode===3&&i===NET.me));
+  E.nm.forEach((e,i)=>{const o=G.mode===3;e.classList.toggle('eu',o&&i===NET.me);if(o)e.dataset.nick=NET.nick[i]||(i===NET.me?'você':'adversário');else delete e.dataset.nick;});
 }
 function startRound(n){
-  G.round=n;G.time=60;G.st='intro';G.t=0;G.fightOn=false;G.win=null;tsEnd();dawn(false);clearProj();PQ[0].length=PQ[1].length=0;NET.sq=[[],[]];
+  G.round=n;G.time=60;G.st='intro';G.t=0;G.fightOn=false;G.win=null;G.cut=null;tsEnd();dawn(false);clearProj();PQ[0].length=PQ[1].length=0;NET.sq=[[],[]];
   G.F.forEach((F,i)=>{Object.assign(F,{x:i?2.2:-2.2,y:0,vx:0,vy:0,face:i?-1:1,st:'idle',t:0,mv:null,hp:F.hpMax,hpT:F.hpMax,air:false,crouch:false,inv:0,combo:0,kdPending:0,dead:0,hide:0,spinA:0,cine:null,forcePose:null,proj:0,buff:0,armor:false,mute:0,mogT:0,charm:0,clips:0,adpLv:0,fofo:0,sleep:0,cs:'',cq:'',ai:null,wheelF:0,standT:0,frz:false,prev:{},buf:{p:0,k:0,s:0,x:0}});F.ry=F.face*(PI/2-.38);setMusc(F,0);
     F.sz=F.c.esc||1;F.J.body.scale.setScalar(F.sz);if(F.J.muteS)F.J.muteS.visible=false;});
   updWins();say('ROUND '+n);
@@ -1533,17 +1613,16 @@ function endMatch(){
   G.st='over';setHud(false);$('hud').classList.remove('hid');
   const[A,B]=G.F,W=A.wins>=2&&B.wins>=2?null:A.wins>=2?A:B;
   $('end-t').textContent=W?W.c.nome+' VENCEU!':'EMPATE!';
-  $('end-s').textContent=`Placar ${A.wins} × ${B.wins}`+(G.mode===1?(W===A?'. Mandou bem!':'. Bora pra revanche?'):G.mode===3&&W?(W===G.F[NET.me]?'. Você venceu!':'. Bora pra revanche?'):'');NET.re=[0,0];
+  $('end-s').textContent=`Placar ${A.wins} × ${B.wins}`+(G.mode===1?(W===A?'. Mandou bem!':'. Bora pra revanche?'):G.mode===3&&W?(W===G.F[NET.me]?(NET.nick[1-NET.me]?'. Você ganhou de '+NET.nick[1-NET.me]+'!':'. Você venceu!'):'. '+rv(1)+' ganhou. Bora pra revanche?'):'');NET.re=[0,0];
   show('m-end');
 }
 function pause(on){if(G.st==='over')return;const o=G.mode===3; // no online a luta não para: só abre o menu
   if(o)NET.menu=on;else G.paused=on;PQ[0].length=PQ[1].length=0;show(on?'m-pause':null);$('tc').classList.toggle('hid',on||!isTouch);
   $('p-t').textContent=o?'MENU':'PAUSA';$('p-s').textContent=o?'No online a luta continua rolando enquanto este menu está aberto.':'';
-  if(on)$('pcb').innerHTML=G.F.filter((F,i)=>F&&(o?i===NET.me:i===0||G.mode===2)).map(F=>`<div><b>Combos · ${F.c.nome}</b>${cbRows(F.c)}</div>`).join('');}
+  if(on)$('pcb').innerHTML=G.F.filter((F,i)=>F&&i===(o?NET.me:0)).map(F=>`<div><b>Combos · ${F.c.nome}</b>${cbRows(F.c)}</div>`).join('');}
 $('b-rap').onclick=()=>{G.mode=1;const N=NV(),a=Math.random()*N|0;let b;do b=Math.random()*N|0;while(b===a);G.pick=[a,b];startMatch();};
-$('b-1p').onclick=()=>openSel(1);$('b-2p').onclick=()=>openSel(2);
-document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{G.dif=+b.dataset.d;document.querySelectorAll('[data-d]').forEach(x=>x.classList.toggle('on',x===b));sfx('ui');});
-$('b-som').onclick=toggleMute;$('b-re').onclick=()=>G.mode===3?netRe():startMatch();$('b-tr').onclick=()=>{if(G.mode===3){netSend({t:'sel'});netSel();}else openSel(G.mode);};$('b-mn').onclick=toTitle;
+$('b-1p').onclick=()=>openSel(1);
+$('b-re').onclick=()=>G.mode===3?netRe():startMatch();$('b-tr').onclick=()=>{if(G.mode===3){netSend({t:'sel'});netSel();}else openSel(G.mode);};$('b-mn').onclick=toTitle;
 $('b-cont').onclick=()=>pause(false);$('b-sair').onclick=toTitle;$('tp').onclick=()=>pause(true);
 $('sel-h').onclick=()=>{const t=performance.now();G.tap=(G.tap||[]).filter(x=>t-x<4000);G.tap.push(t);if(G.tap.length>=5){G.tap=[];liberaPrime();}}; // 5 toques no título também libera o secreto
 $('sel-back').onclick=toTitle;$('sel-ok').onclick=()=>pickChar(G.hov);
@@ -1560,16 +1639,17 @@ function step(){
   if(G.sup>0){G.sup--;animF(G.supF);if(!G.sup)$('sup').style.opacity=0;return;}
   if(G.slow>0&&--G.slow%3)return;
   const[A,B]=G.F;
-  if(live){A.in=netIn(0);B.in=netIn(1);}else{A.in=readIn(0);if(G.mode===2)B.in=readIn(1);else if(G.mode===3)B.in=bitsIn(0);else ai(B,A);}
+  if(live){A.in=netIn(0);B.in=netIn(1);}else{A.in=readIn();if(G.mode===3)B.in=bitsIn(0);else ai(B,A);}
   if(!G.fightOn)for(const F of G.F)for(const k in F.in)F.in[k]=false;
   if(G.ts)tsStep();
   if(G.dawn>0&&--G.dawn===0)dawn(false);
   A.frz=!!G.ts&&G.ts.by!==A;B.frz=!!G.ts&&G.ts.by!==B;
   if(!A.frz)updF(A,B);if(!B.frz)updF(B,A);push(A,B);updProj();
+  if(G.cut&&G.cut.F.mv!==G.cut.m)G.cut=null; // a ULT acabou: sai da cutscene
   for(const F of G.F){animF(F);muscUpd(F);}
   if(G.st==='intro'){if(++G.t===14&&G.round===1)G.F.forEach(F=>voz(F,'intro'));if(G.t===70){say('LUTEM!');G.st='fight';G.fightOn=true;sfx('ui');}}
   else if(G.st==='fight'){
-    G.time-=1/60;
+    if(!G.cut)G.time-=1/60; // na cutscene do Prime o tempo não corre
     if(A.dead||B.dead){G.st='ko';G.t=0;G.fightOn=false;G.win=A.dead&&B.dead?null:A.dead?B:A;say('K.O.!');G.F.forEach(F=>F.dead&&voz(F,'derrota',.5));}
     else if(G.time<=0){G.time=0;G.st='ko';G.t=0;G.fightOn=false;const ra=A.hp/A.hpMax,rb=B.hp/B.hpMax;G.win=Math.abs(ra-rb)<.001?null:ra>rb?A:B;say('TEMPO!');}
   }else if(G.st==='ko'){
@@ -1585,21 +1665,23 @@ function camUpd(dt){
   if(cam.aspect<1)tz+=(1-cam.aspect)*7;
   if(A&&B){
     if(G.sup>0&&G.supF){const f=G.supF;tx=f.x+f.face*.7;ty=1.5*f.sz;tz=4.4;lx=f.x;ly=1.1*f.sz;}
+    else if(G.cut){const C=G.cut,mx=(C.F.x+C.O.x)/2;tx=mx-C.F.face*1.4;ty=1.5;tz=4.2+(cam.aspect<1.25?(1.25-cam.aspect)*6:0);lx=mx;ly=1.05;} // cutscene: câmera de perto
     else{const d=Math.abs(A.x-B.x);tx=lx=clamp((A.x+B.x)/2,-4,4);tz=5.7+d*.45+(cam.aspect<1.25?(1.25-cam.aspect)*7:0);const my=Math.max(A.y,B.y),hi=my>2.6;ty=1.7+d*.05+(hi?my*.75:0);ly=1.15+my*(hi?.85:.25);if(hi)tz+=1.2;}
   }
   const k=1-Math.pow(.002,dt);
   camP.x+=(tx-camP.x)*k;camP.y+=(ty-camP.y)*k;camP.z+=(tz-camP.z)*k;camL.x+=(lx-camL.x)*k;camL.y+=(ly-camL.y)*k;
   cam.position.copy(camP);
-  if(G.shake>.005&&!G.paused){cam.position.x+=rnd(-1,1)*G.shake*.35;cam.position.y+=rnd(-1,1)*G.shake*.25;G.shake*=.88;}
+  if(G.shake>.005&&!G.paused){if(CFG.tr){cam.position.x+=rnd(-1,1)*G.shake*.35;cam.position.y+=rnd(-1,1)*G.shake*.25;}G.shake*=.88;}
   cam.lookAt(camL);
 }
-let last=performance.now(),acc=0;
+let last=performance.now(),acc=0,LBX=false;
 function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.1,(now-last)/1000);last=now;acc+=dt;
   let n=0;while(acc>=1/60&&n<5){acc-=1/60;step();n++;}if(n===5)acc=0;
   if(NET.on&&n<5&&(G.st==='intro'||G.st==='fight'||G.st==='ko')&&NET.rmax-NET.f>NET.D+1)step(); // online: ficou pra trás do adversário? anda um quadro a mais
   camUpd(dt);if(G.F[0]&&G.st!=='title'&&G.st!=='select')hud();netHud();
+  if(!!G.cut!==LBX){LBX=!!G.cut;$('lbx').classList.toggle('on',LBX);}
   music();
   ST.clouds.forEach((c,i)=>{c.position.x+=dt*(.6+i*.1);if(c.position.x>110)c.position.x=-110;});
   ST.foam.forEach((f,i)=>{f.position.z=-32.5-i*1.8+Math.sin(now/900+i*1.7)*.5;});

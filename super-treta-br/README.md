@@ -12,14 +12,16 @@ Jogo de luta 3D rápido para o navegador, no clima de torneio noturno. Abra o `i
   - **Davi Angel, o viewer do bem:** Doação (moedas) e pulo duplo. ULT: Viewer do Bem (se cura e faz chover doação).
   - **Omni Mark:** poder de viltrumita. Voa (pulo duplo), Investida Voadora e Decolagem. ULT: Queda Viltrumita (agarra, sobe até o céu e crava no chão).
   - **Souza, o cara forte:** Xingamento (balão que voa e machuca) e Pose Monstra (aguenta pancada sem recuar). ULT: Xingamento Supremo.
-  - **RIP Duck, o clipador:** Clipar e Bicada. Se adapta: depois de 3 golpes do mesmo tipo, toma metade do dano deles. ULT: Pausar o Vídeo (só ele se mexe por 4 s).
+  - **RIP Duck, o clipador:** Clipar e Bicada. Se adapta: a cada 3 clipes que acertam, a roda gira e ele fica maior e mais forte (até 3 vezes). ULT: Pausar o Vídeo (só ele se mexe por 4 s).
   - **Joseph:** Rajada Dourada (o lutador dourado soca por ele) e Facas. ULT: ZA WARUDO (o tempo para, as facas cercam o adversário e caem juntas quando o tempo volta).
-  - **Nexus, o pug fofinho:** Olhar Pidão (encanta: o adversário fica sem bater) e Barrigada. ULT: Fofura Extrema (5 s sem conseguir bater e chuva de coração).
+  - **Nexus, o pug fofinho:** Olhar Pidão (encanta: o adversário fica sem bater) e Barrigada. ULT: Fofura Extrema (por 6 s ninguém consegue bater nele, o adversário fica encantado e chove coração).
+  - **BENNET PRIME (secreto):** o Bennet vermelho, puro músculo e sem combo nenhum. Soco Prime e Pisão Prime (onda que corre no chão). ULT: Madrugar (o despertador toca, amanhece na arena, o adversário cai no sono e ele fica mais forte e mais rápido). Para liberar: na escolha de lutador, digite `BENNET` (no celular, toque 5 vezes no título). Fica liberado nesse navegador.
+- **Combos:** cada lutador tem 5 combos diferentes, feitos apertando soco (S) e chute (C) na ordem, rapidinho (por exemplo S S C). Cada combo termina num golpe próprio com nome e efeito (gancho que joga pro alto, teletransporte do Neex, mute da Stef, clipe do pato, dourado do Joseph...). A lista aparece na escolha de lutador e na pausa, e a CPU também usa.
 - **Visual de torneio:** todos usam roupa de luta (faixas nas mãos, faixa na cintura com aba, caneleiras, braçadeiras, ombreira) e guarda alta, no estilo dos jogos de luta clássicos.
 - **Acabamento dos bonecos:** punho fechado com dedos e nós dos dedos, dobras de pano nas calças e mangas compridas e sombra "pintada" nos cantos (axila, pescoço, dobras), gravada em cada vértice pelo script.
 - **Chapa giratória (capoeira):** frente + chute faz todo mundo girar o corpo e acertar um chute pra trás que derruba. As poses vieram de uma animação de capoeira usada só como referência (nenhum modelo ou animação de fora vai junto com o jogo).
 - **Modos:** jogo rápido, 1 jogador contra a CPU (3 dificuldades) e 2 jogadores no mesmo teclado. Celular com botões na tela e controle de videogame também funcionam.
-- **Personalizar:** nomes, textos e atributos ficam na lista `ROSTER`; os golpes ficam em `SPEC` (especiais) e `ULT`.
+- **Personalizar:** nomes, textos e atributos ficam na lista `ROSTER`; os golpes ficam em `SPEC` (especiais), `ULT` e `CB` (combos).
 - **Bonecos 3D:** cada personagem é uma malha humana só, com esqueleto, feita pelo script `blender/gerar_modelos.py`. Ele monta o corpo com formas suaves (campo de distância), gera a malha, limpa e simplifica no Blender e grava o `models.js` (deixe ele ao lado do `index.html`).
   Para mudar formas e cores, edite o dicionário `CH` no script e rode:
   `pip install bpy numpy scikit-image` e depois `python blender/gerar_modelos.py`

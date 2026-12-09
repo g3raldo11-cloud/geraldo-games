@@ -19,7 +19,7 @@ import numpy as np
 from mathutils import Matrix
 from skimage.measure import marching_cubes
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'models.js')
+OUT = os.environ.get('TRETA_OUT') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'models.js')
 F32 = np.float32
 rng = np.random.default_rng(44)
 HIPS, CHEST, HEAD, SHL, ELL, SHR, ELR, HPL, KNL, HPR, KNR = range(11)   # mesma ordem dos ossos no jogo
@@ -423,11 +423,67 @@ def floral(cols):
         return cl
     return f
 
-def front_z(layers, x, y, z0=.6):
-    zs = np.linspace(z0, -.2, 801).astype(F32)
+# ------------------------------------------------------------------ equipamento de luta (visual de torneio)
+def wraps(S, o, col, top=.5, t=.0075, name='wrap'):
+    """Faixas nas mãos e antebraços; as voltas viram linhas escuras finas (listra modo 2)."""
+    yw = o['hipY'] + o['sy'] - o['ual'] - o['fal']
+    L = dict(name=name, prims=pick(S, {'hand', 'farm'}, {'farm': [below(yw + o['fal'] * top)]}), t=t, col=col)
+    L['stripe'] = lambda Z, B: ((Z[:, 1] + .5 * np.abs(Z[:, 0]) + .35 * Z[:, 2]) / .0105, np.full(len(Z), 2., F32))
+    return L
+
+def bracer(S, o, col, t=.012, lo=.1, hi=.7, name='bracer'):
+    yw = o['hipY'] + o['sy'] - o['ual'] - o['fal']
+    return band(S, {'farm'}, yw + o['fal'] * lo, yw + o['fal'] * hi, t, col, name)
+
+def shin_guard(S, o, col, t=.012, y0=.12):
+    yk = o['hipY'] - .02 - o['tl']
+    return band(S, {'shin', 'calf'}, y0, yk - .03, t, col, 'shin')
+
+def heart(c, sc, bone):
+    c = V3(c)
+    return [El(c + V3((dx * sc, .008 * sc, 0)), (.024 * sc, .022 * sc, .012), R=rot(z=-math.copysign(.55, dx)), bone=bone, part='heart') for dx in (-.015, .015)] + \
+           [Cn(c, c + V3((0, -.036 * sc, -.003)), .025 * sc, .005, bone=bone, part='heart')]
+
+def knee_pads(o, col, hearts=False, z=.058):
+    yk = o['hipY'] - .02 - o['tl']; P = []
+    for s in LR:
+        if hearts: P += heart((s * o['hx'], yk - .005, z), 1., KN(s))
+        else: P.append(El((s * o['hx'], yk - .005, z - .004), (.04, .048, .02), bone=KN(s), part='kpad'))
+    return dict(name='kpad', prims=P, col=col)
+
+def pauldron(o, col, sides=(1,)):
+    P, ys = [], o['hipY'] + o['sy']
+    for s in sides:
+        b = dict(bone=SH(s), part='paul')
+        P += [El((s * (o['sx'] + .015), ys - .005, -.005), (o['dr'] * 1.45, o['dr'] * 1.0, o['dr'] * 1.4), R=rot(z=-s * .35), cuts=[above(ys - .075)], **b),
+              El((s * (o['sx'] + .04), ys - .05, -.005), (o['dr'] * 1.25, o['dr'] * .55, o['dr'] * 1.25), R=rot(z=-s * .55), **b)]
+    return dict(name='paul', prims=P, col=col)
+
+def sash(S, o, col, flap=None, side=1, y0=-.005, y1=.06, t=.016, fl=.3, fw=.075, fpost=None, back=True):
+    """Faixa amarrada na cintura com aba na frente (e atrás) e a ponta do nó caindo do lado."""
+    Y = lambda y: o['hipY'] + y
+    body = [dict(prims=S)]
+    zf = max(front_z(body, 0., Y(y0 - d)) for d in (.02, .1, .2)) + .014
+    zb = min(front_z(body, 0., Y(y0 - d), -.6, .2) for d in (.05, .1, .15)) - .014
+    b = dict(bone=HIPS, part='flap')
+    P = [Bx((0, Y(y0 - fl / 2), zf), (fw, fl / 2, .0055), .004, **b)]
+    if back: P.append(Bx((0, Y(y0 - fl * .42), zb), (fw * .9, fl * .42, .0055), .004, **b))
+    knot = [El((side * o['pw'] * .9, Y((y0 + y1) / 2), .035), (.022, .03, .024), bone=HIPS, part='flap'),
+            Bx((side * (o['pw'] * .95 + .012), Y(y0 - .1), .03), (.006, .1, .026), .004, R=rot(z=side * .1), bone=HIPS, part='flap')]
+    F = dict(name='flap', prims=P, col=flap if flap is not None else col)
+    if fpost: F.update(post=fpost, sharp=1)
+    return [band(S, TORSO, Y(y0), Y(y1), t, col, 'sash'), F, dict(name='knot', prims=knot, col=col)]
+
+def trim(y, col):   # barra colorida embaixo da aba
+    def f(P, cl, ctx, m):
+        cl = cl.copy(); cl[P[:, 1] < y] = col; return cl
+    return f
+
+def front_z(layers, x, y, z0=.6, z1=-.2):
+    zs = np.linspace(z0, z1, 801).astype(F32)
     P = np.stack([np.full_like(zs, x), np.full_like(zs, y), zs], 1); ev = PtsEv(P)
     F = np.min(np.stack([lfield(L, ev) for L in layers], 1), 1)
-    return float(zs[np.argmax(F <= 0)])
+    return float(zs[np.argmax(F <= 0)]) if (F <= 0).any() else float(z1)   # nada na linha: devolve a outra ponta
 
 def outfit(cid, S, o):
     Y = lambda y: o['hipY'] + y
@@ -440,16 +496,25 @@ def outfit(cid, S, o):
                 cl[(B == HP(s)) & ((Z[:, 0] - s * o['hx']) * s > o['tr1'] * .35) & (np.abs(Z[:, 2]) < .013)] = 0xffd21f
             cl[Z[:, 1] > Y(.035)] = 0x1e3a8a
             return cl
-        L += [dict(bottom_layer(S, o, 'shorts', 0x1d4ed8, waist=.065, t=.008, post=post), sharp=1), shoes('sneaker', o, 0xf2f2f2, 0x8a9099)]
+        L += [dict(bottom_layer(S, o, 'shorts', 0x1d4ed8, waist=.065, t=.008, post=post), sharp=1), shoes('sneaker', o, 0xf2f2f2, 0x8a9099),
+              wraps(S, o, 0xf4c20d, top=.45), shin_guard(S, o, 0x17171b)]
+        L += sash(S, o, 0x15151a, y0=.0, y1=.07, fpost=trim(Y(-.26), 0xffd21f))
     elif cid == 'neex':
         L += [top_layer(S, o, 'tee', 0x9ca3a8, hem=-.07, sleeve=o['ual'] * .5),
-              bottom_layer(S, o, 'pants', 0x273449, waist=.05, t=.006), shoes('sneaker', o, 0x1f1f22, 0xe8e8e8)]
+              bottom_layer(S, o, 'pants', 0x273449, waist=.05, t=.006), shoes('sneaker', o, 0x1f1f22, 0xe8e8e8),
+              wraps(S, o, 0x7c3aed, top=.5), shin_guard(S, o, 0x17171b, y0=.1)]
+        L += sash(S, o, 0x6d28d9, flap=0x18181d, fpost=trim(Y(-.27), 0x39ff88))
     elif cid == 'geraldo':
+        zf = front_z([dict(prims=S)], 0., Y(.03)) + .02
         L += [top_layer(S, o, 'tank', 0xf0f0f0, hem=-.05),
-              bottom_layer(S, o, 'bermuda', 0x8a6a3a, waist=.03, t=.007), shoes('chinelo', o, None, 0x2563eb, 0xfacc15)]
+              bottom_layer(S, o, 'bermuda', 0x8a6a3a, waist=.03, t=.007), shoes('chinelo', o, None, 0x2563eb, 0xfacc15),
+              bracer(S, o, 0x4a2e1a, t=.014), band(S, TORSO, Y(-.01), Y(.075), .022, 0x3a2416, 'belt'),
+              dict(name='buckle', col=0xd4a62a, prims=[Bx((0, Y(.032), zf), (.075, .05, .009), .012, bone=HIPS, part='belt')])]
     elif cid == 'davi':
         L += [top_layer(S, o, 'tank', 0xa8702e, hem=-.05),
-              bottom_layer(S, o, 'pants', 0xececec, waist=.04, t=.006), shoes('chinelo', o, None, 0xc9962b, 0xf0c64a)]
+              bottom_layer(S, o, 'pants', 0xececec, waist=.04, t=.006), shoes('chinelo', o, None, 0xc9962b, 0xf0c64a),
+              bracer(S, o, 0xd4a62a, t=.013)]
+        L += sash(S, o, 0xe0b23a, flap=0xf7f7f2, y0=.0, fpost=trim(Y(-.27), 0xe0b23a))
     elif cid == 'cavalo':
         zf = front_z([dict(prims=S)], 0., Y(.039)) + .017
         pd = o['pd']; tl = [(0, Y(.03), -pd * .9), (0, Y(-.02), -pd - .06), (0, Y(-.13), -pd - .1), (0, Y(-.32), -pd - .11), (0, Y(-.5), -pd - .08)]
@@ -458,14 +523,16 @@ def outfit(cid, S, o):
               bottom_layer(S, o, 'pants', 0x2b4a7a, waist=.065, t=.007),
               band(S, {'pelvis', 'glute', 'abdomen'}, Y(.02), Y(.058), .017, 0x5a3a1e, 'belt'),
               dict(name='buckle', col=0xd4a62a, prims=[Bx((0, Y(.039), zf + .004), (.03, .021, .006), .004, bone=HIPS, part='belt')]),
-              shoes('boot', o, 0x6b3f1f, 0x2a1a10),
+              shoes('boot', o, 0x6b3f1f, 0x2a1a10), wraps(S, o, 0x3a2418, top=.4), pauldron(o, 0x4a2c16),
               dict(name='tail', col=0x161010, prims=[Cn(tl[i], tl[i + 1], rr[i], rr[i + 1], k=.02, nz=(.004, 150, 1), bone=HIPS, part='tail') for i in range(4)])]
     elif cid == 'stef':
         def stripe(Z, B):
             return (Y(o['sy']) - Z[:, 1]) / .03, np.isin(B, (SHL, SHR, ELL, ELR)) & (Z[:, 1] < Y(o['sy'] - .03))
         L += [dict(top_layer(S, o, 'long', 0x121214, hem=-.06, t=.008), stripe=stripe),
               band(S, {'neck'}, Y(o['sy'] - .01), Y(o['sy'] + .028), .012, 0xf5f5f5, 'collar'),
-              bottom_layer(S, o, 'pants', 0x23262e, waist=.07, t=.006), shoes('sneaker', o, 0xf5f5f5, 0xc8c8c8)]
+              bottom_layer(S, o, 'pants', 0x23262e, waist=.07, t=.006), shoes('boot', o, 0x141418, 0x0a0a0a),
+              bracer(S, o, 0xc81e3a, t=.012, lo=.08, hi=.55)]
+        L += sash(S, o, 0xc81e3a, y0=.0, y1=.055, fw=.065, fl=.28)
     elif cid == 'dollzita':
         flo = floral((0xf472b6, 0x60a5fa, 0xe8506a))
         def stripes(Z, B): return Z[:, 1] / .034, np.ones(len(Z), bool)
@@ -483,6 +550,89 @@ def outfit(cid, S, o):
               band(S, TORSO, Y(.03), Y(.068), .018, 0xfbf3e4, 'sash'),
               dict(name='apron', prims=apron, col=0xfbf3e4),
               shoes('maryjane', o, 0x6b3f22, 0x3a2414)]
+    elif cid == 'omni':   # herói de capa: vermelho e branco, luva e bota
+        RED, WHT = 0xc8161e, 0xf2f2f2
+        yw = Y(o['sy'] - o['ual'] - o['fal'])
+        def suit(P, cl, ctx, m):
+            Z, B = ctx['Z'][m], ctx['B'][m]; cl = cl.copy()
+            cl[np.isin(B, (SHL, SHR, ELL, ELR))] = WHT
+            v = Z[:, 1] - (Y(o['sy'] - .25) + .95 * np.abs(Z[:, 0]))
+            cl[(B == CHEST) & (Z[:, 2] > .02) & (v > 0) & (v < .055)] = WHT
+            cl[(B == CHEST) & (Z[:, 1] > Y(o['sy'] - .035))] = WHT
+            return cl
+        L += [dict(top_layer(S, o, 'long', RED, hem=-.06, t=.007, post=suit), sharp=1),
+              dict(name='glove', prims=pick(S, {'hand', 'farm'}, {'farm': [below(yw + o['fal'] * .45)]}), t=.011, col=RED),
+              bottom_layer(S, o, 'pants', RED, waist=.06, t=.006),
+              band(S, TORSO, Y(.0), Y(.05), .014, 0x111114, 'belt'),
+              shoes('boot', o, WHT, 0x9a9aa0)]
+    elif cid == 'souza':   # fisiculturista: sunga, cinturão de supino e faixas
+        zf = front_z([dict(prims=S)], 0., Y(.06)) + .024
+        L += [bottom_layer(S, o, 'bloomer', 0x121216, waist=.02, t=.009),
+              band(S, TORSO, Y(.0), Y(.12), .02, 0x4a2c18, 'belt'),
+              dict(name='buckle', col=0xc9a227, prims=[Bx((0, Y(.06), zf), (.045, .04, .008), .008, bone=HIPS, part='belt')]),
+              wraps(S, o, 0xece6da, top=.42), shoes('boot', o, 0x16161a, 0x0a0a0c), knee_pads(o, 0x16161a, z=.07)]
+    elif cid == 'duck':   # pato-do-mato: penas brancas, asas pretas e verdes, pés amarelos
+        WH, BK, GR, YE = 0xf1efe9, 0x15171a, 0x1f5a3a, 0xf0a81c
+        yw = Y(o['sy'] - o['ual'] - o['fal'])
+        for p in S:
+            if p['part'] in TORSO or p['part'] in ('neck', 'thigh'): p['nz'] = (.0022, 240)
+        def skp(P, cl, ctx, m):
+            Z, B = ctx['Z'][m], ctx['B'][m]; cl = cl.copy()
+            cl[np.isin(B, (KNL, KNR)) & (Z[:, 1] < yk - .03)] = YE
+            cl[np.isin(B, (ELL, ELR)) & (Z[:, 1] < yw + .02)] = BK
+            return cl
+        o['skinpost'] = skp
+        F = []
+        for s in LR:
+            ys = Y(o['sy']); n = 10
+            for i in range(n):
+                t_ = i / (n - 1); y = ys - .04 - t_ * (o['ual'] + o['fal'] + .03)
+                F.append(El((s * (o['sx'] + .016), y - .03, -.03 - .012 * t_), (.014, .08, .048 + .02 * t_), R=rot(x=.18),
+                            col=WH if i < 2 else (GR if i % 2 else BK), bone=SH(s) if y > ys - o['ual'] else EL(s), part='feather', k=.01))
+        tail = [El((0, Y(.02 + .035 * i), -o['pd'] - .04 - .02 * i), (.065 - .012 * i, .016, .055), R=rot(x=-.55), col=(GR if i % 2 else BK), bone=HIPS, part='tail', k=.008) for i in range(3)]
+        feet = []
+        for s in LR:
+            x = s * o['hx']; b = dict(bone=KN(s), part='foot')
+            feet += [El((x, .024, .04), (.036, .018, .042), k=.01, **b), El((x, .01, .112), (.05, .0045, .048), k=.008, **b)]
+            for a in (-.5, 0, .5):
+                d = V3((math.sin(a), 0, math.cos(a)))
+                feet.append(Cn((x, .018, .05), V3((x, .011, .05)) + d * .11, .011, .006, k=.006, **b))
+        def play(P, cl, ctx, m):
+            cl = cl.copy(); x, y = P[:, 0], P[:, 1] - Y(-.13)
+            cl[(x > -.024) & (x < .032) & (np.abs(y) < (.032 - x) * .62) & (P[:, 2] > 0)] = 0xf5f5f5
+            return cl
+        L += [dict(name='wing', prims=F, col=BK), dict(name='tail', prims=tail, col=BK), dict(name='feet', prims=feet, col=YE)]
+        L += sash(S, o, 0xc0202a, flap=0x16161a, fpost=play, fw=.07, fl=.22)
+    elif cid in ('joseph', 'stand'):
+        YEL, GRN, BLK, DG = 0xe8bf2a, 0x2fae4f, 0x141416, 0xa8841f
+        yw = Y(o['sy'] - o['ual'] - o['fal'])
+        if cid == 'joseph':   # colete amarelo aberto, calça amarela, joelheiras de coração
+            vest = top_layer(S, o, 'tank', YEL, hem=.17, t=.017)
+            vest['carve'] = vest['carve'] + [Bx((0, Y(o['sy'] - .2), o['cd'] + .03), (.032, .32, .07), .01)]
+            zf = front_z([dict(prims=S)], 0., Y(.03)) + .018
+            L += [top_layer(S, o, 'tank', BLK, hem=-.06, t=.007), vest,
+                  bottom_layer(S, o, 'pants', YEL, waist=.05, t=.007),
+                  band(S, TORSO, Y(.005), Y(.05), .014, BLK, 'belt'),
+                  dict(name='heart', prims=heart((0, Y(.03), zf), .8, HIPS), col=GRN), knee_pads(o, GRN, hearts=True, z=.064),
+                  bracer(S, o, BLK, t=.008, lo=.02, hi=.25), shoes('boot', o, 0xc9a227, 0x2a2010)]
+        else:   # o "suporte" dourado que luta junto
+            L += [dict(name='gaunt', prims=pick(S, {'hand', 'farm'}, {'farm': [below(yw + o['fal'] * .7)]}), t=.012, col=DG),
+                  band(S, TORSO, Y(.0), Y(.06), .016, DG, 'belt'), bottom_layer(S, o, 'shorts', DG, waist=.0, t=.008),
+                  pauldron(o, DG, LR), knee_pads(o, GRN, hearts=True, z=.066), shoes('boot', o, DG, 0x6a5210)]
+    elif cid == 'nexus':   # pug de pé: rabinho enrolado, bandana e faixas
+        zf = front_z([dict(prims=S)], 0., Y(.02)) + .014
+        zn = front_z([dict(prims=S)], 0., Y(o['sy'] - .02)) + .012
+        C0, tail = V3((0, Y(.1), -o['pd'] - .03)), []
+        for i in range(9):
+            a = i / 8 * 1.75 * math.pi; r = .036 * (1 - .4 * i / 8)
+            tail.append(El(C0 + V3((.004 * i, r * math.sin(a), r * math.cos(a))), (.021 - .007 * i / 8,) * 3, bone=HIPS, part='tail', k=.012))
+        L += [dict(name='tail', prims=tail, col=0xd6ad78),
+              band(S, {'neck'}, Y(o['sy'] - .03), Y(o['sy'] + .035), .016, 0xd62839, 'bandana'),
+              dict(name='bandana2', col=0xd62839, prims=[Cn((0, Y(o['sy'] - .005), zn), (0, Y(o['sy'] - .085), zn + .006), .045, .006, bone=CHEST, part='band')]),
+              band(S, TORSO, Y(.008), Y(.036), .011, 0xd62839, 'belt'),
+              dict(name='knot', col=0xd62839, prims=[El((0, Y(.022), zf), (.02, .016, .012), bone=HIPS, part='belt')] +
+                   [Bx((dx, Y(-.03), zf + .002), (.011, .045, .004), .003, R=rot(z=-dx * 4), bone=HIPS, part='belt') for dx in (-.014, .014)]),
+              wraps(S, o, 0xf2efe8, top=.55, t=.006)]
     return L
 
 # ------------------------------------------------------------------ pose A (malha amarrada com braços abertos)
@@ -591,6 +741,31 @@ def head_human(h, nr):
         ties = [El((s * .085 * w, HC + .044, -.064), (.014, .017, .017)) for s in LR]
         L += [dict(name='hair', col=hc, prims=P, shell=dict(base=[cran], t=.012, mask=[BIG([plane((0, -1, 1.), (0, HC, 0))])])),
               dict(name='tie', col=0x1a1a1e, prims=ties)]
+    elif hk == 'spiky':   # espetado para trás
+        sp, c0, R0 = [], V3((0, HC + .02, -.012)), V3((.08 * w, .102, .102))
+        for th, phs in ((0., (0.,)), (.38, (-.7, 0., .7)), (.8, (-1.9, -1.15, -.4, .4, 1.15, 1.9)), (1.22, (-2.6, -1.9, 1.9, 2.6, math.pi))):
+            for ph in phs:
+                n = V3((math.sin(th) * math.sin(ph), math.cos(th), math.sin(th) * math.cos(ph)))
+                b = c0 + n * R0 * .9; d = nrm(n + V3((0, .3, -.8)))
+                sp.append(Cn(b, b + d * .078, .026, .004, k=.012))
+        L.append(dict(name='hair', col=hc, prims=sp, shell=dict(base=[cran], t=.011, mask=[BIG([plane((0, -1, .75), (0, HC + .03, 0))])])))
+    elif hk == 'buzz':   # máquina zero
+        L.append(dict(name='hair', col=hc, shell=dict(base=[dict(cran, nz=(.0008, 600))], t=.0035, mask=[BIG([plane((0, -1, .6), (0, HC + .035, 0))])])))
+    elif hk == 'dio':   # loiro penteado, mechas descendo do lado do rosto
+        P = [El((0, HC - .005, -.06), (.08 * w, .085, .06), k=.02, nz=(.0012, 320, 1))]
+        for s in LR:
+            P += [Cn((s * .066 * w, HC + .075, .055), (s * .086 * w, HC - .005, .06), .016, .014, k=.01, nz=(.001, 300, 1)),
+                  Cn((s * .086 * w, HC - .005, .06), (s * .078 * w, HC - .075, .045), .014, .005, k=.01, nz=(.001, 300, 1))]
+        L.append(dict(name='hair', col=hc, prims=P, shell=dict(base=[cran], t=.013, mask=[BIG([plane((0, -1, .9), (0, HC + .02, 0))])])))
+    elif hk == 'helm':   # capacete liso com crista e discos nas orelhas
+        P = [Bx((0, HC + .1, -.01), (.006, .022, .075), .004, k=.006)] + [El((s * .083 * w, HC + .002, -.004), (.014, .032, .032), k=.006) for s in LR]
+        L.append(dict(name='hair', col=hc, prims=P, shell=dict(base=[cran, face], t=.008, mask=[BIG([plane((0, -1, .9), (0, HC - .04, 0))])])))
+    if h.get('band'):   # faixa na testa com coraçãozinho
+        L.append(dict(name='hband', col=h['band'], shell=dict(base=[cran], t=.018, mask=[BIG([above(HC + .046), below(HC + .068)])])))
+        L.append(dict(name='hheart', col=h['band'], prims=[El((dx, HC + .062, .104), (.012, .011, .007), R=rot(z=-math.copysign(.55, dx))) for dx in (-.008, .008)] +
+                      [Cn((0, HC + .06, .104), (0, HC + .042, .102), .012, .003)]))
+    if h.get('goggles'):
+        L.append(dict(name='strap', col=0x1c1c20, shell=dict(base=[cran], t=.013, mask=[BIG([above(HC - .002), below(HC + .022)])])))
     bk = h.get('beard')
     if bk == 'benny':
         L.append(dict(name='beard', col=hc, shell=dict(base=[face] + jaw, t=.0026, mask=[
@@ -672,6 +847,48 @@ def head_doll(h, nr):
         Dg.append(sphere(e + V3((.005, .005, .0065)), (.0025, .0025, .001), 0xffffff, seg=(8, 6)))
     return L, D, Dg
 
+def head_pug(h, nr):
+    FAWN, MASK = h['skin'], 0x1c1512
+    S = [El((0, HC + .012, -.006), (.1, .093, .092), k=.03), El((0, HC - .036, .05), (.078, .058, .06), k=.035)]
+    S += [El((s * .055, HC - .04, .062), (.04, .04, .034), k=.03) for s in LR]
+    S += [El((0, HC - .032, .093), (.047, .036, .026), k=.025), Cn((0, HC - .075, -.012), (0, -.07, -.015), nr, nr, k=.03)]
+    S += [El((0, HC + .052 - i * .016, .09 - i * .002), (.045 - i * .006, .0028, .02), R=rot(x=-.35), op='sub', k=.005) for i in range(3)]   # rugas
+    S += [El((s * .043, HC + .012, .083), (.025, .024, .02), op='sub', k=.008) for s in LR]
+    S.append(El((0, HC - .062, .1), (.026, .006, .02), op='sub', k=.004))
+    def post(P, cl, ctx, m):
+        cl = cl.copy(); x, y, z = P[:, 0], P[:, 1], P[:, 2]
+        cl[(z > .06) & (np.hypot(x, (y - (HC - .036)) / .9) < .05)] = MASK
+        return cl
+    ears = [El((s * .088, HC + .062, .012), (.034, .03, .011), R=rot(y=s * .5, z=s * -.7), k=.006) for s in LR]
+    L = [dict(name='skin', prims=S, col=FAWN, post=post, sharp=1), dict(name='ear', prims=ears, col=MASK),
+         dict(name='nose', prims=[El((0, HC - .008, .116), (.022, .014, .012), k=.006)], col=0x0d0a09),
+         dict(name='tongue', prims=[El((0, HC - .074, .106), (.017, .006, .022), R=rot(x=.65), k=.004)], col=0xe86f88)]
+    D, Dg = [], []
+    for s in LR:
+        e = V3((s * .043, HC + .012, .078))
+        D.append(sphere(e, (.02, .02, .017), 0x23130a))
+        Dg += [sphere(e + V3((.007, .008, .015)), (.0045, .0045, .002), 0xffffff, seg=(8, 6)), sphere(e + V3((-.005, -.006, .016)), (.0022, .0022, .001), 0xffffff, seg=(6, 4))]
+    return L, D, Dg
+
+def head_duck(h, nr):
+    WH, RED = h['skin'], 0xb5202a
+    hd = El((0, HC + .012, .0), (.07, .074, .09), k=.03, nz=(.0015, 260))
+    S = [hd, El((0, HC + .066, -.035), (.034, .03, .05), R=rot(x=.4), k=.02, nz=(.002, 240)),
+         Cn((0, HC - .06, -.02), (0, -.07, -.015), nr, nr, k=.03, nz=(.0018, 240))]
+    car = dict(base=[dict(hd, nz=(.0032, 300))], t=.0055, mk=.006,
+               mask=[El((s * .052, HC + .014, .048), (.03, .026, .036)) for s in LR] + [El((0, HC - .006, .082), (.034, .024, .03))])
+    bill = [El((0, HC - .026, .146), (.03, .013, .066), R=rot(x=.12), k=.01), El((0, HC - .036, .148), (.026, .008, .058), R=rot(x=.1), k=.01)]
+    def bpost(P, cl, ctx, m):
+        cl = cl.copy(); cl[P[:, 2] > .196] = 0x4a3a3a; cl[np.abs(P[:, 1] - (HC - .031)) < .0018] = 0x5a3a3a; return cl
+    L = [dict(name='skin', prims=S, col=WH), dict(name='car', shell=car, col=RED), dict(name='bill', prims=bill, col=0xe9a3a3, post=bpost, sharp=1)]
+    D, Dg = [], []
+    for s in LR:
+        e = V3((s * .056, HC + .016, .05))
+        D.append(sphere(e, (.012, .012, .012), 0xd8a62a))
+        Dg += [sphere(e + V3((s * .006, 0, .008)), (.006, .006, .004), 0x0a0a0a, R=rot(y=s * .7), seg=(10, 6)),
+               sphere(e + V3((s * .007, .004, .01)), (.002, .002, .001), 0xffffff, R=rot(y=s * .7), seg=(6, 4))]
+    return L, D, Dg
+
 def glasses(w):
     D, z, y = [], .101, HC + .012
     for s in LR:
@@ -687,13 +904,23 @@ def build_head(h, o):
         L, D, Dg = head_horse(h)
     elif h['kind'] == 'doll':
         L, D, Dg = head_doll(h, o['nr'] / h['hs'])
+    elif h['kind'] == 'pug':
+        L, D, Dg = head_pug(h, o['nr'] / h['hs'])
+    elif h['kind'] == 'duck':
+        L, D, Dg = head_duck(h, o['nr'] / h['hs'])
     else:
         L = head_human(h, o['nr'])
         D, Dg = eyes(h.get('w', 1.), h.get('iris', 0x3b2416))
         if h.get('glasses'): D += glasses(h.get('w', 1.))
+        if h.get('goggles'):   # óculos de voo redondos (a lente usa o material do olho)
+            w = h.get('w', 1.)
+            for s in LR:
+                c = V3((s * .034 * w, HC + .011, .095))
+                D.append(sphere(c, (.026, .023, .009), 0x2a2a2e)); Dg.append(sphere(c + V3((0, 0, .005)), (.021, .018, .007), 0x0c0c10))
+            D.append(box((0, HC + .014, .102), (.009, .004, .004), 0x2a2a2e))
         if h.get('clip'): D.append(star((-.079, HC + .06, .022), rot(y=-1.35), .022, .01, .007, 0xffd21f))
     t0 = time.time()
-    V, N, T = extract(L, .0027, h.get('tris', 6000))
+    V, N, T = extract(L, .0027, h.get('tris', 4800))
     tc = colorize(L, V[T].mean(1))
     V, N, T, tc = merge(V, N, T, tc, D)
     ie = len(T) * 3
@@ -723,48 +950,76 @@ CH = dict(
  benny=dict(sk=dict(tl=.45, sl=.45, hx=.085, sx=.19, sy=.54, ual=.3, fal=.27, ny=.62, aA=.5, aL=.07),
             b=dict(cw=.15, cd=.1, ww=.125, wd=.085, pw=.15, pd=.1, nr=.052, dr=.05, ar1=.046, ar2=.035, fr1=.041, fr2=.027,
                    tr1=.08, tr2=.05, cr=.054, ak=.03, mus=.55),
-            skin=0x9a6440, head=dict(kind='human', w=.95, jaw=1.05, lip=0x6e3b2c, brow=0x15100c, hair='benny', beard='benny', haircol=0x15100c, brow_ang=.2)),
+            skin=0x9a6440, head=dict(kind='human', w=.95, jaw=1.05, lip=0x6e3b2c, brow=0x15100c, hair='benny', beard='benny', haircol=0x15100c, brow_ang=.32)),
  bennet=dict(sk=dict(tl=.47, sl=.46, hx=.13, sx=.3, sy=.6, ual=.32, fal=.3, ny=.7, aA=.78, aL=.09),
              b=dict(cw=.26, cd=.16, ww=.18, wd=.125, pw=.19, pd=.13, nr=.085, dr=.11, ar1=.088, ar2=.058, fr1=.074, fr2=.044,
                     tr1=.12, tr2=.068, cr=.08, ak=.042, mus=1., hs=1.22, fs=1.15),
              skin=0x9a6440, head='benny'),
  neex=dict(sk=dict(tl=.42, sl=.42, hx=.1, sx=.22, sy=.55, ual=.3, fal=.28, ny=.63, aA=.58, aL=.07),
            b=dict(cw=.19, cd=.13, ww=.17, wd=.13, pw=.17, pd=.12, nr=.06, dr=.062, ar1=.055, ar2=.042, fr1=.048, fr2=.032,
-                  tr1=.088, tr2=.058, cr=.06, ak=.034, mus=.15, bel=.35, hs=1.05, fs=1.03),
-           skin=0x5a3826, head=dict(kind='human', w=1.04, jaw=1.05, lip=0x4a2a22, brow=0x3a3532, smile=1, nose=1.15, brow_ang=-.1, iris=0x241208)),
+                  tr1=.088, tr2=.058, cr=.06, ak=.034, mus=.35, bel=.3, hs=1.05, fs=1.03),
+           skin=0x5a3826, head=dict(kind='human', w=1.04, jaw=1.05, lip=0x4a2a22, brow=0x3a3532, smile=1, nose=1.15, brow_ang=.08, iris=0x241208)),
  geraldo=dict(sk=dict(tl=.38, sl=.38, hx=.15, sx=.29, sy=.56, ual=.29, fal=.27, ny=.65, aA=.82, aL=.1),
               b=dict(cw=.25, cd=.19, ww=.27, wd=.22, pw=.24, pd=.17, nr=.075, dr=.075, ar1=.068, ar2=.05, fr1=.056, fr2=.037,
                      tr1=.115, tr2=.072, cr=.072, ak=.04, bel=1., hs=1.12, fs=1.1, bare=1),
-              skin=0xc98d63, head=dict(kind='human', w=1.12, jaw=1.12, lip=0x9a5a4a, brow=0x1b1511, hair='geraldo', chub=1, haircol=0x1b1511, brow_ang=.24, brow_w=1.2)),
+              skin=0xc98d63, head=dict(kind='human', w=1.12, jaw=1.12, lip=0x9a5a4a, brow=0x1b1511, hair='geraldo', chub=1, haircol=0x1b1511, brow_ang=.32, brow_w=1.2)),
  davi=dict(sk=dict(tl=.41, sl=.41, hx=.14, sx=.3, sy=.58, ual=.31, fal=.29, ny=.67, aA=.8, aL=.1),
            b=dict(cw=.25, cd=.18, ww=.25, wd=.2, pw=.23, pd=.16, nr=.075, dr=.08, ar1=.07, ar2=.052, fr1=.058, fr2=.038,
-                  tr1=.108, tr2=.07, cr=.07, ak=.04, mus=.25, bel=.8, hs=1.15, fs=1.1, bare=1),
+                  tr1=.108, tr2=.07, cr=.07, ak=.04, mus=.4, bel=.7, hs=1.15, fs=1.1, bare=1),
            skin=0xb07a52, head=dict(kind='human', w=1.08, jaw=1.1, lip=0x8a4a3a, brow=0x2a1b12, beard='davi', haircol=0x2a1b12, happy=1, brow_ang=-.05, brow_w=1.4),
            wings=1),
  cavalo=dict(sk=dict(tl=.46, sl=.46, hx=.11, sx=.23, sy=.56, ual=.32, fal=.3, ny=.62, aA=.6, aL=.07),
              b=dict(cw=.2, cd=.13, ww=.16, wd=.11, pw=.16, pd=.11, nr=.07, dr=.064, ar1=.056, ar2=.042, fr1=.05, fr2=.033,
-                    tr1=.088, tr2=.058, cr=.06, ak=.034, mus=.5, hs=1.08, fs=1.08),
-             skin=0xb57a4e, head=dict(kind='horse', coat=0x8b4a22, tris=7000)),
+                    tr1=.088, tr2=.058, cr=.06, ak=.034, mus=.7, hs=1.08, fs=1.08),
+             skin=0xb57a4e, head=dict(kind='horse', coat=0x8b4a22, tris=5600)),
  stef=dict(sk=dict(tl=.44, sl=.43, hx=.095, sx=.17, sy=.5, ual=.28, fal=.25, ny=.58, aA=.45, aL=.06),
            b=dict(cw=.135, cd=.09, ww=.105, wd=.075, pw=.155, pd=.1, nr=.042, dr=.042, ar1=.037, ar2=.03, fr1=.033, fr2=.024,
                   tr1=.078, tr2=.048, cr=.05, ak=.027, fem=1., hs=.88, fs=.9),
            skin=0xe8b896, head=dict(kind='human', w=.94, jaw=.88, fem=1, nose=.85, lip=0xc0606a, brow=0x1e1612, hair='stef', haircol=0x1e1612,
-                                    glasses=1, lash=1, clip=1, brow_ang=.08, brow_w=.7, iris=0x4a2c18)),
+                                    glasses=1, lash=1, clip=1, brow_ang=.2, brow_w=.7, iris=0x4a2c18)),
  dollzita=dict(sk=dict(tl=.38, sl=.37, hx=.09, sx=.16, sy=.44, ual=.24, fal=.22, ny=.5, aA=.55, aL=.07),
                b=dict(cw=.13, cd=.1, ww=.12, wd=.09, pw=.14, pd=.1, nr=.045, dr=.048, ar1=.042, ar2=.038, fr1=.039, fr2=.034,
                       tr1=.07, tr2=.054, cr=.054, ak=.04, doll=1, fs=.95, kt=.07),
                skin=0xf2d3b3, head=dict(kind='doll', hs=1.32)),
+ omni=dict(sk=dict(tl=.46, sl=.45, hx=.11, sx=.27, sy=.6, ual=.32, fal=.29, ny=.68, aA=.72, aL=.08),
+           b=dict(cw=.235, cd=.15, ww=.155, wd=.11, pw=.17, pd=.11, nr=.068, dr=.085, ar1=.074, ar2=.05, fr1=.062, fr2=.036,
+                  tr1=.1, tr2=.062, cr=.064, ak=.036, mus=1., hs=1.02, fs=1.05),
+           skin=0xd9a27a, head=dict(kind='human', w=1., jaw=1.12, lip=0xa0604f, brow=0x15110f, hair='spiky', haircol=0x15110f, brow_ang=.3, brow_w=1.2, goggles=1),
+           capa=1),
+ souza=dict(sk=dict(tl=.44, sl=.43, hx=.13, sx=.31, sy=.58, ual=.3, fal=.28, ny=.67, aA=.82, aL=.09),
+            b=dict(cw=.28, cd=.175, ww=.165, wd=.12, pw=.18, pd=.12, nr=.092, dr=.115, ar1=.1, ar2=.068, fr1=.082, fr2=.046,
+                   tr1=.125, tr2=.075, cr=.085, ak=.042, mus=1., hs=1., fs=1.1),
+            skin=0xb06a3c, head=dict(kind='human', w=1.06, jaw=1.18, lip=0x7a3e2c, brow=0x1a1210, hair='buzz', haircol=0x1a1210, brow_ang=.38, brow_w=1.3, iris=0x2a1a10)),
+ duck=dict(sk=dict(tl=.3, sl=.28, hx=.1, sx=.21, sy=.46, ual=.26, fal=.24, ny=.6, aA=.55, aL=.07),
+           b=dict(cw=.2, cd=.17, ww=.2, wd=.17, pw=.19, pd=.15, nr=.038, dr=.06, ar1=.052, ar2=.042, fr1=.044, fr2=.034,
+                  tr1=.085, tr2=.04, cr=.05, ak=.022, doll=1, bel=.5, kt=.07, hs=1.3, fs=1.),
+           skin=0xf1efe9, head=dict(kind='duck', hs=1.3)),
+ joseph=dict(sk=dict(tl=.47, sl=.46, hx=.1, sx=.24, sy=.58, ual=.31, fal=.29, ny=.67, aA=.62, aL=.07),
+             b=dict(cw=.21, cd=.13, ww=.14, wd=.1, pw=.155, pd=.105, nr=.058, dr=.07, ar1=.06, ar2=.044, fr1=.052, fr2=.033,
+                    tr1=.09, tr2=.058, cr=.06, ak=.033, mus=.75, hs=.98, fs=1.04),
+             skin=0xf0d2b8, head=dict(kind='human', w=.96, jaw=.98, lip=0x8a3a4a, brow=0xb08a3a, hair='dio', haircol=0xf0cc4a, brow_ang=.32, iris=0xb3121c, band=0x2fae4f)),
+ stand=dict(sk=dict(tl=.48, sl=.47, hx=.11, sx=.28, sy=.6, ual=.33, fal=.3, ny=.69, aA=.75, aL=.08),
+            b=dict(cw=.25, cd=.155, ww=.15, wd=.11, pw=.17, pd=.11, nr=.07, dr=.09, ar1=.08, ar2=.055, fr1=.068, fr2=.04,
+                   tr1=.11, tr2=.066, cr=.07, ak=.036, mus=1., hs=1., fs=1.05),
+            skin=0xe2b93b, tris=6500, head=dict(kind='human', w=1., jaw=1.05, lip=0xc9a030, brow=0xe2b93b, hair='helm', haircol=0xb8902a, brow_ang=.3, iris=0x22d3c4, tris=3600)),
+ nexus=dict(sk=dict(tl=.22, sl=.2, hx=.1, sx=.17, sy=.36, ual=.17, fal=.15, ny=.42, aA=.6, aL=.08),
+            b=dict(cw=.17, cd=.14, ww=.17, wd=.14, pw=.16, pd=.13, nr=.07, dr=.05, ar1=.047, ar2=.041, fr1=.043, fr2=.039,
+                   tr1=.07, tr2=.056, cr=.056, ak=.042, doll=1, bel=.5, kt=.08, hs=1.5, fs=.9, bare=1),
+            skin=0xd6ad78, head=dict(kind='pug', hs=1.5)),
 )
 
 def build_body(cid, ch):
     o = dict(ch['sk'], **ch['b']); o['hipY'] = o['tl'] + o['sl'] + .103
     S = human(o)
     T = apose(o)
-    layers = [pose_layer(L, T) for L in [dict(name='skin', prims=S, col=ch['skin'])] + outfit(cid, S, o)]
+    OL = outfit(cid, S, o)
+    skin = dict(name='skin', prims=S, col=ch['skin'])
+    if o.get('skinpost'): skin.update(post=o['skinpost'], sharp=1)
+    layers = [pose_layer(L, T) for L in [skin] + OL]
     t0 = time.time()
     def ctxf(P):
         B = bone_D(layers, P).argmin(1); return dict(Z=to_zero(P, B, T), B=B)
-    V, N, Tr = extract(layers, .0062, 10000, ctxf=ctxf)
+    V, N, Tr = extract(layers, .0062, ch.get('tris', 8000), ctxf=ctxf)
     J, w = skin_w(bone_D(layers, V))
     C = V[Tr].mean(1); Bc = bone_D(layers, C).argmin(1)
     tc = colorize(layers, C, dict(Z=to_zero(C, Bc, T), B=Bc))
@@ -772,7 +1027,7 @@ def build_body(cid, ch):
     def stf(vi, vc):
         if not SL: return None
         Bv = bone_D(layers, V).argmin(1); Zv = to_zero(V, Bv, T)
-        U, M = np.zeros(len(vi), F32), np.zeros(len(vi), bool)
+        U, M = np.zeros(len(vi), F32), np.zeros(len(vi), F32)
         for L in SL:
             sel = np.nonzero(vc == L['col'])[0]
             U[sel], M[sel] = L['stripe'](Zv[vi[sel]], Bv[vi[sel]])
@@ -782,6 +1037,9 @@ def build_body(cid, ch):
     if cid == 'cavalo':   # curva do peito para o letreiro "SPEED" (no osso do peito)
         yz = o['hipY'] + o['sy'] - .19; xs = np.linspace(-.12, .12, 9)
         sk['dec'] = dict(y=round(o['sy'] - .19, 4), x=xs.round(3).tolist(), z=[round(front_z(layers, float(x), yz), 4) for x in xs])
+    if ch.get('capa'):   # capa presa nas costas (osso do peito)
+        zb = front_z(layers, 0., o['hipY'] + o['sy'] - .06, -.6, .2)
+        sk['capa'] = dict(y=round(o['sy'] - .02, 3), z=round(zb - .012, 3), w=round(o['sx'] * 2 + .05, 3))
     if ch.get('wings'):
         sk.update(wx=.11, wy=round(o['sy'] - .07, 3), wz=round(-o['cd'] - .03, 3), halo=.34)
     print(cid, 'corpo', len(Tr), 'tri', round(time.time() - t0, 1), 's')

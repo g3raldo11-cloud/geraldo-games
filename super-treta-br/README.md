@@ -22,7 +22,14 @@ Jogo de luta 3D rápido para o navegador, no clima de torneio noturno. Abra o `i
 - **Corpo novo (anatomia):** os bonecos humanos ganharam músculos de verdade (peitoral, ombro em 3 partes, bíceps, tríceps, antebraço, abdômen em gomos, oblíquos, dorsal, escápula, coxa e panturrilha em duas cabeças). As proporções vieram de um modelo 3D usado só como molde: nenhuma malha nem rosto dele vai junto com o jogo. Os gordinhos, a Dollzita, o pato e o pug continuam no estilo deles.
 - **Voz do B3NNY:** falas curtas do próprio B3NNY tocam na escolha, na entrada, na ULT, no fim de combo, no ZA WARUDO do adversário, na vitória e na derrota. Ficam no `vozes.js` (deixe ao lado do `index.html`); sem ele o jogo funciona normal, só que sem as falas.
 - **Chapa giratória (capoeira):** frente + chute faz todo mundo girar o corpo e acertar um chute pra trás que derruba. As poses vieram de uma animação de capoeira usada só como referência (nenhum modelo ou animação de fora vai junto com o jogo).
-- **Modos:** jogo rápido, 1 jogador contra a CPU (3 dificuldades) e 2 jogadores no mesmo teclado. Celular com botões na tela e controle de videogame também funcionam.
+- **Modos:** jogo rápido, 1 jogador contra a CPU (3 dificuldades), 2 jogadores no mesmo teclado e ONLINE contra outra pessoa. Celular com botões na tela e controle de videogame também funcionam.
+- **Online:** no menu, clique em ONLINE.
+  - **PROCURAR ADVERSÁRIO** junta você com quem também estiver procurando.
+  - **CRIAR SALA** mostra um código de 5 letras (e um link) para mandar a um amigo; ele clica em ONLINE, digita o código e aperta ENTRAR (ou só abre o link).
+  - Cada um joga no seu aparelho com os controles de 1 jogador. Revanche e trocar de lutador funcionam direto; se alguém sair, o outro é avisado.
+  - Por dentro: o servidor gratuito do PeerJS (`0.peerjs.com`) só apresenta os dois; depois os aparelhos conversam direto (WebRTC), então cada um pode ver o endereço de internet (IP) do outro. Os dois jogos rodam iguaizinhos e só trocam os botões apertados, com um atraso pequeno que se ajusta à distância. Só joga junto quem tem a mesma versão do jogo (se mudar o código, os dois precisam recarregar a página).
+  - O online precisa do jogo aberto por um site (como o GitHub Pages, abaixo) ou pelo arquivo do jogo no computador. Dentro do Claude ele é bloqueado.
+- **Deixar no ar pelo GitHub Pages:** no GitHub, abra o repositório, vá em Settings → Pages, em "Branch" escolha o branch do jogo e a pasta `/ (root)` e clique em Save. Depois de 1 ou 2 minutos o jogo fica em `https://<seu-usuário>.github.io/<nome-do-repositório>/super-treta-br/`.
 - **Personalizar:** nomes, textos e atributos ficam na lista `ROSTER`; os golpes ficam em `SPEC` (especiais), `ULT` e `CB` (combos).
 - **Bonecos 3D:** cada personagem é uma malha humana só, com esqueleto, feita pelo script `blender/gerar_modelos.py`. Ele monta o corpo com formas suaves (campo de distância), gera a malha, limpa e simplifica no Blender e grava o `models.js` (deixe ele ao lado do `index.html`).
   Para mudar formas e cores, edite o dicionário `CH` no script e rode:

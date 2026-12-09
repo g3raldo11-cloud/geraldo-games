@@ -1341,7 +1341,7 @@ $('b-1p').onclick=()=>openSel(1);$('b-2p').onclick=()=>openSel(2);
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{G.dif=+b.dataset.d;document.querySelectorAll('[data-d]').forEach(x=>x.classList.toggle('on',x===b));sfx('ui');});
 $('b-som').onclick=toggleMute;$('b-re').onclick=startMatch;$('b-tr').onclick=()=>openSel(G.mode);$('b-mn').onclick=toTitle;
 $('b-cont').onclick=()=>pause(false);$('b-sair').onclick=toTitle;$('tp').onclick=()=>pause(true);
-$('sel-h').onclick=()=>{const t=performance.now();G.tap=(G.tap||[]).filter(x=>t-x<3000);G.tap.push(t);if(G.tap.length>=5){G.tap=[];liberaPrime();}}; // 5 toques no título também libera o secreto
+$('sel-h').onclick=()=>{const t=performance.now();G.tap=(G.tap||[]).filter(x=>t-x<4000);G.tap.push(t);if(G.tap.length>=5){G.tap=[];liberaPrime();}}; // 5 toques no título também libera o secreto
 $('sel-back').onclick=toTitle;$('sel-ok').onclick=()=>pickChar(G.hov);
 
 /* ===== LOOP ===== */

@@ -318,56 +318,127 @@ def foot(s, x, fs=1.):
         P.append(El((x + s * dx * fs, .02, dz * fs), (r * fs, r * .9, r * 1.2 * fs), k=.006))
     return P
 
+def surf(S, x, y, back=False):
+    """Profundidade da pele (frente ou costas) no ponto (x, y): os músculos são colados na superfície."""
+    L = [dict(prims=[p for p in S if p.get('op') != 'sub'])]
+    return front_z(L, x, y, -.6, .2) if back else front_z(L, x, y)
+
 def human(o):
+    """Corpo base. Anatomia tirada do modelo de referência (lutador esculpido): peitoral reto e largo,
+    deltoide em três partes, trapézio alto, dorsais em V, tanquinho com sulcos, oblíquos, serrátil,
+    bíceps/tríceps/antebraço, quadríceps e panturrilha. 'mus' (0 a 1) decide o quanto aparece."""
     hy = o['hipY']; Y = lambda y: hy + y
     sx, sy, ual, fal, tl, sl, hx, ny = (o[k] for k in ('sx', 'sy', 'ual', 'fal', 'tl', 'sl', 'hx', 'ny'))
     cw, cd, ww, wd, pw, pd, nr = (o[k] for k in ('cw', 'cd', 'ww', 'wd', 'pw', 'pd', 'nr'))
     mus, bel, fem, doll, kt = o.get('mus', 0.), o.get('bel', 0.), o.get('fem', 0.), o.get('doll', 0), o.get('kt', .05)
+    m = 0. if doll else mus
+    hard = .5 * m + .2 * min(fem, 1) if not doll else 0.     # quão marcado (sulcos)
     S = []
-    def A(p, part, bone, side=0):
-        p['part'], p['bone'], p['side'] = part, bone, side; S.append(p)
+    def A(p, part, bone, side=0, fine=0):
+        p['part'], p['bone'], p['side'] = part, bone, side
+        if fine: p['fine'] = 1
+        S.append(p); return p
+    # ---------------- volumes do tronco
     A(El((0, Y(-.01), -.01), (pw, .115, pd), k=kt), 'pelvis', HIPS)
-    for s in LR: A(El((s * pw * .46, Y(-.055), -pd * .4), (pw * .52, .1, pd * .62), k=kt), 'glute', HIPS, s)
-    A(El((0, Y(.14), 0), (ww, .15, wd), k=kt), 'abdomen', CHEST)
-    A(El((0, Y(sy - .17), -.01), (cw, .2, cd), k=kt), 'chest', CHEST)
-    A(El((0, Y(sy - .035), -.02), (sx * .9, .065, cd * .72), k=kt), 'chest', CHEST)
-    for s in LR:
-        A(El((s * sx * .42, Y(sy + .005), -.03), (sx * .42, .035 + .04 * mus, .05 + .01 * mus), R=rot(z=-s * .32), k=kt), 'trap', CHEST, s)
-        A(El((s * cw * .7, Y(sy - .2), -cd * .2), (.03 + .05 * mus, .15, cd * .65), R=rot(z=s * .12), k=kt), 'lat', CHEST, s)
-        if fem:
-            A(El((s * .058, Y(sy - .15), cd * .62), (.05 * fem, .047 * fem, .043 * fem), R=rot(x=-.25), k=.03), 'pec', CHEST, s)
-        elif not doll:
-            A(El((s * cw * .46, Y(sy - .115), cd * .62), (cw * (.42 + .1 * mus), .055 + .025 * mus, .016 + .04 * mus), R=rot(z=s * .15), k=.035), 'pec', CHEST, s)
-    if mus > .3:
-        for r in range(3):
-            for s in LR: A(El((s * .033, Y(.08 + r * .065), wd * .8), (.03, .027, .022), k=.018), 'abdomen', CHEST, s)
+    for s in LR: A(El((s * pw * .46, Y(-.058), -pd * .42), (pw * .53, .102, pd * (.62 + .06 * m)), k=kt), 'glute', HIPS, s)
+    A(El((0, Y(.14), -.004), (ww, .155, wd), k=kt), 'abdomen', CHEST)
+    A(El((0, Y(sy - .175), -.012 - .012 * m), (cw * .97, .205, cd * (1. - .1 * m)), k=kt), 'chest', CHEST)
+    A(El((0, Y(sy - .035), -.024), (sx * .9, .066, cd * .7), k=kt), 'chest', CHEST)
     if bel > 0:
         A(El((0, Y(.11 + .03 * bel), wd * .15 + .07 * bel), (ww * (.92 + .12 * bel), .14 + .05 * bel, wd * .7 + .1 * bel), k=kt), 'belly', CHEST)
         if bel > .5:
             for s in LR:
                 A(El((s * ww * .8, Y(.05), -.02), (.075 * bel, .075, .11 * bel), k=kt), 'belly', CHEST, s)
-                A(El((s * cw * .42, Y(sy - .16), cd * .5), (cw * .42, .075, .065), k=.04), 'pec', CHEST, s)
+    # ---------------- pescoço: coluna, trapézio alto e esternocleidomastoide
     A(Cn((0, Y(sy - .05), -.015), (0, Y(ny + .035), .006), nr * 1.15, nr, k=.04), 'neck', CHEST)
-    for s in LR:   # braços
+    for s in LR:
+        if not doll:
+            A(Cn((s * .03, Y(ny - .005), -.03 - .006 * m), (s * sx * .8, Y(sy + .012), -.024), .026 + .03 * m, .02 + .016 * m, k=.035), 'trap', CHEST, s)
+        A(El((s * sx * .45, Y(sy + .004), -.034), (sx * .4, .03 + .03 * m, .046 + .012 * m), R=rot(z=-s * .3), k=.03), 'trap', CHEST, s)
+        if not doll:
+            A(Cn((s * .036, Y(ny + .03), -.004), (s * .012, Y(sy - .028), cd * .5), .011 + .008 * m, .009 + .005 * m, k=.016), 'neck', CHEST, s, fine=1)
+    # ---------------- peito
+    for s in LR:
+        if fem:
+            A(El((s * .058, Y(sy - .15), cd * .62), (.05 * fem, .047 * fem, .043 * fem), R=rot(x=-.25), k=.03), 'pec', CHEST, s)
+        elif not doll:
+            x = s * cw * .46; y = Y(sy - .128)
+            x = s * cw * .47; y = Y(sy - .135)
+            th = .02 + .03 * m + .006 * bel
+            z = surf(S, x, y) - th * .45
+            A(El((x, y, z), (cw * (.5 + .05 * m), .085 + .014 * m, th), R=rot(x=-.38, y=s * .28, z=s * (.2 + .06 * m)), k=.014 + .02 * (1 - m)), 'pec', CHEST, s)
+            # clavícula (só aparece em quem é definido)
+            if m > .3:
+                A(Cn((s * .022, Y(sy - .016), cd * .52), (s * sx * .8, Y(sy + .006), cd * .14), .0065, .0065, k=.016), 'chest', CHEST, s, fine=1)
+    if not (fem or doll) and m > .2:   # sulco no meio do peito (esterno)
+        z = surf(S, 0., Y(sy - .13))
+        A(El((0, Y(sy - .13), z), (.0075 + .004 * m, .072, .016), op='sub', k=.008), 'chest', CHEST)
+    # ---------------- dorsais, costas e serrátil
+    for s in LR:
+        A(El((s * cw * .72, Y(sy - .2), -cd * .24), (.032 + .04 * m, .16, cd * .62), R=rot(z=s * (.12 + .1 * m)), k=kt), 'lat', CHEST, s)
+        if m > .25:
+            xb = s * cw * .44; zb = surf(S, xb, Y(sy - .12), True)
+            A(El((xb, Y(sy - .12), zb + .008), (cw * .3, .075, .01 + .01 * m), R=rot(z=s * .5), k=.03), 'lat', CHEST, s, fine=1)   # escápula / infraespinal
+            zb = surf(S, s * .034, Y(.13), True)
+            A(El((s * .034, Y(.13), zb + .004), (.024 + .006 * m, .12, .012 + .01 * m), k=.018), 'abdomen', CHEST, s, fine=1)   # eretor da espinha
+            for i in range(3):   # serrátil: "dedos" do lado da costela
+                y = Y(sy - .215 - i * .037); x = s * cw * .86
+                A(El((x, y, cd * .3 - .012 * i), (.016, .011, .026), R=rot(x=-.35, y=-s * .7, z=s * .45), k=.01), 'chest', CHEST, s, fine=1)
+    if m > .25:   # sulco da coluna
+        zb = surf(S, 0., Y(sy * .5), True)
+        A(El((0, Y(sy * .48), zb), (.005 + .003 * m, sy * .4, .009 + .008 * m), op='sub', k=.01), 'chest', CHEST)
+    # ---------------- abdômen: tanquinho, linha alba e oblíquos
+    if not doll and m > .2 and bel < .6:
+        ytop = Y(sy - .245); ybot = Y(.035); hgt = (ytop - ybot)
+        rows = [(0., .24), (.26, .25), (.52, .24), (.77, .23)]
+        for r, (a, h) in enumerate(rows):
+            for s in LR:
+                bw = ww * .2 + .006 - .004 * (r == 3)
+                y = ytop - hgt * (a + h / 2); x = s * (bw + .0048)
+                z = surf(S, x, y) - .005
+                A(Bx((x, y, z), (bw, hgt * h / 2 - .005, .009 + .007 * m), .013, R=rot(x=-.08 * r), k=.016 + .006 * (1 - m)), 'abdomen', CHEST, s, fine=1)
+        z = surf(S, 0., Y(.18))
+        A(Bx((0, (ytop + ybot) / 2, z + .004), (.0045, hgt * .5, .02), .003, op='sub', k=.006), 'abdomen', CHEST)
+        for s in LR:
+            x = s * ww * .86; y = Y(.085)
+            A(El((x, y, wd * .1), (.026 + .016 * m, .085, wd * .62), R=rot(z=-s * .12), k=.03), 'abdomen', CHEST, s)
+    # ---------------- braços
+    for s in LR:
         x, ys = s * sx, Y(sy); ye = ys - ual; yw = ye - fal
-        A(El((s * (sx + .012), ys - .025, 0), (o['dr'], o['dr'] * 1.25, o['dr'] * 1.1), k=.035), 'delt', SH(s), s)
+        dr = o['dr']
+        # deltoide em três partes (frente, lado e trás), formando uma "tampa" no ombro
+        A(El((s * (sx + .014), ys - .03, 0), (dr * .78, dr * 1.22, dr * .92), k=.03), 'delt', SH(s), s)
+        if not doll:
+            A(El((s * (sx - .004), ys - .04, dr * .5), (dr * .66, dr * 1.1, dr * .56), R=rot(x=.18, z=s * .12), k=.022), 'delt', SH(s), s)
+            A(El((s * (sx + .002), ys - .045, -dr * .48), (dr * .64, dr * 1.05, dr * .56), R=rot(x=-.18, z=s * .1), k=.022), 'delt', SH(s), s)
         A(Cn((x, ys - .04, 0), (x, ye, 0), o['ar1'], o['ar2'], k=.03), 'uarm', SH(s), s)
         if not doll:
-            A(El((x, ys - ual * .52, .01 + .012 * mus), (o['ar1'] * (.78 + .3 * mus), ual * .27, o['ar1'] * (.75 + .35 * mus)), k=.025), 'uarm', SH(s), s)
-            A(El((x, ys - ual * .42, -.012), (o['ar1'] * .82, ual * .32, o['ar1'] * .78), k=.025), 'uarm', SH(s), s)
+            a1 = o['ar1']
+            A(El((x, ys - ual * .54, a1 * (.42 + .1 * m)), (a1 * (.7 + .1 * m), ual * .26, a1 * (.62 + .16 * m)), k=.022), 'uarm', SH(s), s)        # bíceps
+            A(El((s * (sx - a1 * .1), ys - ual * .38, -a1 * .42), (a1 * .74, ual * .32, a1 * (.66 + .12 * m)), k=.022), 'uarm', SH(s), s)          # tríceps (cabeça longa)
+            A(El((s * (sx + a1 * .42), ys - ual * .33, -a1 * .14), (a1 * .5, ual * .22, a1 * .58), k=.02), 'uarm', SH(s), s)                     # tríceps (lado)
+            A(El((s * (sx + a1 * .45), ye + ual * .2, a1 * .1), (a1 * .42, ual * .16, a1 * .52), k=.018), 'uarm', SH(s), s, fine=1)            # braquial
         A(Cn((x, ye, 0), (x, yw, 0), o['fr1'], o['fr2'], k=.03), 'farm', EL(s), s)
         if not doll:
-            A(El((s * (sx + .005), ye - fal * .28, .006), (o['fr1'] * 1.02, fal * .28, o['fr1'] * .95), k=.025), 'farm', EL(s), s)
+            f1 = o['fr1']
+            A(El((s * (sx + f1 * .38), ye - fal * .22, f1 * .12), (f1 * (.72 + .1 * m), fal * .3, f1 * .8), k=.022), 'farm', EL(s), s)   # braquiorradial
+            A(El((s * (sx - f1 * .32), ye - fal * .26, -f1 * .1), (f1 * .74, fal * .3, f1 * .76), k=.022), 'farm', EL(s), s)            # flexores
         for p in hand(s, x, yw, o.get('hs', 1.) * (1. if doll else 1.08), doll): A(p, p.pop('fpart', 'hand'), EL(s), s)
-    for s in LR:   # pernas
+    # ---------------- pernas
+    for s in LR:
         x, yh = s * hx, Y(-.02); yk = yh - tl; ya = yk - sl
-        A(Cn((x, Y(0), 0), (x, yk, 0), o['tr1'], o['tr2'], k=.04), 'thigh', HP(s), s)
+        t1 = o['tr1']; cr = o['cr']
+        A(Cn((x, Y(0), 0), (x, yk, 0), t1, o['tr2'], k=.04), 'thigh', HP(s), s)
         if not doll:
-            A(El((s * (hx + .008), yh - tl * .42, .02), (o['tr1'] * .9, tl * .36, o['tr1'] * .82), k=.03), 'thigh', HP(s), s)
-            A(El((x, yh - tl * .45, -.02), (o['tr1'] * .86, tl * .38, o['tr1'] * .78), k=.03), 'thigh', HP(s), s)
-            A(El((s * (hx - .03), Y(-.11), 0), (o['tr1'] * .72, .09, o['tr1'] * .78), k=.03), 'thigh', HP(s), s)
+            A(El((x, yh - tl * .44, t1 * .4), (t1 * .62, tl * .38, t1 * (.52 + .08 * m)), k=.03), 'thigh', HP(s), s)                          # reto femoral
+            A(El((s * (hx + t1 * .34), yh - tl * .46, t1 * .04), (t1 * .6, tl * .4, t1 * .74), k=.03), 'thigh', HP(s), s)                    # vasto lateral
+            A(El((s * (hx - t1 * .36), yk + tl * .2, t1 * .26), (t1 * .48, tl * .16, t1 * .5), k=.025), 'thigh', HP(s), s)                   # vasto medial (gota)
+            A(El((x, yh - tl * .46, -t1 * .4), (t1 * .8, tl * .38, t1 * .6), k=.03), 'thigh', HP(s), s)                                     # posterior
+            A(El((s * (hx - .03), Y(-.11), 0), (t1 * .72, .09, t1 * .78), k=.03), 'thigh', HP(s), s)                                         # adutor
             A(El((x, yk - .005, .032), (.037, .042, .027), k=.02), 'knee', KN(s), s)
-            A(El((s * (hx + .004), yk - sl * .3, -.022), (o['cr'] * .92, sl * .24, o['cr']), k=.03), 'calf', KN(s), s)
+            A(El((s * (hx - cr * .3), yk - sl * .3, -cr * .42), (cr * .62, sl * .2, cr * .72), k=.026), 'calf', KN(s), s)                    # gêmeo de dentro
+            A(El((s * (hx + cr * .32), yk - sl * .26, -cr * .38), (cr * .56, sl * .17, cr * .64), k=.026), 'calf', KN(s), s)                 # gêmeo de fora
+            A(El((s * (hx + cr * .2), yk - sl * .36, cr * .3), (cr * .42, sl * .24, cr * .38), k=.022), 'shin', KN(s), s)                    # tibial
         A(Cn((x, yk, 0), (x, ya, 0), o['tr2'] * .92, o['ak'], k=.03), 'shin', KN(s), s)
         if o.get('bare'):
             for p in foot(s, x, o.get('fs', 1.)): A(p, 'foot', KN(s), s)
@@ -377,11 +448,12 @@ def human(o):
 TORSO = {'pelvis', 'glute', 'abdomen', 'belly', 'chest', 'pec', 'lat', 'trap'}
 
 FOLD = {'thigh', 'knee', 'shin', 'calf', 'uarm', 'farm'}   # partes onde o pano faz dobra
-def pick(S, parts, cuts=None, nz=None, fd=None):
+def pick(S, parts, cuts=None, nz=None, fd=None, fine=False):
     out = []
     for p in S:
         if p.get('op') == 'sub' or p['part'] not in parts: continue
         q = dict(p); q['col'] = None
+        if p.get('fine') and not fine: q['k'] = max(p.get('k', 0), .05)   # roupa larga passa por cima do detalhe fino
         q['cuts'] = list(p.get('cuts', [])) + list((cuts or {}).get(p['part'], []))
         if nz: q['nz'] = nz
         if fd and p['part'] in FOLD: q['fd'] = fd
@@ -730,39 +802,39 @@ def eyes(w, iris):
 
 def head_human(h, nr):
     w, jw, fem, nose = h.get('w', 1.), h.get('jaw', 1.), h.get('fem', 0), h.get('nose', 1.)
-    cran = El((0, HC + .025, -.012), (.077 * w, .1, .1), k=.02)
-    face = El((0, HC - .022, .033), (.058 * w, .072, .068), k=.03)
-    jaw = [El((0, HC - .068, .028), (.05 * w * jw, .044, .06), k=.03), El((0, HC - .1, .07), (.023 * jw, .021, .02), k=.02)]
-    jaw += [El((s * .048 * w * jw, HC - .058, -.01), (.018, .036, .036), k=.03) for s in LR]
-    cheek = [El((s * .045 * w, HC, .062), (.022, .014, .022), k=.02) for s in LR]
+    cran = El((0, HC + .027, -.012), (.079 * w, .102, .101), k=.02)
+    face = El((0, HC - .018, .034), (.059 * w, .07, .068), k=.03)
+    jaw = [El((0, HC - .066, .028), (.05 * w * jw, .041, .058), k=.03), El((0, HC - .095, .07), (.024 * jw, .02, .021), k=.02)]
+    jaw += [El((s * .049 * w * jw, HC - .054, -.008), (.019, .034, .036), k=.03) for s in LR]
+    cheek = [El((s * .047 * w, HC - .002, .064), (.024, .015, .022), k=.02) for s in LR]
     ridge = El((0, HC + .033, .082), (.057 * w, .013 - .004 * fem, .017 - .005 * fem), k=.015)
     S = [cran, face] + jaw + cheek + [ridge]
     S += [El((s * .077 * w, HC + .004, -.006), (.011, .029, .02), k=.008) for s in LR]
-    S += [Cn((0, HC + .022, .092), (0, HC - .02, .113 - .004 * fem), .0085, .012 - .002 * fem, k=.012),
-          El((0, HC - .025, .112 - .004 * fem), (.014 * nose, .013 * nose, .014 * nose), k=.008)]
-    S += [El((s * .0145 * nose, HC - .031, .103), (.011 * nose, .009, .01), k=.006) for s in LR]
+    S += [Cn((0, HC + .022, .092), (0, HC - .024, .114 - .004 * fem), .0085, .0125 - .002 * fem, k=.012),
+          El((0, HC - .029, .113 - .004 * fem), (.0145 * nose, .0135 * nose, .0145 * nose), k=.008)]
+    S += [El((s * .0155 * nose, HC - .035, .103), (.0115 * nose, .0095, .01), k=.006) for s in LR]
     S.append(Cn((0, HC - .075, -.018), (0, -.07, -.02), nr, nr, k=.03))
     if h.get('chub'):   # papada e bochechas cheias
-        S += [El((0, HC - .107, .045), (.05, .025, .045), k=.03)] + [El((s * .05 * w, HC - .052, .045), (.03, .036, .036), k=.03) for s in LR]
+        S += [El((0, HC - .102, .045), (.05, .025, .045), k=.03)] + [El((s * .05 * w, HC - .05, .045), (.03, .036, .036), k=.03) for s in LR]
     smile = h.get('smile')
     if smile:
-        S += [El((s * .045 * w, HC - .024, .072), (.024, .019, .022), k=.02) for s in LR]
+        S += [El((s * .045 * w, HC - .027, .072), (.024, .019, .022), k=.02) for s in LR]
     lo = .003 if (smile or h.get('happy')) else 0
     S += [El((s * .033 * w, HC + .011, .084), (.019, .0125, .014), op='sub', k=.008) for s in LR]
     for s in LR:
         S += [El((s * .033 * w, HC + .021 - lo * .4, .081), (.0165, .0065, .0125), R=rot(x=-.3), k=.004),
               El((s * .033 * w, HC + .0005 + lo, .0815), (.015, .004 + lo * .4, .0105), k=.004)]
     S += [El((s * (.077 * w + .007), HC + .002, -.002), (.004, .017, .011), op='sub', k=.004) for s in LR]
-    lips = [El((0, HC - .0505, .098), (.019 + .003 * fem, .0055 + .001 * fem, .0085), k=.004),
-            El((0, HC - .0635, .0955), (.017 + .003 * fem, .0065 + .0015 * fem, .0092), k=.004)]
+    lips = [El((0, HC - .054, .099), (.019 + .003 * fem, .0055 + .001 * fem, .0085), k=.004),
+            El((0, HC - .066, .0962), (.017 + .003 * fem, .0065 + .0015 * fem, .0092), k=.004)]
     extra = []
     if smile:
-        mc = [El((0, HC - .061, .1), (.02, .0105, .02), op='sub', k=.003)] + \
-             [El((s * .017, HC - .0555, .096), (.011, .0065, .016), R=rot(z=s * .55), op='sub', k=.003) for s in LR]
-        extra = [dict(name='teeth', col=0xf2eee4, prims=[Bx((0, HC - .0535, .093), (.02, .0055, .006), .003), Bx((0, HC - .0665, .091), (.016, .004, .005), .003, 0xe4dfd2)]),
-                 dict(name='mouth', col=0x3a1414, prims=[El((0, HC - .06, .088), (.022, .012, .008))])]
+        mc = [El((0, HC - .064, .1), (.02, .0105, .02), op='sub', k=.003)] + \
+             [El((s * .017, HC - .0585, .096), (.011, .0065, .016), R=rot(z=s * .55), op='sub', k=.003) for s in LR]
+        extra = [dict(name='teeth', col=0xf2eee4, prims=[Bx((0, HC - .0565, .093), (.02, .0055, .006), .003), Bx((0, HC - .0695, .091), (.016, .004, .005), .003, 0xe4dfd2)]),
+                 dict(name='mouth', col=0x3a1414, prims=[El((0, HC - .063, .088), (.022, .012, .008))])]
     else:
-        mc = [El((0, HC - .0575, .106), (.0215, .0016, .014), op='sub', k=.002)]
+        mc = [El((0, HC - .0605, .107), (.0215, .0016, .014), op='sub', k=.002)]
     L = [dict(name='skin', prims=S + mc, col=h['skin']), dict(name='lip', prims=lips + mc, col=h['lip'])] + extra
     ang = h.get('brow_ang', .18)
     bmask = [El((s * .034 * w, HC + .037 + (.003 if smile else 0), .09), (.023, .0048 * h.get('brow_w', 1.), .03), R=rot(z=s * ang)) for s in LR]
@@ -822,13 +894,13 @@ def head_human(h, nr):
     bk = h.get('beard')
     if bk == 'benny':
         L.append(dict(name='beard', col=hc, shell=dict(base=[face] + jaw, t=.0026, mask=[
-            El((0, HC - .0435, .1), (.021, .0045, .03)), El((0, HC - .093, .08), (.012, .016, .04))])))
+            El((0, HC - .0465, .1), (.021, .0045, .03)), El((0, HC - .089, .08), (.012, .016, .04))])))
     elif bk == 'davi':
         base = [dict(p, nz=(.003, 210)) for p in [face] + jaw + cheek]
-        L.append(dict(name='beard', col=hc, prims=[El((0, HC - .128, .066), (.054, .052, .042), k=.02, nz=(.003, 210)),
-                                                   El((0, HC - .043, .104), (.033, .011, .014), k=.006, nz=(.002, 260))],
+        L.append(dict(name='beard', col=hc, prims=[El((0, HC - .124, .066), (.054, .05, .042), k=.02, nz=(.003, 210)),
+                                                   El((0, HC - .046, .104), (.033, .011, .014), k=.006, nz=(.002, 260))],
                       shell=dict(base=base, t=.016, mask=[BIG([plane((0, 1, .83), (0, HC + .03, 0))])]),
-                      carve=[El((0, HC - .059, .104), (.019, .0105, .022))]))
+                      carve=[El((0, HC - .062, .104), (.019, .0105, .022))]))
     return L
 
 def head_horse(h):
@@ -1004,7 +1076,7 @@ CH = dict(
                    tr1=.08, tr2=.05, cr=.054, ak=.03, mus=.55),
             skin=0x9a6440, head=dict(kind='human', w=.95, jaw=1.05, lip=0x6e3b2c, brow=0x15100c, hair='benny', beard='benny', haircol=0x15100c, brow_ang=.32)),
  bennet=dict(sk=dict(tl=.47, sl=.46, hx=.13, sx=.3, sy=.6, ual=.32, fal=.3, ny=.7, aA=.78, aL=.09),
-             b=dict(cw=.26, cd=.16, ww=.18, wd=.125, pw=.19, pd=.13, nr=.085, dr=.11, ar1=.088, ar2=.058, fr1=.074, fr2=.044,
+             b=dict(cw=.26, cd=.16, ww=.18, wd=.125, pw=.19, pd=.13, nr=.074, dr=.11, ar1=.088, ar2=.058, fr1=.074, fr2=.044,
                     tr1=.12, tr2=.068, cr=.08, ak=.042, mus=1., hs=1.22, fs=1.15),
              skin=0x9a6440, head='benny'),
  neex=dict(sk=dict(tl=.42, sl=.42, hx=.1, sx=.22, sy=.55, ual=.3, fal=.28, ny=.63, aA=.58, aL=.07),
@@ -1039,7 +1111,7 @@ CH = dict(
            skin=0xd9a27a, head=dict(kind='human', w=1., jaw=1.12, lip=0xa0604f, brow=0x15110f, hair='spiky', haircol=0x15110f, brow_ang=.3, brow_w=1.2, goggles=1),
            capa=1),
  souza=dict(sk=dict(tl=.44, sl=.43, hx=.13, sx=.31, sy=.58, ual=.3, fal=.28, ny=.67, aA=.82, aL=.09),
-            b=dict(cw=.28, cd=.175, ww=.165, wd=.12, pw=.18, pd=.12, nr=.092, dr=.115, ar1=.1, ar2=.068, fr1=.082, fr2=.046,
+            b=dict(cw=.28, cd=.175, ww=.165, wd=.12, pw=.18, pd=.12, nr=.072, dr=.115, ar1=.1, ar2=.068, fr1=.082, fr2=.046,
                    tr1=.125, tr2=.075, cr=.085, ak=.042, mus=1., hs=1., fs=1.1),
             skin=0xb06a3c, head=dict(kind='human', w=1.06, jaw=1.18, lip=0x7a3e2c, brow=0x1a1210, hair='buzz', haircol=0x1a1210, brow_ang=.38, brow_w=1.3, iris=0x2a1a10)),
  duck=dict(sk=dict(tl=.3, sl=.28, hx=.1, sx=.21, sy=.46, ual=.26, fal=.24, ny=.6, aA=.55, aL=.07),
@@ -1071,7 +1143,7 @@ def build_body(cid, ch):
     t0 = time.time()
     def ctxf(P):
         B = bone_D(layers, P).argmin(1); return dict(Z=to_zero(P, B, T), B=B)
-    V, N, Tr = extract(layers, .0062, ch.get('tris', 8000), ctxf=ctxf)
+    V, N, Tr = extract(layers, .0054, ch.get('tris', 11000), ctxf=ctxf)
     J, w = skin_w(bone_D(layers, V))
     C = V[Tr].mean(1); Bc = bone_D(layers, C).argmin(1)
     tc = colorize(layers, C, dict(Z=to_zero(C, Bc, T), B=Bc))

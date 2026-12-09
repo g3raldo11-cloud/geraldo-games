@@ -179,6 +179,7 @@ body.dw #sky,body.dw #cv{filter:sepia(.4) saturate(1.6) brightness(1.2) hue-rota
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="models.js"></script>
+<script src="vozes.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -593,7 +594,16 @@ function audioInit(){
   if(AC){if(AC.state==='suspended')AC.resume();return;}
   try{AC=new(window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.gain.value=G.muted?0:.55;MG.connect(AC.destination);
     NB=AC.createBuffer(1,AC.sampleRate*.6|0,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}catch(e){AC=null;}
+  vozLoad();
 }
+/* falas de verdade (vozes.js): por enquanto só o B3NNY. Toca uma de cada vez por lutador, sem atrapalhar o resto */
+const VZ={buf:{},t:{},ok:0};
+function vozLoad(){if(!AC||VZ.ok)return;VZ.ok=1;const D=window.TRETA_VOZES||{};
+  for(const id in D)for(const k in D[id]){try{const p=AC.decodeAudioData(b64(D[id][k]),x=>{VZ.buf[id+k]=x;},()=>{});if(p&&p.catch)p.catch(()=>{});}catch(e){}}}
+function voz(F,k,dl=0,ch=1){if(!AC||!F||!F.c)return;const id=F.c.vz||F.c.id,b=VZ.buf[id+k];if(!b||Math.random()>ch)return;
+  const now=AC.currentTime;if(VZ.t[id]&&now<VZ.t[id]&&k!=='derrota'&&k!=='vitoria')return;
+  const o=VZ.src&&VZ.src[id];if(o)try{o.stop();}catch(e){}
+  const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=1.15;s.connect(g);g.connect(MG);s.start(now+dl);(VZ.src||(VZ.src={}))[id]=s;VZ.t[id]=now+dl+b.duration;}
 function tone(f0,f1,dur,type,vol,t0=0){if(!AC)return;const t=AC.currentTime+t0,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);o.connect(g);g.connect(MG);o.start(t);o.stop(t+dur+.03);}
 function noise(dur,vol,freq,q=1,t0=0){if(!AC)return;const t=AC.currentTime+t0,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NB;f.type='bandpass';f.frequency.value=freq;f.Q.value=q;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0008,t+dur);s.connect(f);f.connect(g);g.connect(MG);s.start(t,Math.random()*.3);s.stop(t+dur+.03);}
 const SFX={hit:()=>{noise(.12,.55,900,.8);tone(170,50,.14,'sine',.55);},forte:()=>{noise(.28,.7,450,.6);tone(120,32,.32,'sine',.8);},block:()=>{noise(.07,.4,3200,2);tone(950,620,.05,'square',.07);},
@@ -757,7 +767,7 @@ function cbMove(id,i){ // monta o golpe final do combo (fica guardado)
 }
 function cbGo(F,s){ // s = botões até agora (com o novo). Fecha o combo ou segue a sequência
   const L=CB[F.c.id],i=L.findIndex(b=>b[1]===s);
-  if(i>=0){startMove(F,cbMove(F.c.id,i));tag(F,L[i][0].toUpperCase()+'!',F.c.cor);sfx('whoosh');return true;}
+  if(i>=0){startMove(F,cbMove(F.c.id,i));tag(F,L[i][0].toUpperCase()+'!',F.c.cor);sfx('whoosh');voz(F,'combo',.25,.45);return true;}
   if(!L.some(b=>b[1].startsWith(s)))return false;
   startMove(F,s.slice(-1)==='S'?MV.soco:MV.chute);F.cs=s;return true;
 }
@@ -1014,9 +1024,9 @@ function cineStep(F,O){
 function startMove(F,m){
   F.st='atk';F.mv=m;F.mf=0;F.ms={};F.mvHit=false;F.spinA=0;F.cs=F.cq='';
   if(m.crouch)F.crouch=true;else if(!m.air)F.crouch=false;
-  if(m.super){F.meter=0;G.sup=48;G.supF=F;$('sup').style.opacity=1;say(m.nome,'ult');sfx('ult');burst(F.x,1.2*F.sz,0xffdf00,26,7,34);ring(F.x,1.1,0xffdf00,3,true);}
+  if(m.super){F.meter=0;G.sup=48;G.supF=F;$('sup').style.opacity=1;say(m.nome,'ult');sfx('ult');voz(F,'ult',.15);burst(F.x,1.2*F.sz,0xffdf00,26,7,34);ring(F.x,1.1,0xffdf00,3,true);}
 }
-function tStop(F,k,n){tsEnd();G.ts={by:F,k,n,i:0};document.body.classList.add(k==='zw'?'ti':'tp');if(k==='pause'){$('vpu').style.width='0';$('vp').classList.add('on');}}
+function tStop(F,k,n){tsEnd();G.ts={by:F,k,n,i:0};G.F.forEach(O=>O&&O!==F&&voz(O,'tempo',.7));document.body.classList.add(k==='zw'?'ti':'tp');if(k==='pause'){$('vpu').style.width='0';$('vp').classList.add('on');}}
 function tsEnd(){if(!G.ts)return;const k=G.ts.k;G.ts=null;document.body.classList.remove('ti','tz','tp');$('vp').classList.remove('on');G.F.forEach(F=>F&&(F.frz=false));
   if(G.st==='fight'){sfx(k==='zw'?'zw2':'pause');say(k==='zw'?'O TEMPO VOLTOU':'PLAY','small');}}
 function tsStep(){const s=G.ts;s.i++;
@@ -1310,7 +1320,7 @@ function updSel(){
 function clearMatch(){tsEnd();dawn(false);G.F.forEach(f=>f&&removeFighter(f));G.F=[null,null];clearProj();G.sup=G.hs=G.slow=0;$('sup').style.opacity=0;}
 function openSel(m){G.mode=m;G.st='select';G.paused=false;G.picking=0;G.pick=[-1,-1];clearMatch();setHud(false);show('m-sel');updSel();}
 function pickChar(i){
-  sfx('ui');G.pick[G.picking]=i;
+  sfx('ui');G.pick[G.picking]=i;voz({c:ROSTER[i]},'escolha');
   if(G.mode===2&&G.picking===0){G.picking=1;updSel();return;}
   if(G.mode===1){let j;do j=Math.random()*NV()|0;while(j===i);G.pick[1]=j;}
   startMatch();
@@ -1361,14 +1371,14 @@ function step(){
   A.frz=!!G.ts&&G.ts.by!==A;B.frz=!!G.ts&&G.ts.by!==B;
   if(!A.frz)updF(A,B);if(!B.frz)updF(B,A);push(A,B);updProj();
   for(const F of G.F){animF(F);muscUpd(F);}
-  if(G.st==='intro'){if(++G.t===70){say('LUTEM!');G.st='fight';G.fightOn=true;sfx('ui');}}
+  if(G.st==='intro'){if(++G.t===14&&G.round===1)G.F.forEach(F=>voz(F,'intro'));if(G.t===70){say('LUTEM!');G.st='fight';G.fightOn=true;sfx('ui');}}
   else if(G.st==='fight'){
     G.time-=1/60;
-    if(A.dead||B.dead){G.st='ko';G.t=0;G.fightOn=false;G.win=A.dead&&B.dead?null:A.dead?B:A;say('K.O.!');}
+    if(A.dead||B.dead){G.st='ko';G.t=0;G.fightOn=false;G.win=A.dead&&B.dead?null:A.dead?B:A;say('K.O.!');G.F.forEach(F=>F.dead&&voz(F,'derrota',.5));}
     else if(G.time<=0){G.time=0;G.st='ko';G.t=0;G.fightOn=false;const ra=A.hp/A.hpMax,rb=B.hp/B.hpMax;G.win=Math.abs(ra-rb)<.001?null:ra>rb?A:B;say('TEMPO!');}
   }else if(G.st==='ko'){
     G.t++;
-    if(G.t===100){const W=G.win;if(W){W.wins++;if(!W.dead){W.st='win';W.mv=null;W.cine=null;W.forcePose=null;W.spinA=0;}say(W.hp>=W.hpMax?'PERFEITO!':(W.buff&&W.c.bnome?W.c.bnome:W.c.nome)+' VENCEU!','small');}else{A.wins++;B.wins++;say('EMPATE!');}updWins();}
+    if(G.t===100){const W=G.win;if(W){W.wins++;voz(W,'vitoria',.3);if(!W.dead){W.st='win';W.mv=null;W.cine=null;W.forcePose=null;W.spinA=0;}say(W.hp>=W.hpMax?'PERFEITO!':(W.buff&&W.c.bnome?W.c.bnome:W.c.nome)+' VENCEU!','small');}else{A.wins++;B.wins++;say('EMPATE!');}updWins();}
     if(G.t===230){if(A.wins>=2||B.wins>=2)endMatch();else startRound(G.round+1);}
   }
 }

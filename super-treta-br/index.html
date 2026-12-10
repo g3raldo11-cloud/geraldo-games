@@ -249,6 +249,7 @@ body.mzon #tp{visibility:hidden}#p-code{margin-top:4px}#p-code .tx{width:min(220
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="models.js"></script>
 <script src="dio.js"></script>
+<script src="novos.js"></script>
 <script src="clube.js" async></script>
 <script src="vozes.js"></script>
 <script>
@@ -263,11 +264,11 @@ const ROSTER=[
  {id:'benny',nome:'B3NNY 44',tit:'Rápido e cacheado',cor:'#ffd21f',desc:'Magrinho e ligeiro. Na ULT vira o BENNET: um monstro de músculos que bate mais e não se abala com golpe fraco.',esp:'Rajada 44',ult:'Modo Bennet',bnome:'BENNET',glow:0xffd21f,
   pele:0x8a5534,cab:0x1a120b,cabelo:'cachos',camisa:0xffd21f,calca:0x1d4ed8,sapato:0xf4f4f4,shorts:1,regata:1,num:'44',magro:1,alt:'bennet',vit:'flex',vel:1.2,pow:.95,hp:950},
  {id:'geraldo',nome:'GERALDO',tit:'O moggador',cor:'#e8b84a',desc:'Pesado e cheio de si. O olhar de mog trava o adversário e, na ULT, deixa ele pequenininho por 8 segundos.',esp:'Olhar de Mog',esp2:'Chinelada',ult:'Mog Supremo',
-  pele:0xc98b5e,cab:0x2a1d14,cabelo:'curto',camisa:0xf2f2f2,calca:0x8a6a3a,sapato:0x2563eb,shorts:1,regata:1,gordo:1,chinelo:1,hw:.5,vit:'mog',vel:.8,pow:1.25,hp:1150},
+  tx:'geraldo',pele:0xc98b5e,cab:0x2a1d14,cabelo:'curto',camisa:0xf2f2f2,calca:0x8a6a3a,sapato:0x2563eb,shorts:1,regata:1,gordo:1,chinelo:1,hw:.5,vit:'mog',vel:.8,pow:1.25,hp:1150},
  {id:'stef',nome:'STEF',tit:'A ADM',cor:'#e5e7eb',desc:'Manda no servidor. O Mutar tira o especial e a ULT do adversário por 5 segundos. Na ULT, desce o martelo do ban.',esp:'Mutar',esp2:'Meia-Lua',ult:'Banir',
   pele:0xe8b896,cab:0x1e1612,cabelo:'rabo',camisa:0x121214,calca:0x23262e,cinto:0xf5f5f5,vel:1.08,pow:1,hp:1000},
  {id:'cavalo',nome:'CAVALO',tit:'Rage total',cor:'#d62828',desc:'Liga na call sem parar, faz rage bait (devolve o golpe de quem cair na provocação) e, na ULT, entra em rage total: mais rápido, mais forte e sem recuar.',esp:'Ligação Sem Parar',esp2:'Rage Bait',ult:'Rage Total',bnome:'CAVALO EM RAGE',glow:0xff2a00,
-  pele:0x8b4a22,cab:0x161010,cavalo:1,camisa:0xd62828,calca:0x2b4a7a,sapato:0x6b3f1f,regata:1,casco:1,hw:.36,esc:1.06,vel:.95,pow:1.15,hp:1050},
+  tx:'cavalo',ret:[-.05,1.75],pele:0x8b4a22,cab:0x161010,cavalo:1,camisa:0xd62828,calca:0x2b4a7a,sapato:0x6b3f1f,regata:1,casco:1,hw:.36,esc:1.06,vel:.95,pow:1.15,hp:1050},
  {id:'neex',nome:'NEEX',tit:'Rei do lag',cor:'#7c3aed',desc:'Sempre sorrindo, some e aparece nas suas costas. A ULT dá lag no adversário.',esp:'Lag',ult:'Ping 999',
   pele:0x5a3826,cab:0x111111,cabelo:'curto',camisa:0x9ca3a8,calca:0x273449,sapato:0x111111,vel:1.15,pow:.95,hp:950},
  {id:'dollzita',nome:'DOLLZITA',tit:'Boneca gamer',cor:'#ff4fa3',desc:'Boneca de pano que indica jogo pra todo mundo: arremessa cartuchos e, na ULT, joga um jogo no adversário: ele fica preso num labirinto e tem 10 segundos pra sair, senão perde metade da vida.',esp:'Sugestão de Jogo',esp2:'Pirueta',ult:'Labirinto',
@@ -275,15 +276,15 @@ const ROSTER=[
  {id:'davi',nome:'DAVI ANGEL',tit:'Viewer do bem',cor:'#f5d76e',desc:'Anjo barbudo de asas: pulo duplo e doação de moedas de longe. Na ULT, se cura e faz chover doação no adversário.',esp:'Doação',ult:'Viewer do Bem',
   pele:0xb07a52,cab:0x2a1b12,cabelo:'liso',camisa:0xa8702e,calca:0xf5f5f5,sapato:0xe9b949,cinto:0xe9b949,asas:1,aureola:1,vel:1,pow:1,hp:1000},
  {id:'omni',nome:'OMNI MARK',tit:'Força viltrumita',cor:'#e02424',desc:'Herói de capa com poder de viltrumita: voa (pulo duplo), avança voando com o punho na frente e decola num gancho. Na ULT, agarra o adversário, sobe até o céu e crava ele no chão.',esp:'Investida Voadora',esp2:'Decolagem',ult:'Queda Viltrumita',
-  pele:0xd9a27a,cab:0x15110f,cabelo:'curto',camisa:0xc8161e,calca:0xc8161e,sapato:0xf2f2f2,capa:0xb3121a,voa:1,vel:1.12,pow:1.15,hp:1050},
+  tx:'omni',pele:0xd9a27a,cab:0x15110f,cabelo:'curto',camisa:0xc8161e,calca:0xc8161e,sapato:0xf2f2f2,capa:0xb3121a,voa:1,vel:1.12,pow:1.15,hp:1050},
  {id:'souza',nome:'SOUZA',tit:'O cara forte',cor:'#c8743e',desc:'Monstro da academia que resolve tudo no grito: o xingamento sai voando e machuca. A Pose Monstra aguenta pancada sem recuar. Na ULT, é xingamento atrás de xingamento.',esp:'Xingamento',esp2:'Pose Monstra',ult:'Xingamento Supremo',
-  pele:0xb06a3c,cab:0x1a1210,cabelo:'curto',camisa:0xb06a3c,calca:0x121216,sapato:0x16161a,shorts:1,regata:1,vit:'flex',hw:.38,vel:.85,pow:1.25,hp:1150},
+  tx:'souza',pele:0xb06a3c,cab:0x1a1210,cabelo:'curto',camisa:0xb06a3c,calca:0x121216,sapato:0x16161a,shorts:1,regata:1,vit:'flex',hw:.38,vel:.85,pow:1.25,hp:1150},
  {id:'duck',nome:'RIP DUCK',tit:'O clipador',cor:'#2f9e6a',desc:'Pato clipador que se adapta: a cada 3 clipes que acertam, a roda gira e ele fica maior e mais forte (até 3 vezes). Na ULT, pausa o vídeo e só ele se mexe.',esp:'Clipar',esp2:'Bicada',ult:'Pausar o Vídeo',
-  pele:0xf1efe9,cab:0xf1efe9,cabelo:'curto',camisa:0xf1efe9,calca:0xf1efe9,sapato:0xf0a81c,adapta:1,hw:.34,vel:1.05,pow:.95,hp:1000},
+  tx:'duck',ret:[.2,2.9],pele:0xf1efe9,cab:0xf1efe9,cabelo:'curto',camisa:0xf1efe9,calca:0xf1efe9,sapato:0xf0a81c,adapta:1,hw:.34,vel:1.05,pow:.95,hp:1000},
  {id:'joseph',nome:'JOSEPH',tit:'Senhor do tempo',cor:'#f2c94c',desc:'Vilão loiro com um lutador dourado que soca por ele. Joga facas e, na ULT, grita ZA WARUDO: o tempo para, ele anda livre e as facas cercam o adversário.',esp:'Rajada Dourada',esp2:'Facas',ult:'ZA WARUDO',tx:'dio',standTx:'zw',
   pele:0xf0d2b8,cab:0xf0cc4a,cabelo:'liso',camisa:0xe8bf2a,calca:0xe8bf2a,sapato:0xc9a227,stand:'stand',vel:1.05,pow:1.05,hp:1000},
  {id:'nexus',nome:'NEXUS',tit:'Pug fofinho',cor:'#ff7ab6',desc:'Pug que luta em pé e usa a fofura como arma: o olhar pidão encanta o adversário, que fica sem conseguir bater. Na ULT, ninguém resiste: por 6 segundos ninguém consegue bater nele, e chove coração.',esp:'Olhar Pidão',esp2:'Barrigada',ult:'Fofura Extrema',
-  pele:0xd6ad78,cab:0x1c1512,cabelo:'curto',camisa:0xd6ad78,calca:0xd62839,sapato:0xd6ad78,hh:1.32,hw:.3,vel:1.1,pow:.9,hp:950},
+  tx:'nexus',pele:0xd6ad78,cab:0x1c1512,cabelo:'curto',camisa:0xd6ad78,calca:0xd62839,sapato:0xd6ad78,hh:1.25,hw:.3,vel:1.1,pow:.9,hp:950},
  {id:'prime',mdl:'bennet',pal:'prime',secret:1,semCombo:1,socoPct:.25,nome:'BENNET PRIME',tit:'O Bennet vermelho',cor:'#ff2a2a',desc:'Lutador secreto: o Bennet vermelho, com tudo no máximo. Não tem especial nem combo, mas cada soco que acerta tira 25% da vida. Na ULT ele MADRUGA: o despertador toca, o adversário cai no sono e o Prime desce a mão nele até acabar com a barra de vida.',ult:'Madrugar',glow:0xff2a2a,
   pele:0x9a3720,cab:0x15151a,cabelo:'cachos',camisa:0xe0262e,calca:0x1c1c22,sapato:0xf2f2f2,shorts:1,regata:1,num:'44',vit:'flex',hw:.4,vel:1.2,pow:1.25,hp:1150}, // fica sempre por último (força, velocidade e vida no máximo)
 ];
@@ -335,9 +336,9 @@ const PALS={prime:h=>{const r=h>>16,g=h>>8&255,b=h&255; // BENNET PRIME: o Benne
   return r<<16|(g*.55|0)<<8|(b*.5|0);}};                   // pele puxada pro vermelho
 const mdlGeo=(id,pn,pk)=>gg('M'+id+pn+(pk||''),()=>{const d=MD[id][pn];return mGeo(typeof d==='string'?MD[d][pn]:d,PALS[pk]);}); // texto = usa a peça de outro boneco
 const mdB=id=>{const b=MD[id].body;return typeof b==='string'?MD[b].body:b;};
-function skApply(J,k){
-  J.hipY=k.hipY;J.hips.position.y=k.hipY;J.head.position.y=k.ny;
-  for(let i=0;i<2;i++){const s=i?-1:1;J.sh[i].position.set(s*k.sx,k.sy,0);J.el[i].position.y=-k.ual;J.hp[i].position.set(s*k.hx,-.02,0);J.kn[i].position.y=-k.tl;}
+function skApply(J,k){ // sz/hz/nz: ombro, quadril e cabeça mais pra frente ou pra trás (o pug e o cavalo em pé têm os braços na frente do peito)
+  J.hipY=k.hipY;J.hips.position.y=k.hipY;J.head.position.set(0,k.ny,k.nz||0);
+  for(let i=0;i<2;i++){const s=i?-1:1;J.sh[i].position.set(s*k.sx,k.sy,k.sz||0);J.el[i].position.y=-k.ual;J.hp[i].position.set(s*k.hx,-.02,k.hz||0);J.kn[i].position.y=-k.tl;}
 }
 function speedTex(){const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');
   x.font='italic 900 74px Oswald,Impact,Arial Black,sans-serif';x.textAlign='center';x.textBaseline='middle';x.lineWidth=7;x.strokeStyle='#7a0d0d';x.strokeText('SPEED',128,50);x.fillStyle='#fff';x.fillText('SPEED',128,50);
@@ -389,9 +390,9 @@ const txGeo=id=>gg('TX'+id,()=>{const T=txFind(id).c,q=T.g,g=new THREE.BufferGeo
   const u=q.us===65535?new Uint16Array(b64(q.u)):new Int16Array(b64(q.u)),U=new Float32Array(u.length);for(let i=0;i<u.length;i++)U[i]=u[i]/q.us;
   g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(b64(q.n)),3,true));g.setAttribute('uv',new THREE.BufferAttribute(U,2));
   g.setIndex(new THREE.BufferAttribute(new Uint16Array(b64(q.i)),1));
-  const j=new Uint8Array(b64(q.j)),w=new Uint8Array(b64(q.w)),n=w.length,SI=new Uint16Array(n*4),SW=new Float32Array(n*4);
+  if(q.j){const j=new Uint8Array(b64(q.j)),w=new Uint8Array(b64(q.w)),n=w.length,SI=new Uint16Array(n*4),SW=new Float32Array(n*4);
   for(let i=0;i<n;i++){SI[i*4]=j[i*2];SI[i*4+1]=j[i*2+1];SW[i*4]=w[i]/255;SW[i*4+1]=1-w[i]/255;}
-  g.setAttribute('skinIndex',new THREE.BufferAttribute(SI,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(SW,4));
+  g.setAttribute('skinIndex',new THREE.BufferAttribute(SI,4));g.setAttribute('skinWeight',new THREE.BufferAttribute(SW,4));}
   T.grp.forEach(([s,c,m])=>g.addGroup(s,c,m));g.computeBoundingSphere();return g;});
 function buildTx(id,o={}){ // o.op = meio transparente (stand), o.e = brilho próprio, o.sh = 0 sem sombra
   const {p,c:T}=txFind(id),k=T.sk,root=new THREE.Group(),body=new THREE.Group();root.add(body);body.scale.setScalar(o.esc||1);
@@ -405,6 +406,10 @@ function buildTx(id,o={}){ // o.op = meio transparente (stand), o.e = brilho pr�
   skApply(J,k);J.sh[0].rotation.z=k.aA;J.sh[1].rotation.z=-k.aA;J.hp[0].rotation.z=k.aL;J.hp[1].rotation.z=-k.aL;
   const m=new THREE.SkinnedMesh(txGeo(id),mats);m.castShadow=o.sh!==0;m.frustumCulled=false;body.add(m);body.updateMatrixWorld(true);m.bind(new THREE.Skeleton(bones));
   bones.forEach(b=>b.rotation.set(0,0,0));J.skA=k;J.mA=m;return J;
+}
+function buildProp(id){ // peça solta feita pelo jogador (a roda do Mahoraga do Rip Duck): grupo que encara a câmera > inclinação > giro
+  const {p,c:T}=txFind(id),mats=T.mt.map(([ti,a,col])=>{const m=new THREE.MeshToonMaterial({gradientMap:grad,side:THREE.DoubleSide});if(ti>=0)m.map=txTex(p,ti);else m.color.setHex(col);m.userData.e=0;return m;});
+  const W=new THREE.Group(),t=new THREE.Group(),s=new THREE.Mesh(txGeo(id),mats);s.castShadow=true;W.add(t);t.add(s);t.rotation.x=1;W.userData={spin:s,mats};return W;
 }
 function addStand(J,c){ // o lutador dourado que soca pelo dono: o Za Warudo feito pelo jogador (ou o dourado do models.js)
   let S=null;
@@ -1553,8 +1558,14 @@ function muscUpd(F){ // ULT que cresce, encolhida do mog e ícone de mutado
     const b=J.bolha;b.visible=F.fofo>0;if(b.visible){const s=F.sz*(1+Math.sin(G.T*.15)*.04),hh=F.c.hh||1.78;b.scale.set(.85*s,hh*.62*s,.85*s);b.position.y=hh*.5*F.sz;b.material.opacity=F.fofo<60&&G.T%8<4?.07:.2;
       if(G.T%8===0&&!F.frz)burst(F.x+rnd(-.5,.5),F.y+rnd(.3,1.4)*F.sz,0xff7ab6,1,1,24,.8,-2);}} // bolha de fofura da ULT do Nexus
   if(J.chS){J.chS.visible=F.charm>0;J.chS.position.y=(F.mute>0?2.6:2.2)*F.sz+Math.sin(G.T*.2)*.05;}
-  if(F.c.adapta){if(!J.whS){J.whS=new THREE.Sprite(wheelMat().clone());J.whS.scale.setScalar(.46);J.whS.renderOrder=9;J.root.add(J.whS);}
-    const m=J.whS.material;J.whS.position.y=(F.c.hh||1.78)*F.sz+.38;m.rotation+=(F.wheelA-m.rotation)*.15;m.opacity=.5+.5*Math.min(1,F.wheelF/20);if(F.wheelF>0)F.wheelF--;}
+  if(F.c.adapta){ // a roda gira 1/8 a cada adaptação (a roda do Mahoraga feita pelo jogador; sem ela, o desenho antigo)
+    if(!J.whS){if(txFind('roda')&&J.skA){J.whS=buildProp('roda');J.whS.userData.mats.forEach(m=>J.mats.push(m));}else{J.whS=new THREE.Sprite(wheelMat().clone());J.whS.scale.setScalar(.46);J.whS.renderOrder=9;}J.root.add(J.whS);}
+    const W=J.whS,e=Math.min(1,F.wheelF/20);W.position.y=(F.c.hh||1.78)*F.sz+.38;
+    if(W.userData.spin){const s=W.userData.spin,v=W.userData.v||(W.userData.v=new THREE.Vector3()),k=J.skA;s.rotation.y+=(F.wheelA-s.rotation.y)*.15;
+      J.head.updateWorldMatrix(true,false);J.root.worldToLocal(J.head.localToWorld(v.set(0,(F.c.hh||1.78)-k.hipY-k.ny,0)));W.position.set(v.x,v.y+.3*F.sz,v.z); // flutua em cima do chapéu, até com ele caído
+      W.rotation.y=-J.root.rotation.y;W.scale.setScalar(F.sz);if(!F.flOn)W.userData.mats.forEach(m=>m.emissive.setRGB(.5*e,.36*e,.04*e));}
+    else{const m=W.material;m.rotation+=(F.wheelA-m.rotation)*.15;m.opacity=.5+.5*e;}
+    if(F.wheelF>0)F.wheelF--;}
 }
 
 /* ===== CPU ===== */
@@ -1851,7 +1862,8 @@ function portraits(only){ // retratinhos dos cards, renderizados com os próprio
     d1.position.set(1.5,2.5,4);d2.position.set(-3,1.5,-2);sc.add(new THREE.HemisphereLight(0xbcc8ff,0x2a1a12,.6),d1,d2);
     ROSTER.forEach((c,i)=>{if(only&&!only.includes(i))return;
       const J=buildChar(c);sc.add(J.root);poseJ(J,PA.retrato);if(J.stand)J.stand.root.visible=false;J.root.rotation.y=.4;J.root.updateMatrixWorld(true);J.head.getWorldPosition(v);
-      c2.position.set(v.x,v.y+.06,v.z+1.45);c2.lookAt(v.x,v.y-.04,v.z);r.render(sc,c2);
+      const q=c.ret||[0,1.45];c2.position.set(v.x,v.y+.06+q[0],v.z+q[1]);c2.lookAt(v.x,v.y-.04+q[0],v.z);r.render(sc,c2); // ret = [subir, distância] da câmera pra quem tem cabeça grande
+
       cards[i].querySelector('i').style.backgroundImage=`url(${r.domElement.toDataURL()}),radial-gradient(circle at 50% 35%,${c.cor}77,transparent 70%)`;
       sc.remove(J.root);dropJ(J);
     });

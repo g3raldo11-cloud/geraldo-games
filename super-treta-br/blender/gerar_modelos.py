@@ -486,6 +486,8 @@ def bottom_layer(S, o, kind, col, waist=.06, t=.007, post=None):
         parts |= {'knee'}; cuts['thigh'] = cuts['knee'] = [above(yk - .035)]
     elif kind == 'bloomer':
         cuts['thigh'] = [above(yk + o['tl'] * .25)]
+    elif kind == 'mini':   # shortinho por baixo da saia
+        cuts['thigh'] = [above(yk + o['tl'] * .74)]
     fd = (.0036, .06) if kind in ('pants', 'bermuda') else None
     return dict(name='bottom', prims=pick(S, parts, cuts, fd=fd), t=t, col=col, post=post)
 
@@ -743,6 +745,34 @@ def outfit(cid, S, o):
                   band(S, TORSO, Y(.0), Y(.06), .016, DG, 'belt'), bottom_layer(S, o, 'shorts', DG, waist=.0, t=.008),
                   dict(name='pads', prims=pads, col=0xf3dfa6), dict(name='sheart', prims=heart((0, Y(-.05), zf), .95, HIPS), col=0xd8502a),
                   pauldron(o, DG, LR), knee_pads(o, GRN, hearts=True, z=.066), shoes('boot', o, DG, 0x6a5210)]
+    elif cid == 'edilaine':   # blusa preta de manga comprida, correntinha dourada, calça jeans, cinto e tênis
+        L += [top_layer(S, o, 'long', 0x151317, hem=-.05, t=.008),
+              bottom_layer(S, o, 'pants', 0x3a5683, waist=.055, t=.006),
+              band(S, {'pelvis', 'glute', 'abdomen'}, Y(.025), Y(.052), .012, 0x2a1a14, 'belt'),
+              shoes('sneaker', o, 0xf6f1ec, 0xd8b04a)]
+    elif cid == 'pedrin':   # camiseta preta de treino, bermuda preta e tênis branco
+        L += [top_layer(S, o, 'tee', 0x16161a, hem=-.06, sleeve=o['ual'] * .55, t=.008),
+              bottom_layer(S, o, 'bermuda', 0x202128, waist=.05, t=.008),
+              shoes('sneaker', o, 0xf4f4f4, 0x2a2a2e)]
+    elif cid == 'clube':   # uniforme de escola: blazer azul-marinho, camisa branca, laço, saia xadrez, meião branco
+        NAVY, WH = 0x24315a, 0xf4f4f2
+        jk = top_layer(S, o, 'long', NAVY, hem=-.03, t=.012)
+        jk['carve'] = [Cn((0, Y(o['sy'] + .05), o['cd'] + .028), (0, Y(.16), o['cd'] + .012), .07, .022)]   # blazer aberto em V
+        zb = front_z([dict(prims=S)], 0., Y(o['sy'] - .045)) + .016
+        def plaid(P, cl, ctx, m):   # barra vermelha perto da ponta da saia
+            cl = cl.copy(); y = P[:, 1]
+            cl[((y > Y(-.262)) & (y < Y(-.248))) | ((y > Y(-.232)) & (y < Y(-.224)))] = 0xb3263a
+            return cl
+        skirt = Cn((0, Y(.05), -.008), (0, Y(-.29), -.008), .152, .245, cuts=[below(Y(.045)), above(Y(-.275))], bone=HIPS, part='skirt', nz=(.0012, 90, 1))
+        bow = [El((s * .024, Y(o['sy'] - .045), zb), (.022, .015, .009), R=rot(z=s * .35)) for s in LR] + \
+              [El((0, Y(o['sy'] - .045), zb + .004), (.009, .01, .009))] + \
+              [Cn((s * .006, Y(o['sy'] - .05), zb), (s * .02, Y(o['sy'] - .1), zb - .004), .007, .005) for s in LR]
+        L += [top_layer(S, o, 'tee', WH, hem=-.03, sleeve=o['ual'] * .3, t=.007), jk,
+              dict(name='bow', col=0xd62839, prims=[dict(p, bone=CHEST, part='bow') for p in bow]),
+              dict(name='skirt', prims=[skirt], col=0x4a5373, post=plaid, sharp=1),
+              bottom_layer(S, o, 'mini', 0x1b1b22, waist=.03, t=.009),
+              band(S, {'knee', 'shin', 'calf'}, .07, yk - .04, .006, WH, 'sock'),
+              shoes('maryjane', o, 0x2b1d16, 0x15100c)]
     elif cid == 'nexus':   # pug de pé: rabinho enrolado, bandana e faixas
         zf = front_z([dict(prims=S)], 0., Y(.02)) + .014
         zn = front_z([dict(prims=S)], 0., Y(o['sy'] - .02)) + .012
@@ -800,6 +830,29 @@ def eyes(w, iris):
                sphere(c + V3((.003, .0032, .0128)), (.0012, .0012, .0008), 0xffffff, seg=(6, 4))]
     return D, Dg
 
+def franja(w, n=9):   # franja reta na testa
+    return [Cn((x, HC + .118, .05), (x * 1.06, HC + .06, .093), .015, .0125, k=.01, nz=(.0006, 320, 1)) for x in np.linspace(-.058, .058, n) * w]
+
+def fios_brancos(P, cl, ctx, m):   # mechas grisalhas no cabelo escuro
+    cl = cl.copy(); n = noise(P, 1., 95., 1); lado = np.abs(P[:, 0]) > .045
+    cl[(n > .72) & lado] = 0x7a736e; cl[(n > .6) & (n <= .72) & lado] = 0x4a4542
+    return cl
+
+def torus(c, R, ra, rb, col, seg=(16, 6)):   # argola
+    bm = bmesh.new(); vs = []
+    for i in range(seg[0]):
+        a = i / seg[0] * 2 * math.pi; ring = []
+        for j in range(seg[1]):
+            b = j / seg[1] * 2 * math.pi; r = ra + rb * math.cos(b)
+            ring.append(bm.verts.new((r * math.cos(a), r * math.sin(a), rb * math.sin(b))))
+        vs.append(ring)
+    for i in range(seg[0]):
+        for j in range(seg[1]):
+            i2, j2 = (i + 1) % seg[0], (j + 1) % seg[1]
+            bm.faces.new((vs[i][j], vs[i2][j], vs[i2][j2], vs[i][j2]))
+    bmesh.ops.triangulate(bm, faces=bm.faces[:]); bmesh.ops.transform(bm, matrix=M4(c, R), verts=bm.verts[:])
+    return (*bm_arrays(bm), col)
+
 def head_human(h, nr):
     w, jw, fem, nose = h.get('w', 1.), h.get('jaw', 1.), h.get('fem', 0), h.get('nose', 1.)
     cran = El((0, HC + .027, -.012), (.079 * w, .102, .101), k=.02)
@@ -809,7 +862,8 @@ def head_human(h, nr):
     cheek = [El((s * .047 * w, HC - .002, .064), (.024, .015, .022), k=.02) for s in LR]
     ridge = El((0, HC + .033, .082), (.057 * w, .013 - .004 * fem, .017 - .005 * fem), k=.015)
     S = [cran, face] + jaw + cheek + [ridge]
-    S += [El((s * .077 * w, HC + .004, -.006), (.011, .029, .02), k=.008) for s in LR]
+    ea = h.get('ear', 1.)   # tamanho da orelha
+    S += [El((s * (.077 * w + .006 * (ea - 1)), HC + .004, -.006), (.011 * ea, .029 * ea, .02 * ea), k=.008) for s in LR]
     S += [Cn((0, HC + .022, .092), (0, HC - .024, .114 - .004 * fem), .0085, .0125 - .002 * fem, k=.012),
           El((0, HC - .029, .113 - .004 * fem), (.0145 * nose, .0135 * nose, .0145 * nose), k=.008)]
     S += [El((s * .0155 * nose, HC - .035, .103), (.0115 * nose, .0095, .01), k=.006) for s in LR]
@@ -824,7 +878,7 @@ def head_human(h, nr):
     for s in LR:
         S += [El((s * .033 * w, HC + .021 - lo * .4, .081), (.0165, .0065, .0125), R=rot(x=-.3), k=.004),
               El((s * .033 * w, HC + .0005 + lo, .0815), (.015, .004 + lo * .4, .0105), k=.004)]
-    S += [El((s * (.077 * w + .007), HC + .002, -.002), (.004, .017, .011), op='sub', k=.004) for s in LR]
+    S += [El((s * (.077 * w + .007 + .009 * (ea - 1)), HC + .002, -.002), (.004 * ea, .017 * ea, .011 * ea), op='sub', k=.004) for s in LR]
     lips = [El((0, HC - .054, .099), (.019 + .003 * fem, .0055 + .001 * fem, .0085), k=.004),
             El((0, HC - .066, .0962), (.017 + .003 * fem, .0065 + .0015 * fem, .0092), k=.004)]
     extra = []
@@ -885,6 +939,40 @@ def head_human(h, nr):
         P = [Bx((0, HC + .1, -.01), (.006, .022, .075), .004, k=.006), Bx((0, HC + .125, -.004), (.06 * w, .035, .075), .012, k=.02)] + \
             [El((s * .083 * w, HC + .002, -.004), (.014, .032, .032), k=.006) for s in LR]
         L.append(dict(name='hair', col=hc, prims=P, shell=dict(base=[cran, face], t=.008, mask=[BIG([plane((0, -1, .9), (0, HC - .04, 0))])])))
+    elif hk == 'longo':   # comprido e liso, repartido no meio, atrás das orelhas e caindo nas costas
+        P = [El((0, HC + .0, -.052), (.086 * w, .114, .074), k=.02, nz=(.0012, 320, 1)),
+             Bx((0, HC - .16, -.108), (.072 * w, .14, .024), .022, R=rot(x=-.1), k=.03, nz=(.0012, 300, 1))]
+        for s in LR:
+            P += [Cn((s * .068 * w, HC + .088, .045), (s * .087 * w, HC + .01, -.012), .017, .02, k=.012, nz=(.001, 300, 1)),
+                  Cn((s * .087 * w, HC + .01, -.012), (s * .098, HC - .19, -.045), .02, .015, k=.014, nz=(.001, 300, 1)),
+                  Cn((s * .08 * w, HC - .02, -.07), (s * .074, HC - .27, -.1), .03, .018, k=.02, nz=(.0012, 300, 1))]
+        if h.get('franja'): P += franja(w)
+        L.append(dict(name='hair', col=hc, prims=P, shell=dict(base=[cran], t=.011, mask=[BIG([plane((0, -1, 1.1), (0, HC + .015, 0))])]),
+                      carve=None if h.get('franja') else [Bx((0, HC + .1, .035), (.0032, .045, .06), .002)], post=fios_brancos if h.get('gray') else None))
+    elif hk == 'twin':   # maria-chiquinha: dois rabinhos altos com franja
+        P = [El((0, HC + .02, -.046), (.085 * w, .1, .07), k=.02, nz=(.0012, 320, 1))] + franja(w)
+        for s in LR:
+            b = V3((s * .088 * w, HC + .05, -.045))
+            P += [El(b, (.022, .022, .022), k=.01),
+                  Cn(b + V3((s * .014, -.01, -.008)), b + V3((s * .036, -.12, -.022)), .025, .027, k=.02, nz=(.0015, 280, 1)),
+                  Cn(b + V3((s * .036, -.12, -.022)), b + V3((s * .028, -.28, -.032)), .027, .008, k=.02, nz=(.0015, 280, 1))]
+        L += [dict(name='hair', col=hc, prims=P, shell=dict(base=[cran], t=.011, mask=[BIG([plane((0, -1, 1.1), (0, HC + .015, 0))])])),
+              dict(name='tie', col=h.get('tiecol', 0xff4f9a), prims=[El((s * .098 * w, HC + .048, -.046), (.016, .019, .019)) for s in LR])]
+    elif hk == 'bob':   # chanel: cabelo até o queixo, com franja
+        P = [El((0, HC - .01, -.055), (.094 * w, .108, .072), k=.02, cuts=[above(HC - .095)], nz=(.0012, 320, 1))] + franja(w)
+        for s in LR:
+            P += [Cn((s * .072 * w, HC + .08, .045), (s * .092 * w, HC - .07, .03), .022, .03, k=.02, cuts=[above(HC - .095)], nz=(.0012, 300, 1)),
+                  Cn((s * .09 * w, HC + .03, -.03), (s * .097 * w, HC - .075, -.03), .036, .04, k=.02, cuts=[above(HC - .095)], nz=(.0012, 300, 1))]
+        L.append(dict(name='hair', col=hc, prims=P, shell=dict(base=[cran], t=.012, mask=[BIG([plane((0, -1, 1.1), (0, HC + .015, 0))])])))
+    elif hk == 'rabo':   # rabo de cavalo alto
+        P = [El((0, HC + .02, -.04), (.083 * w, .1, .068), k=.02, nz=(.0012, 320, 1))]
+        if h.get('franja'): P += franja(w)
+        t0 = V3((0, HC + .12, -.085))
+        P += [El(t0, (.026, .026, .03), k=.01),
+              Cn(t0 + V3((0, .0, -.02)), (0, HC + .02, -.165), .034, .038, k=.02, nz=(.0015, 280, 1)),
+              Cn((0, HC + .02, -.165), (0, HC - .23, -.14), .038, .01, k=.02, nz=(.0015, 280, 1))]
+        L += [dict(name='hair', col=hc, prims=P, shell=dict(base=[cran], t=.011, mask=[BIG([plane((0, -1, 1.), (0, HC + .02, 0))])])),
+              dict(name='tie', col=h.get('tiecol', 0xff4f9a), prims=[El(t0 + V3((0, .0, -.028)), (.025, .021, .016))])]
     if h.get('band'):   # faixa na testa com coraçãozinho
         L.append(dict(name='hband', col=h['band'], shell=dict(base=[cran], t=.018, mask=[BIG([above(HC + .046), below(HC + .068)])])))
         L.append(dict(name='hheart', col=h['band'], prims=[El((dx, HC + .062, .104), (.012, .011, .007), R=rot(z=-math.copysign(.55, dx))) for dx in (-.008, .008)] +
@@ -1044,6 +1132,9 @@ def build_head(h, o):
                 D.append(sphere(c, (.026, .023, .009), 0x2a2a2e)); Dg.append(sphere(c + V3((0, 0, .005)), (.021, .018, .007), 0x0c0c10))
             D.append(box((0, HC + .014, .102), (.009, .004, .004), 0x2a2a2e))
         if h.get('clip'): D.append(star((-.079, HC + .06, .022), rot(y=-1.35), .022, .01, .007, 0xffd21f))
+        if h.get('hoops'):   # brinco de argola dourada
+            w = h.get('w', 1.)
+            for s in LR: D.append(torus((s * (.081 * w + .004), HC - .036, .004), rot(y=math.pi / 2), .012, .0022, h['hoops']))
     t0 = time.time()
     V, N, T = extract(L, .0027, h.get('tris', 4800))
     tc = colorize(L, V[T].mean(1))
@@ -1130,6 +1221,17 @@ CH = dict(
             b=dict(cw=.17, cd=.14, ww=.17, wd=.14, pw=.16, pd=.13, nr=.07, dr=.05, ar1=.047, ar2=.041, fr1=.043, fr2=.039,
                    tr1=.07, tr2=.056, cr=.056, ak=.042, doll=1, bel=.5, kt=.08, hs=1.5, fs=.9, bare=1),
             skin=0xd6ad78, head=dict(kind='pug', hs=1.5)),
+ # ---- easter eggs (não aparecem na escolha de lutador)
+ edilaine=dict(sk=dict(tl=.43, sl=.42, hx=.098, sx=.172, sy=.5, ual=.28, fal=.25, ny=.58, aA=.47, aL=.06),
+               b=dict(cw=.142, cd=.098, ww=.12, wd=.088, pw=.168, pd=.112, nr=.044, dr=.045, ar1=.041, ar2=.032, fr1=.035, fr2=.025,
+                      tr1=.086, tr2=.052, cr=.054, ak=.028, fem=1.15, hs=.9, fs=.92),
+               skin=0xb07654, head=dict(kind='human', w=.97, jaw=.92, fem=1, nose=1., lip=0xa65c58, brow=0x2a1d17, hair='longo', haircol=0x1d1613,
+                                        gray=1, lash=1, happy=1, brow_ang=.1, brow_w=.75, iris=0x3a2416, hoops=0xd8b04a)),
+ pedrin=dict(sk=dict(tl=.36, sl=.35, hx=.085, sx=.165, sy=.44, ual=.25, fal=.23, ny=.5, aA=.5, aL=.06),
+             b=dict(cw=.135, cd=.09, ww=.115, wd=.08, pw=.13, pd=.09, nr=.045, dr=.045, ar1=.04, ar2=.031, fr1=.035, fr2=.025,
+                    tr1=.07, tr2=.046, cr=.048, ak=.028, mus=.15, hs=.95, fs=.95),
+             skin=0x8f5b3c, tris=8000, head=dict(kind='human', w=.98, jaw=.95, lip=0x6e3a2e, brow=0x1a120e, haircol=0x1a120e, happy=1, brow_ang=.15, brow_w=.8,
+                                                 iris=0x2a1810, ear=1.4, hs=1.06, tris=3800)),
 )
 
 def build_body(cid, ch):
@@ -1172,16 +1274,17 @@ def build_body(cid, ch):
 if __name__ == '__main__':
     import sys
     only = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-    out = {}
+    out, feitos = {}, {}
     for cid, ch in CH.items():
         if only and cid not in only: continue
-        o, sk, B = build_body(cid, ch)
+        if ch.get('corpo'): o, sk, B = feitos[ch['corpo']]   # mesmo corpo de outro (gerado antes, nesta rodada)
+        else: o, sk, B = feitos[cid] = build_body(cid, ch)
         Hd = None if isinstance(ch['head'], str) else build_head(dict(ch['head'], skin=ch['skin']), o)
         t0 = time.time(); off = V3((0, o['hipY'] + o['ny'], 0))
         occV, occT = B['V'], B['T']
         if Hd: occV, occT = np.concatenate([occV, Hd['V'] + off]), np.concatenate([occT, Hd['T'] + len(B['V'])])
-        aoB = shade(bake_ao(B['V'], B['N'], occV, occT), B['V'][:, 1], o['hipY'] + o['ny'] + .2)
-        d = dict(sk=sk, body=pack(B['V'], B['N'], B['T'], B['tc'], B['W'], B['stf'], aoB))
+        aoB = None if ch.get('corpo') else shade(bake_ao(B['V'], B['N'], occV, occT), B['V'][:, 1], o['hipY'] + o['ny'] + .2)
+        d = dict(sk=sk, body=ch['corpo'] if ch.get('corpo') else pack(B['V'], B['N'], B['T'], B['tc'], B['W'], B['stf'], aoB))
         if Hd:
             aoH = shade(bake_ao(Hd['V'] + off, Hd['N'], occV, occT)); aoH[Hd['ng']:] = np.maximum(aoH[Hd['ng']:], .9)   # olho fica vivo
             d['head'] = pack(Hd['V'], Hd['N'], Hd['T'], Hd['tc'], ao=aoH); d['head']['ie'] = Hd['ie']

@@ -180,7 +180,7 @@ function raioCarro(o,d,v){
     let ta=(a-p0)/dd,tb=(b-p0)/dd;if(ta>tb){const q=ta;ta=tb;tb=q;}t0=Math.max(t0,ta);t1=Math.min(t1,tb);if(t0>t1)return null;}
   return t0;
 }
-function todasPessoas(){const L=GENTE.filter(p=>!p.veic&&!p.morto);if(!PL.veic&&!PL.morto&&G.st==='jogo')L.push(PL);return L;}
+function todasPessoas(){const L=GENTE.filter(p=>!p.veic&&!p.morto);if(!PL.veic&&!PL.morto&&G.st==='jogo')L.push(PL);if(typeof pessoasRemotas==='function')L.push(...pessoasRemotas());return L;}
 // dispara do ponto o na direção d; aplica o dano e devolve onde bateu
 function disparo(quem,o,d,a,dano){
   const A=ARM[a];let t=raioMundo(o.x,o.y,o.z,d.x,d.y,d.z,A.alc),alvo=null,cab=false;
@@ -215,8 +215,10 @@ function criaCidadao(x,z){_civs=_civs||CIVS();return criaNpc(escolhe(_civs),x,z,
 function criaPolicial(x,z){_pols=_pols||POLS();return criaNpc(escolhe(_pols),x,z,'pol');}
 function caminhoLivre(x0,z0,x1,z1,y0,podeRua){
   const L=Math.hypot(x1-x0,z1-z0),n=Math.ceil(L/.5);let h=y0;
-  for(let s=1;s<=n;s++){const x=lerp(x0,x1,s/n),z=lerp(z0,z1,s/n),i=cel(x,z);if(i<0||BK[i])return false;const f=FL[i];if(Math.abs(f-h)>.5)return false;h=f;
-    if(!podeRua&&SEGI[i]>=0&&DRUA[i]<SEGS[SEGI[i]].hw)return false;}
+  for(let s=1;s<=n;s++){const x=lerp(x0,x1,s/n),z=lerp(z0,z1,s/n),i=cel(x,z);let f;
+    if(i>=0){if(BK[i])return false;f=FL[i];}else{f=altFora(x,z);if(f>50)return false;}   // fora da City: os bairros
+    if(Math.abs(f-h)>.5)return false;h=f;
+    if(!podeRua&&naPista(x,z))return false;}
   return true;
 }
 function escolheAlvo(p,podeRua){
@@ -295,6 +297,7 @@ function policiaAtira(p,d){
 // alguém (ou o jogador) se machucou
 function ferePessoa(p,dano,de,tipo,dir){
   if(p===PL){danoJogador(dano,de,dir);return;}
+  if(p.remoto){if(de===PL&&typeof netFere==='function')netFere(p,dano,tipo);return;}   // outro jogador (online): a pancada vai pro jogo dele
   if(p.morto)return;p.vida-=dano;
   if(de===PL)crimeContra(p,p.vida<=0);
   if(p.vida<=0){morreNpc(p,de,dir);return;}

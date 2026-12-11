@@ -78,6 +78,9 @@ button:focus-visible{outline:2px solid var(--y);outline-offset:3px}
 #veicNome{font-size:15px;letter-spacing:.1em;margin:2px 0 4px}
 #velo .bar{width:150px;margin-left:auto}
 #velo .bar i{background:#e8a23a}
+#velo .rpm{height:6px;margin-bottom:5px}#velo .rpm i{background:linear-gradient(90deg,#7fd36b,#e8d23a 70%,#e8533a)}
+#marcha{display:inline-block;font-weight:700;font-size:26px;color:var(--y);margin-right:10px;vertical-align:top;-webkit-text-stroke:1px var(--k)}
+#drift{font-weight:700;font-size:15px;letter-spacing:.14em;color:#ff7a3a;opacity:0;transition:opacity .2s}#drift.on{opacity:1}
 #grande{position:absolute;left:0;right:0;top:30%;text-align:center;opacity:0;transition:opacity .4s}
 #grande.on{opacity:1}
 #grandeT{display:inline-block;font-weight:700;font-style:italic;font-size:clamp(48px,10vw,112px);line-height:1;color:var(--y);-webkit-text-stroke:3px var(--k);text-shadow:0 5px 0 var(--k),5px 9px 0 var(--r);transform:skewX(-8deg)}
@@ -120,6 +123,20 @@ body.toque #kmh{font-size:44px}
 #pausa{background:rgba(13,12,16,.8)}
 #pausa h2{font-weight:700;font-style:italic;font-size:54px;color:var(--y);transform:skewX(-8deg);text-shadow:0 4px 0 var(--k),4px 7px 0 var(--r)}
 .linha{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+/* online */
+#netBadge{display:none;font-weight:600;font-size:14px;letter-spacing:.08em;color:var(--k);background:#5dc8ff;padding:2px 8px;border-radius:2px;box-shadow:0 2px 0 var(--k)}
+#netBadge.on{display:block}
+#onlineM{background:rgba(13,12,16,.78)}
+.campo{display:flex;flex-direction:column;gap:4px;font-size:14px;letter-spacing:.1em;color:var(--g);text-align:left}
+.caixaL input{font:inherit;font-size:20px;font-weight:600;letter-spacing:.06em;color:var(--w);background:#1b1a20;border:2px solid #2c2b33;border-radius:2px;padding:6px 10px;min-height:44px;user-select:text;-webkit-user-select:text;touch-action:auto}
+.caixaL input:focus{outline:none;border-color:var(--y)}
+.caixaL input[disabled]{opacity:.5}
+#netCod{width:150px;text-transform:uppercase;text-align:center;letter-spacing:.25em}
+.btn2[disabled]{opacity:.4;cursor:default}
+#netSala{font-size:22px;letter-spacing:.08em;display:flex;align-items:center;gap:12px;justify-content:center;flex-wrap:wrap}
+#netSala b{color:var(--y);font-size:30px;letter-spacing:.2em}
+#netLista{display:flex;flex-direction:column;gap:2px;font-size:18px;font-weight:600;letter-spacing:.04em}
+#netS{font-size:15px;color:var(--w);min-height:20px;letter-spacing:.03em;overflow-wrap:anywhere}
 @media (max-width:640px){#mapa{width:124px;height:124px}#menuB{top:max(148px,calc(env(safe-area-inset-top) + 136px))}#grana{font-size:27px}#estrelas{font-size:22px;min-height:22px}.barras{width:140px}#armaBox{font-size:16px}.teclas{font-size:13px}#aviso{font-size:17px}#prompt{font-size:16px}}
 @media (max-height:480px){.logo{font-size:clamp(48px,11vw,110px)}.tela{gap:10px}}
 </style>
@@ -132,6 +149,7 @@ body.toque #kmh{font-size:44px}
     <div id="estrelas"></div>
     <div class="barras"><div class="bar"><i id="bVida"></i></div><div class="bar"><i id="bColete"></i></div></div>
     <div id="armaBox"><span id="armaNome">SOCO</span><span id="mun"></span></div>
+    <div id="netBadge"></div>
   </div>
   <canvas id="mapa" width="340" height="340"></canvas>
   <button id="menuB" aria-label="Pausa">II</button>
@@ -142,7 +160,7 @@ body.toque #kmh{font-size:44px}
   <div id="prompt"></div>
   <div id="aviso"></div>
   <div id="grande"><div id="grandeT"></div><div id="grandeS"></div></div>
-  <div id="velo"><div><span id="kmh">0</span> <small>KM/H</small></div><div id="veicNome"></div><div class="bar"><i id="bCarro"></i></div></div>
+  <div id="velo"><div id="drift">DERRAPANDO</div><div><span id="marcha">1</span><span id="kmh">0</span> <small>KM/H</small></div><div class="bar rpm"><i id="rpm"></i></div><div id="veicNome"></div><div class="bar"><i id="bCarro"></i></div></div>
 </div>
 <div id="dano"></div>
 <div id="flash"></div>
@@ -160,7 +178,7 @@ body.toque #kmh{font-size:44px}
   <p class="sub">Rouba carro, assalta o mercadinho, compra arma na loja e foge da polícia pelas ruas de Perdizes.</p>
   <div id="barra"><i></i></div>
   <div id="carr">Carregando...</div>
-  <button class="btn" id="jogar" disabled>JOGAR</button>
+  <div class="linha"><button class="btn" id="jogar" disabled>JOGAR</button><button class="btn2" id="onlineB" disabled>ONLINE</button></div>
   <div class="teclas" id="tecl"><b>WASD</b>: andar · <b>Shift</b>: correr · <b>Espaço</b>: pular (no carro: freio de mão) · <b>mouse</b>: câmera · <b>clique</b>: atirar ou socar · <b>botão direito</b>: mirar · <b>F</b>: entrar e sair do carro · <b>E</b>: assaltar, comprar, consertar · <b>Q</b> ou <b>1 a 8</b>: trocar de arma · <b>R</b>: recarregar · <b>H</b>: buzina · <b>J K T</b>: soco, chute e pose · <b>Esc</b>: pausa</div>
 </div>
 <div id="lojaM" class="tela esc">
@@ -175,19 +193,34 @@ body.toque #kmh{font-size:44px}
   <h2>PAUSA</h2>
   <button class="btn" id="voltar">CONTINUAR</button>
   <div class="linha">
+    <button class="btn2" id="onlineP">ONLINE</button>
     <button class="btn2" id="gfx">GRÁFICOS: ALTO</button>
     <button class="btn2" id="som">SOM: LIGADO</button>
     <button class="btn2" id="zera">COMEÇAR DO ZERO</button>
   </div>
   <div class="teclas" id="tecl2"></div>
 </div>
+<div id="onlineM" class="tela esc">
+  <div class="caixaL">
+    <h2>ONLINE</h2>
+    <div class="lojaTopo">Até 4 jogadores na mesma cidade: cada um vê os outros andando, dirigindo, atirando e batendo. Um cria a sala e passa o código (ou o link) pros outros.</div>
+    <label class="campo">SEU NOME<input id="netNick" maxlength="14" autocomplete="off" spellcheck="false" placeholder="B3NNY"></label>
+    <div class="linha"><button class="btn2" id="netCria">CRIAR SALA</button><input id="netCod" maxlength="5" placeholder="CÓDIGO" autocomplete="off" spellcheck="false" aria-label="Código da sala"><button class="btn2" id="netEntra">ENTRAR</button></div>
+    <div id="netSala" class="esc">SALA <b id="netCodV"></b><button class="btn2" id="netCopia">COPIAR LINK</button></div>
+    <div id="netLista"></div>
+    <div id="netS"></div>
+    <div class="linha"><button class="btn" id="netOk">JOGAR</button><button class="btn2 esc" id="netSai">SAIR DA SALA</button><button class="btn2" id="netFecha">FECHAR</button></div>
+  </div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="meshopt.js"></script>
 <script src="benny.js"></script>
 <script src="mapa.js"></script>
 <script src="base.js"></script>
+<script src="bairros.js"></script>
 <script src="gente.js"></script>
 <script src="veiculos.js"></script>
 <script src="mundo.js"></script>
+<script src="online.js"></script>
 </body>
 </html>

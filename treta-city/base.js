@@ -48,17 +48,19 @@ async function carregaMapa(){
   for(let i=0,j=0;i<N;i++,j+=4){FL[i]=((A[j]<<8|A[j+1])-32768)/10;BK[i]=A[j+2]>127?1:0;HB[i]=((B[j]<<8|B[j+1])-32768)/10;TP[i]=FL[i]+B[j+2]/4;}
 }
 const cel=(x,z)=>{const ix=Math.floor((x-X0)/CS),iz=Math.floor((z-Z0)/CS);return ix<0||iz<0||ix>=MW||iz>=MH?-1:iz*MW+ix;};
-const alt=(x,z)=>{const i=cel(x,z);return i<0?99:BK[i]?HB[i]:FL[i];};        // onde dá pra pisar (fora do mapa = parede)
-const piso=(x,z)=>{const i=cel(x,z);return i<0?0:FL[i];};                       // o chão, ignorando paredes
-const camBate=(x,y,z)=>{const i=cel(x,z);return i>=0&&(y<FL[i]+.3||BK[i]&&y<TP[i]+.3);};
+// dentro da City: as células; fora dela: os bairros (bairros.js, feitos na conta)
+const alt=(x,z)=>{const i=cel(x,z);return i<0?altFora(x,z):BK[i]?HB[i]:FL[i];};        // onde dá pra pisar
+const piso=(x,z)=>{const i=cel(x,z);return i<0?pisoFora(x,z):FL[i];};                  // o chão, ignorando paredes
+const camBate=(x,y,z)=>{const i=cel(x,z);return i<0?bateFora(x,y,z,.3):y<FL[i]+.3||BK[i]&&y<TP[i]+.3;};
 // tiro e visão: anda pelo raio até bater no cenário
 function raioMundo(ox,oy,oz,dx,dy,dz,max){
-  for(let t=.15;t<max;t+=.2){const x=ox+dx*t,y=oy+dy*t,z=oz+dz*t,i=cel(x,z);if(i<0)return t;if(y<FL[i]||BK[i]&&y<TP[i])return t;}return max;}
+  for(let t=.15;t<max;t+=.2){const x=ox+dx*t,y=oy+dy*t,z=oz+dz*t,i=cel(x,z);if(i<0){if(bateFora(x,y,z,0))return t;continue;}if(y<FL[i]||BK[i]&&y<TP[i])return t;}return max;}
 function enxerga(ax,ay,az,bx,by,bz){const dx=bx-ax,dy=by-ay,dz=bz-az,L=Math.hypot(dx,dy,dz);if(L<.5)return true;return raioMundo(ax,ay,az,dx/L,dy/L,dz/L,L)>=L-.4;}
 
 /* ===== ruas da cidade (linha do meio de cada rua): o anel em volta, a avenida, a rua do meio e mais duas ===== */
 const RUAS=(()=>{const xL=-240.75,xR=241.25,zT=-247.25,zB=247.25,zAv=-24.5,xV=54,xO=-68.25,zLe=105.25;
-  const B={anel:[[xL,zT],[xV,zT],[xR,zT],[xR,zAv],[xR,zLe],[xR,zB],[xV,zB],[xO,zB],[xL,zB],[xL,zAv],[xL,zT]],
+  // o anel tem um ponto em cada rua dos bairros que encosta nele (é por ali que o trânsito sai da City)
+  const B={anel:[[xL,zT],[-154.5,zT],[xO,zT],[xV,zT],[147.6,zT],[xR,zT],[xR,-136],[xR,zAv],[xR,zLe],[xR,zB],[147.6,zB],[xV,zB],[xO,zB],[-154.5,zB],[xL,zB],[xL,zLe],[xL,zAv],[xL,-136],[xL,zT]],
     av:[[xL,zAv],[xO,zAv],[xV,zAv],[xR,zAv]],meio:[[xV,zT],[xV,zAv],[xV,zLe],[xV,zB]],oeste:[[xO,zAv],[xO,zB]],leste:[[xV,zLe],[xR,zLe]]};
   const R={};for(const k in B){const P=B[k],o=[];   // um ponto a cada ~10 m; os cruzamentos são pontos iguais nas duas ruas
     for(let i=0;i<P.length-1;i++){const [ax,az]=P[i],[bx,bz]=P[i+1],n=Math.max(1,Math.round(Math.hypot(bx-ax,bz-az)/10));for(let s=0;s<n;s++)o.push([ax+(bx-ax)*s/n,az+(bz-az)*s/n]);}
@@ -75,19 +77,22 @@ function montaGrafo(){
     for(let i=0;i<ids.length-1;i++){const a=ids[i],b=ids[i+1];if(a!==b&&!LIG[a].includes(b)){LIG[a].push(b);LIG[b].push(a);}}}
   for(let n=0;n<NOS.length;n++)if(LIG[n].length===1)NOS[n].borda=true;   // fim de rua (sem saída)
 }
-function rotaNos(de,ate){ // Dijkstra no grafo pequeno das ruas
-  const N=NOS.length,d=new Float32Array(N).fill(1e9),pr=new Int16Array(N).fill(-1),ok=new Uint8Array(N);d[de]=0;
-  for(;;){let u=-1,m=1e9;for(let i=0;i<N;i++)if(!ok[i]&&d[i]<m){m=d[i];u=i;}if(u<0||u===ate)break;ok[u]=1;
-    for(const v of LIG[u]){const w=d[u]+Math.hypot(NOS[u].x-NOS[v].x,NOS[u].z-NOS[v].z);if(w<d[v]){d[v]=w;pr[v]=u;}}}
+function rotaNos(de,ate){ // Dijkstra com fila de prioridade (o grafo ficou grande com os bairros)
+  const N=NOS.length,d=new Float32Array(N).fill(1e9),pr=new Int32Array(N).fill(-1),ok=new Uint8Array(N),hq=[],hd=[];d[de]=0;
+  const poe=(u,w)=>{let i=hq.length;hq.push(u);hd.push(w);while(i>0){const p=(i-1)>>1;if(hd[p]<=w)break;hq[i]=hq[p];hd[i]=hd[p];i=p;}hq[i]=u;hd[i]=w;};
+  const tira=()=>{const u=hq[0],lu=hq.pop(),lw=hd.pop();if(hq.length){let i=0;const n=hq.length;for(;;){let c=2*i+1;if(c>=n)break;if(c+1<n&&hd[c+1]<hd[c])c++;if(hd[c]>=lw)break;hq[i]=hq[c];hd[i]=hd[c];i=c;}hq[i]=lu;hd[i]=lw;}return u;};
+  poe(de,0);
+  while(hq.length){const u=tira();if(ok[u])continue;ok[u]=1;if(u===ate)break;
+    for(const v of LIG[u]){const w=d[u]+Math.hypot(NOS[u].x-NOS[v].x,NOS[u].z-NOS[v].z);if(w<d[v]){d[v]=w;pr[v]=u;poe(v,w);}}}
   if(d[ate]>=1e9)return null;const r=[];for(let u=ate;u>=0;u=pr[u])r.push(u);return r.reverse();
 }
 function noPerto(x,z){let b=0,bd=1e9;for(let i=0;i<NOS.length;i++){const d=(NOS[i].x-x)**2+(NOS[i].z-z)**2;if(d<bd){bd=d;b=i;}}return b;}
 function calculaRuas(){
   const N=MW*MH;DRUA=new Float32Array(N).fill(99);SEGI=new Int16Array(N).fill(-1);
-  for(const k in RUAS)for(const p of RUAS[k]){const hs=[];for(let dz=-3;dz<=3;dz+=.5)for(let dx=-3;dx<=3;dx+=.5){const i=cel(p[0]+dx,p[1]+dz);if(i>=0&&!BK[i])hs.push(FL[i]);}hs.sort((a,b)=>a-b);p[2]=hs.length?hs[hs.length>>1]:0;}
-  for(const k in RUAS){const P=RUAS[k];for(let s=0;s<P.length-1;s++){const a=P[s],b=P[s+1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);SEGS.push({k,ax:a[0],az:a[1],bx:b[0],bz:b[1],ha:a[2],hb:b[2],dx:dx/L,dz:dz/L,L,hw:MEIA[k]});}}
+  for(const k in RUAS)for(const p of RUAS[k]){if(cel(p[0],p[1])<0){p[2]=YR;continue;}const hs=[];for(let dz=-3;dz<=3;dz+=.5)for(let dx=-3;dx<=3;dx+=.5){const i=cel(p[0]+dx,p[1]+dz);if(i>=0&&!BK[i])hs.push(FL[i]);}hs.sort((a,b)=>a-b);p[2]=hs.length?hs[hs.length>>1]:0;}
+  for(const k in RUAS){const P=RUAS[k];for(let s=0;s<P.length-1;s++){const a=P[s],b=P[s+1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);SEGS.push({k,ax:a[0],az:a[1],bx:b[0],bz:b[1],ha:a[2],hb:b[2],dx:dx/L,dz:dz/L,L,hw:MEIA[k],fora:RUAS_FORA.includes(k)});}}
   const M=16;
-  SEGS.forEach((g,si)=>{
+  SEGS.forEach((g,si)=>{if(g.fora)return;   // as ruas dos bairros não entram nas células da City
     const i0=Math.max(0,Math.floor((Math.min(g.ax,g.bx)-M-X0)/CS)),i1=Math.min(MW-1,Math.floor((Math.max(g.ax,g.bx)+M-X0)/CS));
     const j0=Math.max(0,Math.floor((Math.min(g.az,g.bz)-M-Z0)/CS)),j1=Math.min(MH-1,Math.floor((Math.max(g.az,g.bz)+M-Z0)/CS));
     for(let j=j0;j<=j1;j++){const z=Z0+(j+.5)*CS;for(let i=i0;i<=i1;i++){const x=X0+(i+.5)*CS,t=clamp((x-g.ax)*g.dx+(z-g.az)*g.dz,0,g.L),d=Math.hypot(x-g.ax-g.dx*t,z-g.az-g.dz*t),c=j*MW+i;
@@ -97,7 +102,7 @@ function calculaRuas(){
     const x=X0+(c%MW+.5)*CS,z=Z0+(((c/MW)|0)+.5)*CS,h=lerp(g.ha,g.hb,clamp(((x-g.ax)*g.dx+(z-g.az)*g.dz)/g.L,0,1));
     if(BK[c]){if(Math.abs(FL[c]-h)<1.5){BK[c]=0;FL[c]=h;}}else if(Math.abs(FL[c]-h)>.3)FL[c]=h;}
 }
-const naPista=(x,z)=>{const i=cel(x,z);return i>=0&&SEGI[i]>=0&&DRUA[i]<SEGS[SEGI[i]].hw;};
+const naPista=(x,z)=>{const i=cel(x,z);return i<0?tipoFora(x,z)===0:SEGI[i]>=0&&DRUA[i]<SEGS[SEGI[i]].hw;};
 const naCalcada=c=>!BK[c]&&SEGI[c]>=0&&DRUA[c]>SEGS[SEGI[c]].hw+.4&&DRUA[c]<SEGS[SEGI[c]].hw+7;
 // ponto mais perto em qualquer rua
 function pontoRua(x,z){let b=null,bd=1e9;for(const g of SEGS){const t=clamp((x-g.ax)*g.dx+(z-g.az)*g.dz,0,g.L),px=g.ax+g.dx*t,pz=g.az+g.dz*t,d=(x-px)**2+(z-pz)**2;if(d<bd){bd=d;b={x:px,z:pz,g,d:Math.sqrt(d)};}}return b;}
@@ -144,46 +149,24 @@ function montaCidade(){
   scene.add(grp);CIDG=grp;delete window.CIDADE.cidade;
   return Promise.all(prom);
 }
-// em volta do pedaço da cidade: chão que acompanha a borda e árvores, pra não aparecer o "fim do mundo"
-function montaEntorno(){
-  const pts=[],passo=2.5;
-  const borda=(x,z)=>{const i=cel(x,z);return i>=0?FL[i]:0;};
-  for(let x=X0;x<X1;x+=passo)pts.push([x,Z0+.1]);for(let z=Z0;z<Z1;z+=passo)pts.push([X1-.1,z]);
-  for(let x=X1;x>X0;x-=passo)pts.push([x,Z1-.1]);for(let z=Z1;z>Z0;z-=passo)pts.push([X0+.1,z]);
-  const hs=pts.map(p=>borda(p[0],p[1])),med=hs.slice().sort((a,b)=>a-b)[hs.length>>1];
-  const cx=(X0+X1)/2,cz=(Z0+Z1)/2,AN=[0,10,45,500],pos=[],uv=[],idx=[],n=pts.length;
-  for(let a=0;a<AN.length;a++)for(let i=0;i<n;i++){const [x,z]=pts[i],dx=x-cx,dz=z-cz,L=Math.hypot(dx,dz),k=AN[a];
-    const px=x+(Math.abs(dx/(X1-X0))>Math.abs(dz/(Z1-Z0))?Math.sign(dx)*k:dx/L*k*.3),pz=z+(Math.abs(dz/(Z1-Z0))>=Math.abs(dx/(X1-X0))?Math.sign(dz)*k:dz/L*k*.3);
-    const h=a<2?hs[i]-.06:a===2?lerp(hs[i],med,.7)-.3:med-.5;pos.push(px,h,pz);uv.push(px/8,pz/8);}
-  for(let a=0;a<AN.length-1;a++)for(let i=0;i<n;i++){const j=(i+1)%n,A=a*n+i,B=a*n+j,C=(a+1)*n+i,D=(a+1)*n+j;idx.push(A,C,B,B,C,D);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
-  const tex=canvasTex(128,128,(x,w,h)=>{x.fillStyle='#6f7d4a';x.fillRect(0,0,w,h);for(let i=0;i<2200;i++){const v=rnd();x.fillStyle=v<.5?'rgba(40,55,25,.25)':'rgba(150,160,100,.2)';x.fillRect(rnd()*w,rnd()*h,1+rnd()*3,1+rnd()*3);}});
-  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:4}));m.matrixAutoUpdate=false;scene.add(m);
-  // árvores em duas fileiras do lado de fora
-  const tr=[];seed=99;
-  for(const fila of [4,11])for(let i=0;i<n;i+=2){const [x,z]=pts[i],dx=x-cx,dz=z-cz,ox=Math.abs(dx/(X1-X0))>Math.abs(dz/(Z1-Z0))?Math.sign(dx):0,oz=ox?0:Math.sign(dz);
-    tr.push([x+ox*(fila+rnd()*4),hs[i]-.1,z+oz*(fila+rnd()*4),4+rnd()*3.5]);}
-  const cg=new THREE.IcosahedronGeometry(1,1),tg=new THREE.CylinderGeometry(.18,.25,1,6);tg.translate(0,.5,0);
-  const cm=new THREE.InstancedMesh(cg,new THREE.MeshLambertMaterial({color:0xffffff}),tr.length),tm=new THREE.InstancedMesh(tg,new THREE.MeshLambertMaterial({color:0x5b4632}),tr.length);
-  const M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),S=new THREE.Vector3(),C=new THREE.Color();
-  tr.forEach((t,i)=>{const r=t[3];M4.compose(V.set(t[0],t[1]+r*1.15,t[2]),Q,S.set(r,r*1.05,r));cm.setMatrixAt(i,M4);C.setHSL(.24+rnd()*.08,.35+rnd()*.15,.24+rnd()*.1);cm.setColorAt(i,C);
-    M4.compose(V.set(t[0],t[1],t[2]),Q,S.set(1,r*.9,1));tm.setMatrixAt(i,M4);});
-  scene.add(cm,tm);
-}
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
-// foto de cima da cidade inteira (vira o minimapa)
-let SAT=null;
-function fotoSatelite(){
-  const ppm=Math.min(CFG.leve?2:4,(CFG.leve?1024:2048)/(Math.max(MW,MH)*CS)),w=Math.round(MW*CS*ppm),h=Math.round(MH*CS*ppm),rt=new THREE.WebGLRenderTarget(w,h);
-  const oc=new THREE.OrthographicCamera(-MW*CS/2,MW*CS/2,MH*CS/2,-MH*CS/2,1,400);
-  oc.position.set((X0+X1)/2,200,(Z0+Z1)/2);oc.up.set(0,0,-1);oc.lookAt((X0+X1)/2,0,(Z0+Z1)/2);
-  const fog=scene.fog,vis=[];scene.fog=null;scene.children.forEach(o=>{if(o!==CIDG&&o.visible&&!o.isLight){vis.push(o);o.visible=false;}});
+// fotos de cima (viram o minimapa): o mundo todo e a City com mais detalhe
+let SAT=null,SATW=null;
+function fotoCima(x0,z0,x1,z1,px,objs){
+  const W=x1-x0,H=z1-z0,ppm=px/Math.max(W,H),w=Math.round(W*ppm),h=Math.round(H*ppm),rt=new THREE.WebGLRenderTarget(w,h);
+  const oc=new THREE.OrthographicCamera(-W/2,W/2,H/2,-H/2,1,900);oc.position.set((x0+x1)/2,500,(z0+z1)/2);oc.up.set(0,0,-1);oc.lookAt((x0+x1)/2,0,(z0+z1)/2);
+  const fog=scene.fog,vis=[];scene.fog=null;scene.children.forEach(o=>{if(!objs.includes(o)&&o.visible&&!o.isLight){vis.push(o);o.visible=false;}});
   R.setRenderTarget(rt);R.render(scene,oc);R.setRenderTarget(null);
-  const px=new Uint8Array(w*h*4);R.readRenderTargetPixels(rt,0,0,w,h,px);
+  const pxs=new Uint8Array(w*h*4);R.readRenderTargetPixels(rt,0,0,w,h,pxs);
   scene.fog=fog;vis.forEach(o=>o.visible=true);rt.dispose();
   const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),im=x.createImageData(w,h);
-  for(let j=0;j<h;j++)im.data.set(px.subarray((h-1-j)*w*4,(h-j)*w*4),j*w*4);
-  x.putImageData(im,0,0);SAT={c,ppm};
+  for(let j=0;j<h;j++)im.data.set(pxs.subarray((h-1-j)*w*4,(h-j)*w*4),j*w*4);
+  x.putImageData(im,0,0);return {c,ppm,x0,z0};
+}
+function fotoSatelite(){
+  bairrosVisiveis(true);
+  SATW=fotoCima(-WM,-WM,WM,WM,CFG.leve?1024:2048,[CIDG,BAIRROS_G]);
+  SAT=fotoCima(X0,Z0,X1,Z1,CFG.leve?1024:2048,[CIDG]);
 }
 
 /* ===== sombra redonda embaixo de gente e carro ===== */
@@ -262,11 +245,19 @@ const SFX={
   alarme:()=>{for(let i=0;i<4;i++)bip(950,950,.12,'square',.05,i*.25);},
   morte:()=>{bip(300,70,.9,'sawtooth',.12);},
 };
-// motor (contínuo) e sirene
-const MOTOR={o:null,g:null,f:null},SIR={o:null,g:null};
-function motorSom(rpm,on){const a=AC;if(!a)return;
-  if(!MOTOR.o){MOTOR.o=a.createOscillator();MOTOR.o.type='sawtooth';MOTOR.f=a.createBiquadFilter();MOTOR.f.type='lowpass';MOTOR.g=a.createGain();MOTOR.g.gain.value=0;MOTOR.o.connect(MOTOR.f).connect(MOTOR.g).connect(MASTER);MOTOR.o.start();}
-  const t=a.currentTime;MOTOR.o.frequency.setTargetAtTime(34+rpm*95,t,.06);MOTOR.f.frequency.setTargetAtTime(260+rpm*800,t,.06);MOTOR.g.gain.setTargetAtTime(on&&CFG.som?.05+rpm*.05:0,t,.1);}
+// motor (duas ondas, sobe e desce com as marchas), pneu cantando e sirene
+const MOTOR={o:null},SIR={o:null,g:null};
+function motorSom(rpm,on,f,fm,gas,sq,sqf){const a=AC;if(!a)return;
+  if(!MOTOR.o){const o=a.createOscillator(),o2=a.createOscillator(),fl=a.createBiquadFilter(),g=a.createGain(),g2=a.createGain();o.type='sawtooth';o2.type='square';g2.gain.value=.45;
+    fl.type='lowpass';fl.Q.value=1.5;g.gain.value=0;o.connect(fl);o2.connect(g2).connect(fl);fl.connect(g).connect(MASTER);o.start();o2.start();
+    const n=a.createBufferSource(),bu=a.createBuffer(1,a.sampleRate,a.sampleRate),d=bu.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    n.buffer=bu;n.loop=true;const bf=a.createBiquadFilter(),sg=a.createGain();bf.type='bandpass';bf.Q.value=5;bf.frequency.value=900;sg.gain.value=0;n.connect(bf).connect(sg).connect(MASTER);n.start();
+    Object.assign(MOTOR,{o,o2,f:fl,g,bf,sg});}
+  const t=a.currentTime,som=on&&CFG.som,hz=(f||32)+rpm*(fm===undefined?80:fm);gas=gas||0;
+  MOTOR.o.frequency.setTargetAtTime(hz,t,.05);MOTOR.o2.frequency.setTargetAtTime(hz/2,t,.05);
+  MOTOR.f.frequency.setTargetAtTime(420+rpm*900+gas*900,t,.06);
+  MOTOR.g.gain.setTargetAtTime(som?.035+gas*.035+rpm*.02:0,t,.08);
+  MOTOR.sg.gain.setTargetAtTime(som?(sq||0):0,t,.05);if(sqf)MOTOR.bf.frequency.setTargetAtTime(sqf,t,.06);}
 function sireneSom(vol){const a=AC;if(!a)return;
   if(!SIR.o){SIR.o=a.createOscillator();SIR.o.type='triangle';SIR.o.frequency.value=800;const l=a.createOscillator(),lg=a.createGain();l.frequency.value=.9;lg.gain.value=320;l.connect(lg).connect(SIR.o.frequency);l.start();
     SIR.g=a.createGain();SIR.g.gain.value=0;SIR.o.connect(SIR.g).connect(MASTER);SIR.o.start();}

@@ -225,6 +225,7 @@ function danoCarro(v,d,de){
   if(v.vida<=0&&v.fogo<=0){v.fogo=4.5;if(v===PL.veic)aviso('O CARRO VAI EXPLODIR! SAI DAÍ!',3);}
 }
 function explode(v){
+  if(typeof evento==='function')evento('explosao',v);
   v.queimado=true;v.fogo=0;v.v=0;v.vl=0;v.wy=0;
   for(let i=0;i<4;i++)fx('explosao',v.x+(Math.random()-.5)*2,v.y+.8+Math.random(),v.z+(Math.random()-.5)*2);
   for(let i=0;i<5;i++)fx('fumacaPreta',v.x,v.y+1.4,v.z);

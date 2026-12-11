@@ -200,11 +200,16 @@ let camY=PI,camP=.3,camD=5.2,camDV=5.2,camMexeu=0,travado=false,semTrava=false;
 const joy={id:null,x0:0,y0:0,x:0,y:0},look={id:null,x:0,y:0};
 addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT')return;const c=e.code;
+  if(G.foto&&G.st==='jogo'&&typeof teclaFoto==='function'){teclaFoto(c,e);return;}   // modo foto do celular
+  if(G.cel&&c==='Escape'&&G.st==='jogo'){fechaCel();return;}
   if(c==='Escape'||c==='KeyP'){if(G.st==='jogo')pausa(true);else if(G.st==='pausa')pausa(false);else if(G.st==='loja')fechaLoja();return;}
   if(G.st==='loja'){const n=parseInt(e.key,10);if(n>=1&&n<=9)compraItem(n-1);return;}
   if(G.st!=='jogo')return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(c))e.preventDefault();
-  if(e.repeat)return;K.add(c);
+  if(e.repeat)return;
+  if(c==='KeyC'&&typeof alternaCel==='function'){alternaCel(true);return;}
+  if(G.cel&&c==='Backspace'){e.preventDefault();celVolta();return;}
+  K.add(c);
   if(c==='Space'){IN.pulo=8;IN.freio=true;}
   if(c==='KeyF'||c==='Enter')IN.carro=8;
   if(c==='KeyE')IN.acao=true;
@@ -217,7 +222,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{K.delete(e.code);if(e.code==='KeyE')IN.acao=false;if(e.code==='KeyH')IN.buzina=false;if(e.code==='Space')IN.freio=false;});
 addEventListener('blur',()=>{K.clear();IN.fogo=IN.mira=IN.acao=IN.buzina=IN.freio=false;});
 const cvEl=R.domElement;let arr=null;
-cvEl.addEventListener('mousedown',e=>{if(G.st!=='jogo'||TOQUE)return;ac();
+cvEl.addEventListener('mousedown',e=>{if(G.st!=='jogo'||TOQUE||G.cel||G.foto)return;ac();
   if(!travado&&!semTrava){try{const p=cvEl.requestPointerLock();if(p&&p.catch)p.catch(()=>{semTrava=true;});}catch(err){semTrava=true;}
     setTimeout(()=>{if(!travado)semTrava=true;},800);if(!semTrava)return;}   // sem trava do mouse: arrasta pra girar
   if(e.button===0)IN.fogo=true;if(e.button===2)IN.mira=true;arr={x:e.clientX,y:e.clientY};});
@@ -225,13 +230,13 @@ addEventListener('mouseup',e=>{if(e.button===0)IN.fogo=false;if(e.button===2)IN.
 addEventListener('mousemove',e=>{if(G.st!=='jogo'||TOQUE)return;let dx,dy;
   if(travado){dx=e.movementX;dy=e.movementY;}else if(arr&&e.buttons){dx=(e.clientX-arr.x)*1.8;dy=(e.clientY-arr.y)*1.8;arr.x=e.clientX;arr.y=e.clientY;}else return;
   const s=.0024*(mirando?(PL.arma==='sniper'?.25:.55):1);camY-=dx*s;camP=clamp(camP+dy*s,-.55,1.35);camMexeu=2.2;});
-document.addEventListener('pointerlockchange',()=>{const t=document.pointerLockElement===cvEl;if(travado&&!t&&G.st==='jogo')pausa(true);travado=t;});
+document.addEventListener('pointerlockchange',()=>{const t=document.pointerLockElement===cvEl;if(travado&&!t&&G.st==='jogo'&&!G.cel&&!G.foto)pausa(true);travado=t;});
 document.addEventListener('pointerlockerror',()=>{semTrava=true;});
 cvEl.addEventListener('wheel',e=>{camDV=clamp(camDV+Math.sign(e.deltaY)*.7,3,13);},{passive:true});
 cvEl.addEventListener('contextmenu',e=>e.preventDefault());
 // toque: lado esquerdo anda (ou dirige), lado direito gira a câmera
 const stickEl=$('stick'),knob=stickEl.firstElementChild;
-addEventListener('touchstart',e=>{if(G.st!=='jogo')return;ac();for(const t of e.changedTouches){if(t.target.closest&&t.target.closest('.tb,#menuB'))continue;
+addEventListener('touchstart',e=>{if(G.st!=='jogo')return;ac();for(const t of e.changedTouches){if(t.target.closest&&t.target.closest('.tb,#menuB,#celB,#cel,#foto,#celNota'))continue;
   if(t.clientX<innerWidth*.42&&joy.id===null){joy.id=t.identifier;joy.x0=t.clientX;joy.y0=t.clientY;joy.x=joy.y=0;stickEl.style.display='block';stickEl.style.left=t.clientX+'px';stickEl.style.top=t.clientY+'px';knob.style.transform='';}
   else if(look.id===null){look.id=t.identifier;look.x=t.clientX;look.y=t.clientY;}}},{passive:true});
 addEventListener('touchmove',e=>{for(const t of e.changedTouches){

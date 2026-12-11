@@ -9,7 +9,7 @@ Para jogar no computador sem o site, abra o `index.html` com todos os arquivos `
 ## O que tem
 
 - **Perdizes, uma cidade grande (uns 1,4 km de lado):**
-  - O **Centro** de Perdizes é o modelo 3D da cidade que o dono do jogo mandou: prédios de até 120 metros, uma avenida, a rua do meio, mais duas ruas e um anel de ruas em volta.
+  - O **Centro** de Perdizes foi redesenhado por cima do modelo 3D da cidade que o dono do jogo mandou, como um desenho em cima de outro: os prédios (de até 120 metros), a avenida, a rua do meio e o anel de ruas ficam no mesmo lugar do modelo, mas feitos de novo, sem os defeitos dele.
   - Em volta do Centro ficam as outras regiões de Perdizes: **Bela Vista** (torres), **Vila Nova** (casas), **Porto** (galpões e contêineres) e **Jardins**, com praças, parques, campo de futebol, postos de gasolina e estacionamentos.
   - A **Via Expressa** dá a volta em tudo, e depois dela vem a **Serra**.
   - As ruas das regiões continuam as ruas do Centro, e o trânsito passa por todas.
@@ -34,10 +34,55 @@ Para jogar no computador sem o site, abra o `index.html` com todos os arquivos `
 - **Lojas de armas (duas):** compra armas, munição (mais barata pra quem já tem a arma) e colete à prova de bala. As armas ficam na parede atrás do balcão.
 - **Oficina mecânica e funilaria:** entre com o carro e aperte **E**. Por R$ 100 o carro é consertado e pintado de outra cor, e a polícia perde seu rastro.
 - **Pronto-socorro e delegacia:**
-  - Quem morre acorda no pronto-socorro e paga R$ 100.
-  - Quem é preso sai da delegacia sem as armas e também paga R$ 100.
+  - Quem morre acorda no pronto-socorro, perde 25% do dinheiro da carteira e paga até R$ 100.
+  - Quem é preso sai da delegacia sem as armas, perde metade do dinheiro da carteira e paga até R$ 100 de fiança. O dinheiro da conta do banco não se perde.
 - **Itens no chão:** vida, colete, armas e dinheiro. Policiais e cidadãos derrubam dinheiro.
-- **Salva sozinho:** o dinheiro e as armas ficam guardados neste navegador. Na pausa, COMEÇAR DO ZERO apaga tudo.
+- **Salva sozinho:** o dinheiro da carteira e da conta, as armas, o carro da garagem, as mensagens e os corres feitos ficam guardados neste navegador. Na pausa, COMEÇAR DO ZERO apaga tudo.
+
+## A casa do B3NNY
+
+A casa amarela fica na Vila Nova (a placa **B3NNY 44** está na frente). No minimapa ela é a casinha amarela.
+
+- **Cama:** dorme 8 horas, enche a vida e salva o jogo. Depois de dormir uma vez, o jogo começa na porta da casa.
+- **Geladeira:** come alguma coisa e enche a vida.
+- **Computador:** abre o banco (depositar e sacar).
+- **Sofá:** senta e liga a TV. O jornal da **TV PERDIZES** passa as manchetes do que você aprontou na cidade.
+- **Garagem:** pare qualquer carro dentro dela e ele vira seu. Ele fica salvo, volta pra casa sozinho quando você larga longe e, se explodir, o seguro deixa outro igual na garagem um minuto depois. Viatura não dá pra guardar.
+
+## O celular (TretaFone)
+
+Aperte **C** (ou o botão 📱). O jogo continua rolando com o celular aberto. **Backspace** volta, **Esc** fecha. Quando chega mensagem, aparece um aviso em cima da tela.
+
+| App | O que faz |
+|---|---|
+| Mapa | GPS: toque no mapa pra marcar um destino, ou escolha um lugar da lista. A rota aparece no minimapa e uma coluna de luz marca o lugar. |
+| Banco | Saldo, extrato e PIX pros contatos. Depositar e sacar só num **caixa 24h** (tem na frente de várias lojas) ou no computador de casa. Dinheiro na conta não se perde, e as lojas cobram no cartão o que faltar na carteira. |
+| Contatos | Os números do Bigode, da Mãe (manda um PIX por dia), do Tonhão Mecânico (traz seu carro por R$ 100), do Táxi, da Pizzaria do Giga (enche a vida), da Polícia (dá pra se entregar ou passar trote) e dos amigos. |
+| Mensagens | As conversas. Dá pra responder. |
+| Corres | Os corres do Bigode, o que fazer agora e o tempo que falta. |
+| Câmera | Modo foto: selfie, poses e filtros. A foto vai pra Galeria. |
+| Galeria | As fotos. Dá pra postar no Bafo ou baixar. |
+| Bafo | A rede social de Perdizes. O povo posta sobre os seus assaltos e perseguições, e seus posts ganham curtidas e seguidores. |
+| Corrida | Táxi: um motorista te leva pra qualquer lugar da lista (não aceita corrida com a polícia atrás). |
+| Garagem | Seu carro e o **Feirão de Perdizes**, onde você compra carro novo com a cor que quiser. Ele vai pra garagem de casa. |
+| Raio-X | Aponte pra um carro e veja o nome, a velocidade, a lataria e quanto ele vale. |
+| Status | Quanto você andou e dirigiu, carros roubados, assaltos, corres, prisões e mais. |
+| Rádio | Três rádios com música feita na hora: BAILE 44 FM (funk), LO-FI PERDIZES e TRAP DA SERRA. Toca no carro, ou a pé com o fone. |
+| Ajustes | Papel de parede, som de notificação e apagar fotos. |
+
+## Os corres do Bigode
+
+O Bigode manda mensagem uns segundos depois de começar: ele precisa de um aviãozinho. Responda a mensagem, ligue pra ele ou abra o app **Corres**. O B3NNY pega a encomenda (aparece uma mochila nas costas dele) e leva até o cliente. O GPS mostra o caminho, o tempo aparece embaixo do dinheiro e o pagamento cai por PIX.
+
+1. **Primeiro corre:** pega com o Magrelo na praça da Bela Vista e leva pro parque do Porto.
+2. **Três endereços:** três pacotes, três clientes na Vila Nova, um tempo só. Tem um carro esperando no posto.
+3. **O caloteiro:** o Careca deve R$ 600. Quando te vê, ele corre. Um tapa ou um tiro e ele se rende e larga o dinheiro. Se ele morrer, o corre falha.
+4. **Blitz:** a polícia chega quando você pega a encomenda. Despiste antes de entregar.
+5. **Carga pesada:** leve uma SUV carregada até a oficina dos Jardins sem amassar.
+6. **Guerra:** o Bigode te manda pistola e colete pra expulsar 5 rivais dos galpões.
+7. **Gerente:** encontre o Bigode sem polícia atrás. Você vira gerente (os corres pagam 50% a mais) e ganha o Tufão na garagem.
+
+Depois tem a **entrega rápida**, que dá pra repetir quanto quiser: pega numa calçada perto e leva pra outro bairro antes do tempo acabar. Às vezes um X9 chama a polícia. Morrer, ser preso ou deixar o tempo acabar faz o corre falhar; é só pegar de novo.
 
 ## Online (até 4 jogadores)
 
@@ -74,6 +119,7 @@ Cada um tem a sua cidade: os cidadãos, o trânsito e a polícia são só seus. 
 | R | recarregar |
 | H | buzina |
 | J, K, T | soco, chute e pose |
+| C | celular |
 | Esc | pausa |
 
 **Celular:**
@@ -81,18 +127,24 @@ Cada um tem a sua cidade: os cidadãos, o trânsito e a polícia são só seus. 
 - O lado esquerdo da tela anda e dirige. O lado direito gira a câmera.
 - O botão **TIRO** mira sozinho em quem está mais perto.
 - **CARRO**, **ARMA** e o botão de ação aparecem quando dá pra usar.
+- O botão **📱** abre o celular.
+
+**Modo foto (app Câmera):** arraste pra girar, roda do mouse pra aproximar, **Espaço** tira a foto, **F** troca o filtro, **V** vira selfie, **Q** troca a pose e **Esc** sai.
 
 ## Arquivos
 
 - `index.html`: tela, HUD e menus.
 - `base.js`: cena, mapa de colisão, ruas, efeitos, som e controles.
-- `bairros.js`: as regiões de Perdizes em volta do Centro (quarteirões, prédios, casas, lojas por dentro, ruas, calçadas e a colisão deles).
+- `centro.js`: o Centro de Perdizes redesenhado por cima do modelo da cidade (prédios, ruas e a colisão deles).
+- `bairros.js`: as regiões de Perdizes em volta do Centro (quarteirões, prédios, casas, lojas por dentro, a casa do B3NNY, ruas, calçadas e a colisão deles).
 - `gente.js`: B3NNY, cidadãos, policiais, poses, armas e tiro.
 - `veiculos.js`: carros, moto, física (derrapagem, batidas, marcas de pneu), trânsito e viaturas.
 - `mundo.js`: jogador, lojas, oficina, polícia, HUD e o loop do jogo.
+- `casa.js`: a casa do B3NNY por dentro (cama, geladeira, computador, sofá com TV, garagem), o banco, os caixas 24h e o relógio do jogo.
+- `celular.js`: o celular e todos os apps (GPS, banco, contatos, mensagens, câmera, Bafo, corrida, garagem, Raio-X, status, rádio).
+- `missoes.js`: os corres do Bigode e a entrega rápida.
 - `online.js`: o modo online (sala, jogadores de fora, tiros e pancadas entre jogadores).
 - Modelos convertidos para o navegador:
-  - `cid_cidade.js` e `mapa.js`: o Centro de Perdizes (o modelo da cidade) e o mapa de colisão dele. Os carros e ônibus parados que vinham no modelo da cidade saíram, porque o jogo tem os seus.
   - `npcs.js`: cidadãos e policiais.
   - `carros.js`: carros e moto (o Faísca e o Tufão vêm com textura).
   - `armas.js`: armas.

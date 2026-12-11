@@ -88,6 +88,7 @@ const RESERVA=[
   {id:'ofic2',p:[392,297],lado:'N',t:.4,W:16,D:16,and:0},
   {id:'lanch2',p:[-196,392],lado:'N',t:.5,W:11,D:12,and:1},
   {id:'farm2',p:[294,-297],lado:'O',t:.5,W:10,D:12,and:5},
+  {id:'casa',p:[-112,392],lado:'S',t:.5,W:20,D:17,and:0},   // a casa do B3NNY (Vila Nova), de frente pra rua de baixo
 ];
 const ESPECIAL=[[193,-297,'hospital'],[-7,297,'delegacia'],[-112,-297,'praca'],[-7,392,'parque'],[-294,178,'parque'],[392,-81,'parque'],
   [-392,38,'posto'],[294,178,'posto'],[-485,-81,'estac'],[485,38,'estac'],[193,297,'estac'],[-485,485,'parque'],[485,-485,'praca']];
@@ -234,7 +235,7 @@ function planejaBairros(){
     const es=ESPECIAL.find(e=>e[0]>lot.x0&&e[0]<lot.x1&&e[1]>lot.z0&&e[1]<lot.z1);
     let tipo=es?es[2]:null;
     if(!tipo){
-      if(q.res.length)tipo=dir==='S'?'predios_baixos':'predios';
+      if(q.res.length)tipo=q.res.some(r=>r.id==='casa')?'casas':dir==='S'?'predios_baixos':'predios';
       else if(dir==='N')tipo=anel===1?pk(['torres','torres','predios']):anel===2?pk(['torres','predios','predios']):pk(['predios','casas','galpoes']);
       else if(dir==='L')tipo=anel<3?pk(['predios','predios','torres']):pk(['predios','galpoes','casas']);
       else if(dir==='S')tipo=anel===1?pk(['casas','predios_baixos']):pk(['casas','casas','casas','predios_baixos']);
@@ -501,6 +502,7 @@ function tetoB(mat,x0,x1,z0,z1,y,c){const B=bf((x0+x1)/2,(z0+z1)/2,mat);face(B,x
 function montaLojasPredio(){
   for(const id in LOJA_LUGAR){const L=LOJA_LUGAR[id];if(L.esp)continue;
     L.id=id;L.y=YC;L.q=((Math.round(L.r/(PI/2))%4)+4)%4;
+    if(id==='casa'){casaPredio(L);continue;}
     const k=id.replace(/\d+$/,''),of=k==='ofic',W=L.W,D=L.D,T=.3,Hc=of?5.4:4.5,w2=W/2,d2=D/2,pt=of?4.5:1.2,hp=of?4.6:2.7;
     const cr=L.cor,cin=[.95,.94,.92],cE=[cr[0]*.92+.05,cr[1]*.92+.05,cr[2]*.92+.05],Ht=Hc+.4+L.and*3.2;L.Hc=Hc;L.Ht=Ht;
     // laje do teto, andares de cima e o forro por dentro
@@ -562,6 +564,71 @@ function lojaMoveis(L,k,W,D,T){
   if(z1-z0>1.5)for(const s of [-1,1]){const a=s*(W/4+.2);mov('prat',a-.45,a+.45,0,1.9,z0,z1,k==='farm'?[.92,.96,1]:br,2.2,1.2);}
   if(k==='merc'||k==='posto'){for(const s of [-1,1]){const a0=s<0?-w2+T:w2-T-.6;mov('prat',a0,a0+.6,0,2.2,-d2+3.2,d2-1.6,br,2.2,1.2);}
     mov('metal',-ba-2.6,-ba-.6,0,2.2,-d2+T,-d2+T+.8,[.75,.85,.92]);}   // geladeira
+}
+
+/* ===== a casa do B3NNY: sala com cozinha, quarto, garagem coberta do lado e quintal com muro baixo (dá pra entrar) =====
+   tudo no sistema da casa: x ao longo da rua, z pra fora (+z é a frente). L.pts: os lugares que o casa.js usa */
+function casaPredio(L){
+  const T=.25,Hc=3.2,cE=[.95,.78,.34],cin=[.97,.95,.9],mad=[.5,.34,.21],esc=[.14,.14,.16],so=[.62,.14,.12];
+  const hx0=-3.6,hx1=10,hz0=-8.5,hz1=2.5,pd=[2.4,4],gx0=-10;   // corpo da casa, a porta e a garagem (de gx0 até hx0)
+  const mov=(mat,a0,a1,y0,y1,b0,b1,c,bloq=true)=>{cxL(L,mat,a0,a1,y0,y1,b0,b1,1,1,c);if(bloq)blL(L,a0,a1,b0,b1,y1);};
+  // parede ao longo de x (fora: 1 = +z, 2 = -z) e ao longo de z (fora: 4 = +x, 8 = -x): amarela por fora, clara por dentro
+  const parX=(a0,a1,y0,y1,b0,b1,fora)=>{cxL(L,'reboco',a0,a1,y0,y1,b0,b1,4,4,cE,fora|4|8|16);cxL(L,'reboco',a0,a1,y0,y1,b0,b1,4,4,cin,fora===1?2:1);};
+  const parZ=(a0,a1,y0,y1,b0,b1,fora)=>{cxL(L,'reboco',a0,a1,y0,y1,b0,b1,4,4,cE,fora|1|2|16);cxL(L,'reboco',a0,a1,y0,y1,b0,b1,4,4,cin,fora===4?8:4);};
+  // chão, forro e a sala (a câmera e o tiro param no teto)
+  {const [x0,x1,z0,z1]=retL(L,hx0+T,hx1-T,hz0+T,hz1-T);chaoB('piso',x0,x1,z0,z1,L.y+.015,3,[.8,.7,.56]);tetoB('reboco',x0,x1,z0,z1,L.y+Hc-.002,[1.3,1.3,1.26]);}
+  {const [x0,x1,z0,z1]=retL(L,hx0,hx1,hz0,hz1);salaFora(x0,z0,x1,z1,L.y+Hc-.05,L.y+Hc+2.5);}
+  // paredes de fora: fundo, lados e a frente com a porta e duas janelas
+  parX(hx0,hx1,0,Hc,hz0,hz0+T,2);blL(L,hx0,hx1,hz0,hz0+T,Hc+.3);
+  parZ(hx0,hx0+T,0,Hc,hz0+T,hz1,8);blL(L,hx0,hx0+T,hz0,hz1,Hc+.3);
+  parZ(hx1-T,hx1,0,Hc,hz0+T,hz1,4);blL(L,hx1-T,hx1,hz0,hz1,Hc+.3);
+  const fz0=hz1-T,fz1=hz1;
+  const solido=(a0,a1)=>{parX(a0,a1,0,Hc,fz0,fz1,1);blL(L,a0,a1,fz0,fz1,Hc+.3);};
+  const janela=(a0,a1)=>{parX(a0,a1,0,1,fz0,fz1,1);parX(a0,a1,2.3,Hc,fz0,fz1,1);cxL(L,'vitrine',a0,a1,1,2.3,fz0+.1,fz1-.1,4,4,CINZA,1|2);
+    cxL(L,'metal',a0-.08,a1+.08,.94,1.02,fz1-.05,fz1+.12,1,1,[.92,.92,.9],1|4|8|16);blL(L,a0,a1,fz0,fz1,Hc+.3);};
+  solido(hx0+T,-2.4);janela(-2.4,.4);solido(.4,pd[0]);parX(pd[0],pd[1],2.45,Hc,fz0,fz1,1);solido(pd[1],5.4);janela(5.4,8.6);solido(8.6,hx1-T);
+  cxL(L,'metal',pd[0],pd[1],2.37,2.45,fz0,fz1,1,1,[.25,.2,.15],1|2|16);
+  // parede entre a sala e o quarto, com a passagem
+  const iz0=-3.6,iz1=-3.35,pi=[1,2.4];
+  for(const [a0,a1] of [[hx0+T,pi[0]],[pi[1],hx1-T]]){cxL(L,'reboco',a0,a1,0,Hc,iz0,iz1,4,4,cin,1|2|4|8);blL(L,a0,a1,iz0,iz1,Hc);}
+  cxL(L,'reboco',pi[0],pi[1],2.4,Hc,iz0,iz1,4,4,cin,1|2);
+  // laje e telhado de telha
+  cxL(L,'telhado',hx0-.3,hx1+.3,Hc,Hc+.25,hz0-.3,hz1+.3,4,1,[.9,.9,.88],31,'telhado',8,[.8,.8,.78]);
+  {const [x0,x1,z0,z1]=retL(L,hx0,hx1,hz0,hz1);telhado2(x0,x1,z0,z1,L.y+Hc+.25,2.1,L.q%2===0,[.98,.83,.38]);}
+  // garagem coberta do lado: chão de concreto até a calçada, muro do vizinho, fundo e a cobertura
+  {const [x0,x1,z0,z1]=retL(L,gx0,hx0,-8.5,8.5);chaoB('concreto',x0,x1,z0,z1,L.y+.012,5,[.72,.72,.7]);}
+  cxL(L,'reboco',gx0,gx0+.2,0,2.9,-8.5,hz1,4,4,cE);blL(L,gx0,gx0+.2,-8.5,hz1,2.9);
+  cxL(L,'reboco',gx0+.2,hx0,0,2.9,-8.5,-8.3,4,4,cE);blL(L,gx0+.2,hx0,-8.5,-8.3,2.9);
+  cxL(L,'telhado',gx0-.1,hx0,2.9,3.1,-8.6,hz1+.4,4,1,[.85,.85,.83],31,'telhado',4,[.55,.57,.6]);
+  {const [x0,x1,z0,z1]=retL(L,gx0,hx0,-8.6,hz1+.4);salaFora(x0,z0,x1,z1,L.y+2.9,L.y+3.1);}
+  // quintal: caminho até a porta, muro baixo com o portão aberto e o muro do vizinho
+  {const [x0,x1,z0,z1]=retL(L,pd[0],pd[1],hz1,8.5);chaoB('concreto',x0,x1,z0,z1,L.y+.012,4,[.8,.78,.74]);}
+  for(const [a0,a1] of [[hx0,pd[0]-.3],[pd[1]+.3,10]]){cxL(L,'reboco',a0,a1,0,1.1,8.2,8.5,4,4,cE);blL(L,a0,a1,8.2,8.5,1.1);}
+  cxL(L,'reboco',9.8,10,0,1.1,hz1,8.2,4,4,cE);blL(L,9.8,10,hz1,8.2,1.1);
+  // cozinha: balcão com tampo escuro, geladeira, mesa com dois banquinhos
+  mov('metal',hx0+T,hx0+T+.62,0,.9,-3.35,.5,[.94,.93,.9]);cxL(L,'metal',hx0+T,hx0+T+.66,.9,.95,-3.35,.5,1,1,[.22,.22,.24]);
+  cxL(L,'metal',hx0+T+.1,hx0+T+.5,.95,.97,-2.6,-1.9,1,1,[.6,.62,.66]);   // pia
+  mov('metal',hx0+T,hx0+T+.75,0,1.85,.9,1.75,[.93,.94,.96]);
+  mov('metal',-1.4,-.2,0,.76,-1.9,-.7,mad);
+  for(const b of [-2.35,-.25])mov('metal',-1,-.6,0,.46,b-.2,b+.2,esc);
+  // sala: sofá virado pra TV, tapete amarelo, rack com a TV (a tela acesa é do casa.js)
+  mov('metal',5,5.3,0,.95,-2.6,.8,so);mov('metal',5.3,5.95,0,.45,-2.6,.8,so);
+  mov('metal',5.3,5.95,0,.66,-2.6,-2.35,so);mov('metal',5.3,5.95,0,.66,.55,.8,so);
+  cxL(L,'metal',6.2,8.8,.02,.035,-2.2,.4,1,1,[.86,.7,.16]);
+  mov('metal',hx1-T-.5,hx1-T,0,.5,-1.95,.15,mad);
+  cxL(L,'metal',hx1-T-.12,hx1-T-.04,.72,1.78,-1.85,.05,1,1,esc);blL(L,hx1-T-.12,hx1-T,-1.85,.05,1.78);
+  // quarto: cama de casal com coberta amarela, guarda-roupa, escrivaninha com o computador e a cadeira
+  mov('metal',6.9,8.7,0,.42,hz0+T,hz0+T+2.15,mad);mov('metal',6.95,8.65,.42,.62,hz0+T+.05,hz0+T+2.1,[.93,.93,.96]);
+  cxL(L,'metal',7.05,8.55,.62,.72,hz0+T+.1,hz0+T+.55,1,1,[.98,.98,.98]);cxL(L,'metal',6.93,8.67,.6,.68,hz0+T+.75,hz0+T+2.12,1,1,[.95,.78,.16]);
+  mov('metal',6.9,8.7,0,1.1,hz0+T,hz0+T+.12,mad);
+  mov('metal',hx0+T,hx0+T+.65,0,2.3,-7.9,-5.3,mad);cxL(L,'metal',hx0+T+.65,hx0+T+.67,.1,2.2,-6.62,-6.58,1,1,[.3,.2,.12]);
+  mov('metal',1.2,3,0,.76,hz0+T,hz0+T+.65,mad);
+  cxL(L,'metal',1.75,2.45,.8,1.25,hz0+T+.08,hz0+T+.14,1,1,esc);cxL(L,'metal',2.05,2.15,.76,.8,hz0+T+.1,hz0+T+.2,1,1,esc);
+  mov('metal',1.85,2.35,0,.48,-7.25,-6.75,[.2,.2,.22]);
+  // luz no teto da sala e do quarto
+  for(const [a,b] of [[3,-.4],[4.5,-6]])cxL(L,'luz',a-.6,a+.6,Hc-.05,Hc-.003,b-.6,b+.6,1,1,CINZA,1|2|4|8);
+  L.pts={cama:[7.8,-5.65],geladeira:[-2.15,1.3],pc:[2.1,-6.35],sofa:[5.65,-.9],tv:[hx1-T-.125,-.9],monitor:[2.1,hz0+T+.145],vaga:[-6.8,-2.4],porta:[3.2,hz1+1.4],
+    placa:[3.2,hz1+.02],garagem:[gx0,hx0,-8.5,8.5],casa:[hx0,hx1,hz0,hz1],Hc};
 }
 
 // postes e árvores (árvore: copa redonda de verdade, tronco)

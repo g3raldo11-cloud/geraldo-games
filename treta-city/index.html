@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Treta City</title>
-<meta name="claude:search" content="Jogo 3D de crime em mundo aberto no navegador: o B3NNY 44 do Super Treta BR em Perdizes, uma cidade grande com o modelo 3D da cidade no centro, com cidadãos, polícia com estrelas de procurado, carros que derrapam e batem de verdade, moto, armas, lojas dentro dos prédios pra assaltar, loja de armas, oficina que pinta o carro, minimapa, controles de toque e modo online com sala para até 4 jogadores.">
+<meta name="claude:search" content="Jogo 3D de crime em mundo aberto no navegador: o B3NNY 44 do Super Treta BR em Perdizes, uma cidade grande com o modelo 3D da cidade no centro, com cidadãos, polícia com estrelas de procurado, carros que derrapam e batem de verdade, moto, armas, lojas dentro dos prédios pra assaltar, loja de armas, oficina que pinta o carro, a casa do B3NNY com garagem e cama que salva, celular com GPS, banco com PIX e caixas 24h, contatos, mensagens, câmera com selfie, rede social, táxi, rádio e os corres do Bigode (missões de entrega contra o relógio), minimapa, controles de toque e modo online com sala para até 4 jogadores.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
@@ -139,6 +139,159 @@ body.toque #kmh{font-size:44px}
 #netLista{display:flex;flex-direction:column;gap:2px;font-size:18px;font-weight:600;letter-spacing:.04em}
 #netSite{display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:15px;padding:6px 12px}
 #netS{font-size:15px;color:var(--w);min-height:20px;letter-spacing:.03em;overflow-wrap:anywhere}
+/* banco, missão, tela preta */
+#banco{font-weight:600;font-size:17px;letter-spacing:.06em;color:#5dc8ff;text-shadow:0 2px 0 var(--k);margin-top:-4px}
+#banco:empty{display:none}
+#missao{display:none;flex-direction:column;gap:2px;max-width:min(320px,46vw);background:rgba(13,12,16,.8);border-left:4px solid var(--y);padding:7px 12px 8px;margin-top:4px}
+#missao.on{display:flex}
+#mNome{font-weight:700;font-size:15px;letter-spacing:.12em;color:var(--y)}
+#mObj{font-weight:500;font-size:16px;line-height:1.2;letter-spacing:.02em}
+#mTempo{font-style:normal;font-weight:700;font-size:26px;line-height:1;color:var(--w)}
+#mTempo:empty{display:none}
+#mTempo.pouco{color:#ff6b5e;animation:pisca .5s steps(2) infinite}
+#preto{position:fixed;inset:0;z-index:40;pointer-events:none;background:#000;opacity:0;transition:opacity .5s;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:clamp(26px,4vw,40px);letter-spacing:.1em;color:var(--y)}
+#preto.on{opacity:1}
+/* celular (TretaFone) */
+#celB{position:absolute;top:max(250px,calc(env(safe-area-inset-top) + 236px));right:max(14px,env(safe-area-inset-right));pointer-events:auto;width:44px;height:44px;border-radius:3px;background:rgba(13,12,16,.75);border:2px solid var(--y);font-size:21px;line-height:1}
+#celB em{position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--r);color:var(--w);font-style:normal;font-weight:700;font-size:13px;line-height:20px;border:2px solid var(--k)}
+body.celOn #celB{background:var(--y)}
+body.toque #celB{top:max(72px,calc(env(safe-area-inset-top) + 58px));right:max(196px,calc(env(safe-area-inset-right) + 182px))}
+#cel{position:fixed;z-index:25;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));width:300px;height:min(620px,calc(100vh - 32px));display:flex;flex-direction:column;background:#121117;border:3px solid #2c2b33;border-radius:30px;box-shadow:0 0 0 3px var(--k),7px 9px 0 var(--r);overflow:hidden;animation:celSobe .22s ease-out}
+@keyframes celSobe{from{transform:translateY(60px);opacity:0}}
+body.celOn #velo{display:none}
+.celBar{flex:none;display:flex;justify-content:space-between;align-items:center;padding:9px 20px 5px;font-weight:600;font-size:14px;letter-spacing:.06em;background:#0d0c10}
+.celBar span:nth-child(2){font-size:11px;letter-spacing:.24em;color:var(--y)}
+#celTela{flex:1;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:9px;padding:0 12px 12px;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#3a3942 transparent}
+#celTela.home{padding:0}
+.celNav{flex:none;display:flex;justify-content:space-around;padding:6px 0 10px;background:#0d0c10}
+.celNav button{width:56px;height:36px;font-size:22px;font-weight:700;color:var(--w);border-radius:18px}
+.celNav button:hover{background:#25242b}
+.cHome{flex:1;display:flex;flex-direction:column;padding:16px 12px 12px;min-height:100%}
+.cRel{text-align:center;font-weight:700;font-size:54px;line-height:1;letter-spacing:.02em;text-shadow:0 3px 0 rgba(13,12,16,.6);margin:4px 0 14px}
+.cRel small{display:block;font-weight:600;font-size:14px;letter-spacing:.1em;margin-top:4px}
+.cGrade{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 4px}
+.cApp{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:600;letter-spacing:.03em;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+.cApp i{position:relative;width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:27px;box-shadow:0 3px 0 rgba(13,12,16,.55),inset 0 0 0 2px rgba(255,255,255,.12)}
+.cApp:active i{transform:scale(.92)}
+.cApp em,.cItem em{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--r);color:var(--w);font-style:normal;font-weight:700;font-size:12px;line-height:19px}
+.cItem em{position:static;flex:none}
+.cTopo{position:sticky;top:0;z-index:2;flex:none;display:flex;align-items:center;gap:6px;margin:0 -12px;padding:10px 12px;font-weight:700;font-size:20px;letter-spacing:.1em;box-shadow:0 3px 0 rgba(13,12,16,.5)}
+.cVolta{width:32px;height:32px;font-size:28px;line-height:1;border-radius:16px}
+.cVolta:hover{background:rgba(13,12,16,.25)}
+.cDica{font-size:14px;line-height:1.35;color:#c9c4b8;letter-spacing:.02em}
+.cDica b{color:var(--y);font-weight:600}
+.cBt{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:6px 10px;border-radius:10px;background:#25242b;border:2px solid #34333b;font-weight:600;font-size:15px;letter-spacing:.05em;text-align:center;text-decoration:none;color:var(--w);flex:none}
+.cBt:hover:not([disabled]){border-color:var(--y)}
+.cBt[disabled]{opacity:.4;cursor:default}
+.cVerde{background:#2f8f3a;border-color:#3fae49}
+.cVerm{background:#7a1a14;border-color:var(--r)}
+.cLin{display:flex;gap:7px;flex-wrap:wrap}
+.cLin .cBt{flex:1 1 40%}
+.cLista{display:flex;flex-direction:column;gap:6px}
+.cItem{display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:12px;background:#1b1a20;border:2px solid #2a2930;text-align:left;width:100%}
+button.cItem:hover:not([disabled]){border-color:var(--y)}
+.cItem[disabled]{opacity:.4;cursor:default}
+.cItem.on{border-color:var(--y);background:#2a2614}
+.cItem i{flex:none;width:38px;height:38px;border-radius:50%;background:#2c2b33;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:21px}
+.cItem span{flex:1;min-width:0;font-weight:600;font-size:16px;letter-spacing:.03em}
+.cItem small{display:block;font-weight:500;font-size:13px;color:var(--g);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cItem b{flex:none;font-weight:700;font-size:15px;color:var(--d)}
+.cMini{flex:none;padding:6px 8px;border-radius:8px;background:#1c5fb0;font-weight:600;font-size:13px}
+.cMini[disabled]{opacity:.35;cursor:default}
+.cSaldo{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px;border-radius:14px;background:linear-gradient(150deg,#1c5fb0,#0d2a55);box-shadow:inset 0 0 0 2px rgba(255,255,255,.1)}
+.cSaldo small{font-size:12px;letter-spacing:.2em;color:#bcd6f5}
+.cSaldo b{font-size:36px;line-height:1.1}
+.cSaldo span{font-size:14px;color:#bcd6f5}
+.cGrupo{display:flex;flex-direction:column;gap:7px}
+.cGrupo>small{font-weight:600;font-size:12px;letter-spacing:.16em;color:var(--y)}
+.cExt{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 2px;border-bottom:1px solid #26252c;font-size:15px}
+.cExt small{display:block;font-size:12px;color:var(--g)}
+.cExt b{color:var(--d);white-space:nowrap}
+.cExt b.neg{color:#ff8a80}
+.cPerfil{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 0 6px}
+.cPerfil i{width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:46px}
+.cPerfil b{font-size:26px;letter-spacing:.04em}
+.cPerfil span{font-size:15px;color:var(--g);letter-spacing:.06em}
+.cLig{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;margin:0 -12px -12px;padding:24px 14px 18px;text-align:center}
+.cLig>i{width:96px;height:96px;border-radius:50%;background:rgba(13,12,16,.35);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:54px}
+.cLig>b{font-size:28px;letter-spacing:.04em}
+.cLig>span{font-size:14px;letter-spacing:.14em;color:#d8d2c4;text-transform:uppercase}
+.cFalas{width:100%;display:flex;flex-direction:column;gap:6px;margin:8px 0;text-align:left}
+.cFalas p,.cConv p{max-width:86%;padding:7px 11px;border-radius:14px 14px 14px 4px;background:#2a2930;font-size:15px;line-height:1.3;align-self:flex-start}
+.cFalas p.eu,.cConv p.eu{align-self:flex-end;border-radius:14px 14px 4px 14px;background:#2f6f3a}
+.cOps{width:100%;display:flex;flex-direction:column;gap:6px;margin-top:auto}
+.cDesliga{width:62px;height:62px;border-radius:50%;background:var(--r);font-size:30px;transform:rotate(135deg);margin-top:8px;flex:none;box-shadow:0 4px 0 #7a1a14}
+.cConv{display:flex;flex-direction:column;gap:7px;padding-top:6px}
+.cConv small{display:block;font-size:11px;color:rgba(244,241,234,.55);margin-top:2px}
+.cResp{display:flex;flex-direction:column;gap:6px}
+.cMapa{position:relative;margin:0 -12px}
+#cMapaC{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair;background:#46573a}
+.cMapaBt{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.cMapaBt button{width:38px;height:38px;border-radius:10px;background:rgba(13,12,16,.82);border:2px solid var(--y);color:var(--y);font-weight:700;font-size:22px}
+.cBafoTopo{display:flex;align-items:center;gap:8px;padding:4px 2px}
+.cBafoTopo i{font-style:normal;font-size:28px}
+.cBafoTopo b{flex:1;font-size:17px}
+.cBafoTopo span{font-size:14px;color:var(--y)}
+.cFeed{display:flex;flex-direction:column;gap:8px}
+.cPost{padding:9px 10px;border-radius:12px;background:#1b1a20;border:2px solid #2a2930;display:flex;flex-direction:column;gap:6px}
+.cPost.meu{border-color:#6b5a10}
+.cPostT{display:flex;align-items:center;gap:7px;font-size:14px}
+.cPostT i{font-style:normal;font-size:20px}
+.cPostT b{flex:1;color:var(--y);font-weight:600}
+.cPostT small{color:var(--g);font-size:12px}
+.cPost p{font-size:15px;line-height:1.3}
+.cPost img{width:100%;border-radius:8px;display:block}
+.cCurte{align-self:flex-start;font-weight:600;font-size:14px;color:var(--g);padding:2px 8px;border-radius:10px}
+.cCurte.on{color:#ff5a6e}
+.cFotos{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cFotos button{border-radius:8px;overflow:hidden;border:2px solid #2a2930;aspect-ratio:16/9}
+.cFotos img{width:100%;height:100%;object-fit:cover;display:block}
+.cFotoG{width:100%;border-radius:10px;display:block}
+.cCarro{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:#1b1a20}
+.cCarro i{flex:none;width:44px;height:28px;border-radius:8px;border:2px solid var(--k)}
+.cCarro b{flex:1;font-size:19px}
+.cCarro span{font-weight:700;color:var(--d)}
+.cCarro.grande{flex-direction:column;padding:16px}
+.cCarro.grande i{width:120px;height:56px;border-radius:14px}
+.cBarra{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:8px;font-size:12px;letter-spacing:.08em;color:var(--g)}
+.cBarra i{height:8px;border-radius:4px;background:#2a2930;overflow:hidden}
+.cBarra b{display:block;height:100%;background:var(--y)}
+.cCores,.cPapeis{display:flex;flex-wrap:wrap;gap:8px}
+.cCores button{width:34px;height:34px;border-radius:50%;border:3px solid #2a2930}
+.cCores button.on,.cPapeis button.on{border-color:var(--y);box-shadow:0 0 0 2px var(--k)}
+.cPapeis button{width:46px;height:76px;border-radius:10px;border:3px solid #2a2930}
+.cRaioV{padding:40px 10px;text-align:center;font-size:17px;color:var(--g);line-height:1.6}
+.cRaioC{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:#0f2424;border:2px solid #0d8f8f}
+.cRaioC>b{font-size:24px;letter-spacing:.04em}
+.cTag{align-self:flex-start;padding:3px 8px;border-radius:8px;background:#0d8f8f;font-size:13px;font-weight:600;letter-spacing:.05em}
+.cStats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cStat{display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:12px;background:#1b1a20}
+.cStat i{font-style:normal;font-size:18px}
+.cStat span{font-size:12px;color:var(--g);letter-spacing:.04em}
+.cStat b{font-size:18px}
+.cCorre{display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:12px;background:#2a2112;border:2px solid #b8741f}
+.cCorre.on{background:#2a2614;border-color:var(--y)}
+.cCorre b{font-size:20px;letter-spacing:.06em;color:var(--y)}
+.cCorre span{font-size:14px;line-height:1.3;color:#e2dccd}
+.cCorre em{font-style:normal;font-weight:700;font-size:17px;color:var(--d)}
+#celNota{position:fixed;z-index:30;left:50%;top:max(14px,env(safe-area-inset-top));transform:translate(-50%,-140%);transition:transform .3s ease-out;display:flex;align-items:center;gap:10px;width:min(380px,calc(100vw - 32px));padding:9px 14px;border-radius:16px;background:rgba(18,17,23,.96);border:2px solid #34333b;box-shadow:0 6px 18px rgba(0,0,0,.45);text-align:left;cursor:pointer}
+#celNota.on{transform:translate(-50%,0)}
+#celNota i{flex:none;font-style:normal;font-size:28px}
+#celNota span{min-width:0;font-size:15px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#celNota b{display:block;font-size:13px;letter-spacing:.12em;color:var(--y)}
+/* modo foto */
+#foto{position:fixed;inset:0;z-index:20;cursor:grab;touch-action:none}
+body.fotoOn #hud,body.fotoOn #toque{display:none!important}
+#foto::before{content:'';position:absolute;inset:24px;border:2px solid rgba(255,255,255,.55);border-radius:6px;pointer-events:none;-webkit-mask:linear-gradient(#000 0 0) top left/34px 34px no-repeat,linear-gradient(#000 0 0) top right/34px 34px no-repeat,linear-gradient(#000 0 0) bottom left/34px 34px no-repeat,linear-gradient(#000 0 0) bottom right/34px 34px no-repeat;mask:linear-gradient(#000 0 0) top left/34px 34px no-repeat,linear-gradient(#000 0 0) top right/34px 34px no-repeat,linear-gradient(#000 0 0) bottom left/34px 34px no-repeat,linear-gradient(#000 0 0) bottom right/34px 34px no-repeat}
+.fDica{position:absolute;top:max(34px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:15px;letter-spacing:.05em;text-shadow:0 2px 0 var(--k);white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+.fBarra{position:absolute;left:50%;bottom:max(30px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:10px;flex-wrap:nowrap}
+.fBarra .btn2{white-space:nowrap}
+#fSelfie.on{background:var(--y);color:var(--k)}
+#fTira{flex:none;width:76px;height:76px;border-radius:50%;background:var(--w);border:6px solid var(--k);box-shadow:0 0 0 4px var(--w)}
+#fTira:active{transform:scale(.92)}
+@media (max-width:760px){.fBarra{gap:6px}.fBarra .btn2{font-size:13px;padding:0 8px;min-height:38px}#fTira{width:62px;height:62px}.fDica{font-size:12px}}
+@media (max-width:640px){#celB{top:max(200px,calc(env(safe-area-inset-top) + 188px))}body.toque #celB{right:max(150px,calc(env(safe-area-inset-right) + 136px))}#missao{max-width:52vw}#mObj{font-size:14px}#mTempo{font-size:21px}#banco{font-size:14px}}
+@media (max-height:520px){#cel{width:270px;height:calc(100vh - 20px);bottom:10px;border-radius:22px}.cRel{font-size:38px;margin:0 0 8px}.cApp i{width:44px;height:44px;font-size:23px}.cGrade{gap:8px 4px}}
 @media (max-width:640px){#mapa{width:124px;height:124px}#menuB{top:max(148px,calc(env(safe-area-inset-top) + 136px))}#grana{font-size:27px}#estrelas{font-size:22px;min-height:22px}.barras{width:140px}#armaBox{font-size:16px}.teclas{font-size:13px}#aviso{font-size:17px}#prompt{font-size:16px}}
 @media (max-height:480px){.logo{font-size:clamp(48px,11vw,110px)}.tela{gap:10px}}
 </style>
@@ -148,13 +301,16 @@ body.toque #kmh{font-size:44px}
 <div id="hud" class="esc">
   <div id="topo">
     <div id="grana">R$ 0</div>
+    <div id="banco"></div>
     <div id="estrelas"></div>
     <div class="barras"><div class="bar"><i id="bVida"></i></div><div class="bar"><i id="bColete"></i></div></div>
     <div id="armaBox"><span id="armaNome">SOCO</span><span id="mun"></span></div>
     <div id="netBadge"></div>
+    <div id="missao" aria-live="polite"><b id="mNome"></b><span id="mObj"></span><i id="mTempo"></i></div>
   </div>
   <canvas id="mapa" width="340" height="340"></canvas>
   <button id="menuB" aria-label="Pausa">II</button>
+  <button id="celB" aria-label="Celular">📱<em id="celBadge" style="display:none"></em></button>
   <div id="bairro">PERDIZES<small id="bairroS">CENTRO</small></div>
   <div id="mira"></div>
   <div id="luneta"></div>
@@ -166,6 +322,17 @@ body.toque #kmh{font-size:44px}
 </div>
 <div id="dano"></div>
 <div id="flash"></div>
+<div id="celNota" role="status" aria-live="polite"></div>
+<div id="cel" class="esc" role="dialog" aria-label="Celular">
+  <div class="celBar"><span id="celHora">08:30</span><span>TRETAFONE</span><span>📶 🔋</span></div>
+  <div id="celTela"></div>
+  <div class="celNav"><button id="celVolta" aria-label="Voltar">‹</button><button id="celHome" aria-label="Tela inicial">●</button><button id="celFecha" aria-label="Fechar o celular">✕</button></div>
+</div>
+<div id="foto" class="esc">
+  <p class="fDica">Arraste pra girar · roda: zoom · Espaço: foto · F: filtro · V: selfie · Q: pose · Esc: sair</p>
+  <div class="fBarra"><button class="btn2" id="fSai">SAIR</button><button class="btn2" id="fPose">POSE: NORMAL</button><button id="fTira" aria-label="Tirar foto"></button><button class="btn2" id="fFiltro">FILTRO: NORMAL</button><button class="btn2" id="fSelfie">SELFIE</button></div>
+</div>
+<div id="preto"></div>
 <div id="toque">
   <div id="stick"><i></i></div>
   <button class="tb" id="tTiro">SOCO</button>
@@ -177,11 +344,11 @@ body.toque #kmh{font-size:44px}
 </div>
 <div id="titulo" class="tela">
   <div class="logo">TRETA CITY<small>B3NNY 44 EM PERDIZES</small></div>
-  <p class="sub">Rouba carro, assalta o mercadinho, compra arma na loja e foge da polícia pelas ruas de Perdizes.</p>
+  <p class="sub">Rouba carro, assalta o mercadinho, faz os corres do Bigode pelo celular e foge da polícia pelas ruas de Perdizes.</p>
   <div id="barra"><i></i></div>
   <div id="carr">Carregando...</div>
   <div class="linha"><button class="btn" id="jogar" disabled>JOGAR</button><button class="btn2" id="onlineB" disabled>ONLINE</button></div>
-  <div class="teclas" id="tecl"><b>WASD</b>: andar · <b>Shift</b>: correr · <b>Espaço</b>: pular (no carro: freio de mão) · <b>mouse</b>: câmera · <b>clique</b>: atirar ou socar · <b>botão direito</b>: mirar · <b>F</b>: entrar e sair do carro · <b>E</b>: assaltar, comprar, consertar · <b>Q</b> ou <b>1 a 8</b>: trocar de arma · <b>R</b>: recarregar · <b>H</b>: buzina · <b>J K T</b>: soco, chute e pose · <b>Esc</b>: pausa</div>
+  <div class="teclas" id="tecl"><b>WASD</b>: andar · <b>Shift</b>: correr · <b>Espaço</b>: pular (no carro: freio de mão) · <b>mouse</b>: câmera · <b>clique</b>: atirar ou socar · <b>botão direito</b>: mirar · <b>F</b>: entrar e sair do carro · <b>E</b>: assaltar, comprar, consertar · <b>Q</b> ou <b>1 a 8</b>: trocar de arma · <b>R</b>: recarregar · <b>H</b>: buzina · <b>J K T</b>: soco, chute e pose · <b>C</b>: celular (GPS, banco, corres) · <b>Esc</b>: pausa</div>
 </div>
 <div id="lojaM" class="tela esc">
   <div class="caixaL">
@@ -224,6 +391,9 @@ body.toque #kmh{font-size:44px}
 <script src="gente.js"></script>
 <script src="veiculos.js"></script>
 <script src="mundo.js"></script>
+<script src="casa.js"></script>
+<script src="celular.js"></script>
+<script src="missoes.js"></script>
 <script src="online.js"></script>
 </body>
 </html>

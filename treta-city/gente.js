@@ -144,6 +144,7 @@ function animaPessoa(p,dt){
   const tg=TG;let k=Math.min(1,dt*12);const A=ARM[p.arma]||ARM.mao,ar=A.corpo?0:A.grande?2:1;
   if(p.morto){tg.set(p.caiFrente?PA.mortoF:PA.morto);k=Math.min(1,dt*7);}
   else if(p.veic){tg.set(p.veic.def.tipo==='moto'?PA.moto:PA.sentado);k=Math.min(1,dt*14);}
+  else if(p.sentado){tg.set(PA.sentado);k=Math.min(1,dt*8);}
   else if(p.rendido){tg.set(PA.rendido);k=Math.min(1,dt*8);}
   else if(!p.chao&&!p.voo){tg.set(p.vy>1?PA.pulo:PA.queda);}
   else if(p.voo){tg.set(PA.queda);tg[18]=-.6;}
@@ -322,6 +323,7 @@ function iaGente(dt){
     if(p.veic)continue;
     if(p.voo){movePessoa(p,p.vx,p.vz,dt);p.vx*=.97;p.vz*=.97;if(p.chao)p.voo=0;}
     else if(p.fixo)p.spd=0;
+    else if(p.ia)p.ia(p,dt);   // gente de missão (fujão, rival) tem cabeça própria
     else if(p.tipo==='pol')iaPol(p,dt);else iaCiv(p,dt);
     animaPessoa(p,dt);}
   separaGente();

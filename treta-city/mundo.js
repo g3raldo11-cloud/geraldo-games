@@ -1,11 +1,11 @@
 'use strict';
 /* TRETA CITY: o mundo (jogador, câmera, lojas, oficina, itens, polícia, HUD e o loop do jogo) */
 if(TOQUE){document.body.classList.add('toque');
-  $('tecl').innerHTML='<b>Lado esquerdo</b>: andar e dirigir · <b>lado direito</b>: girar a câmera · <b>TIRO</b> mira sozinho em quem tá mais perto · <b>CARRO</b> entra e sai · os outros botões aparecem quando dá pra usar';}
+  $('tecl').innerHTML='<b>Lado esquerdo</b>: andar e dirigir · <b>lado direito</b>: girar a câmera · <b>TIRO</b> mira sozinho em quem tá mais perto · <b>CARRO</b> entra e sai · os outros botões aparecem quando dá pra usar · <b>📱</b> abre o celular (GPS, banco e os corres)';}
 $('tecl2').innerHTML=$('tecl').innerHTML;
 
 /* ===== jogador ===== */
-const PL=novaPessoa(montaB3nny(),{tipo:'pl',alt:1.85,grana:0,colete:0,inv:{mao:{mun:0,res:0}},lado:0,cd:0,recT:0,atirando:0,golpeT:0,gatilho:false,buzT:0,montado:false});
+const PL=novaPessoa(montaB3nny(),{tipo:'pl',alt:1.85,grana:0,banco:0,colete:0,inv:{mao:{mun:0,res:0}},lado:0,cd:0,recT:0,atirando:0,golpeT:0,gatilho:false,buzT:0,montado:false});
 const PROC={nivel:0,semVer:0,prende:0,visto:false,vT:0,pisca:0};
 let FRUST=new THREE.Frustum();const _pm=new THREE.Matrix4(),_sph=new THREE.Sphere();
 const naTela=(x,y,z,r)=>{_sph.center.set(x,y,z);_sph.radius=r;return FRUST.intersectsSphere(_sph);};
@@ -13,8 +13,16 @@ let tremorV=0;const tremor=v=>{tremorV=Math.max(tremorV,v);};
 let INI={x:2,z:-13,h:-PI/2};
 const LIMITE={civ:TOQUE?11:20,transito:TOQUE?3:6,parados:TOQUE?6:9};
 
-function salva(){LS('tc_save',JSON.stringify({g:Math.round(PL.grana),inv:PL.inv,a:PL.arma,c:Math.round(PL.colete)}));}
-function carregaSave(){try{const s=JSON.parse(LS('tc_save')||'null');if(s){PL.grana=s.g||0;PL.inv=s.inv&&s.inv.mao?s.inv:{mao:{mun:0,res:0}};PL.arma=PL.inv[s.a]?s.a:'mao';PL.colete=s.c||0;}}catch(e){}}
+/* casa, celular e missões (casa.js, celular.js, missoes.js) se penduram aqui: cada um guarda e carrega o seu pedaço do save,
+   anda a cada passo, oferece o que fazer com E, desenha no minimapa e ouve os eventos do jogo */
+const EXTRAS=[];
+function evento(tipo,d){for(const e of EXTRAS)if(e.evento)e.evento(tipo,d);}
+const podePagar=v=>PL.grana+PL.banco>=v;
+function paga(v,desc){const c=Math.min(PL.grana,v),b=v-c;PL.grana-=c;if(b>0){PL.banco-=b;evento('cartao',{v:b,desc});}}   // carteira primeiro, o resto no cartão (conta)
+function salva(){const s={g:Math.round(PL.grana),b:Math.round(PL.banco),inv:PL.inv,a:PL.arma,c:Math.round(PL.colete)};
+  for(const e of EXTRAS)if(e.salva)try{e.salva(s);}catch(err){console.error(err);}
+  LS('tc_save',JSON.stringify(s));}
+function carregaSave(){G.save={};try{const s=JSON.parse(LS('tc_save')||'null');if(s){G.save=s;PL.grana=s.g||0;PL.banco=s.b||0;PL.inv=s.inv&&s.inv.mao?s.inv:{mao:{mun:0,res:0}};PL.arma=PL.inv[s.a]?s.a:'mao';PL.colete=s.c||0;}}catch(e){}}
 
 /* ===== lojas, oficina, pronto-socorro e delegacia ===== */
 // nome, tipo e cor; o lugar (dentro de um prédio dos bairros) vem de LOJA_LUGAR (bairros.js)
@@ -91,7 +99,7 @@ function pega(it,i){
 
 /* ===== procurado: estrelas, polícia vendo, decaimento e prisão ===== */
 function policialPerto(x,z,r){return GENTE.some(p=>p.tipo==='pol'&&!p.morto&&!p.fixo&&Math.hypot(p.x-x,p.z-z)<r)||VEIC.some(v=>v.policia&&v.ocupado&&Math.hypot(v.x-x,v.z-z)<r);}
-function sobe(n,min){const a=PROC.nivel;PROC.nivel=clamp(Math.max(PROC.nivel+n,min||0),0,5);if(PROC.nivel>0)PROC.semVer=0;if(PROC.nivel>a){SFX.estrela();PROC.pisca=1.2;if(a===0)aviso('A POLÍCIA TÁ DE OLHO!',2);}}
+function sobe(n,min){const a=PROC.nivel;PROC.nivel=clamp(Math.max(PROC.nivel+n,min||0),0,5);if(PROC.nivel>0)PROC.semVer=0;if(PROC.nivel>a){SFX.estrela();PROC.pisca=1.2;if(a===0)aviso('A POLÍCIA TÁ DE OLHO!',2);evento('estrela',PROC.nivel);}}
 function crime(tipo,x,z){
   if(x===undefined){x=PL.x;z=PL.z;}const cop=r=>policialPerto(x,z,r);
   if(tipo==='tiro'){if(cop(25))sobe(0,1);}
@@ -105,6 +113,7 @@ function crime(tipo,x,z){
   else if(tipo==='explosao'){if(cop(50))sobe(1,1);}
 }
 function crimeContra(p,morreu){
+  if(p.semCrime)return;   // rival de corre: briga de quebrada, a polícia não conta
   if(p.tipo==='pol')crime(morreu?'mortePol':'ataquePol',p.x,p.z);
   else{crime(morreu?'morte':'ataque',p.x,p.z);if(p.fixo&&p.loja&&morreu){p.loja.estado='fechada';p.loja.cool=150;}}
 }
@@ -119,7 +128,7 @@ function procuradoUpd(dt){
     if(PROC.visto)PROC.semVer=0;else{PROC.semVer+=.5;if(PROC.semVer>=20){PROC.semVer=0;PROC.nivel--;if(PROC.nivel===0)aviso('A POLÍCIA PERDEU SEU RASTRO',2.5);}}}
 }
 function preso(){
-  G.preso=true;PL.rendido=true;if(PL.veic)saiDoCarro(true);PL.spd=0;grande('PRESO!','A polícia te pegou');G.fim=3.2;G.fimTipo='preso';SFX.alarme();
+  G.preso=true;PL.rendido=true;if(PL.veic)saiDoCarro(true);PL.spd=0;grande('PRESO!','A polícia te pegou');G.fim=3.2;G.fimTipo='preso';SFX.alarme();evento('preso');
 }
 
 /* ===== quem aparece na rua ===== */
@@ -134,7 +143,7 @@ function spawners(dt){
   if((spT-=dt)>0)return;spT=.35;
   const px=PL.veic?PL.veic.x:PL.x,pz=PL.veic?PL.veic.z:PL.z,dP=(x,z)=>Math.hypot(x-px,z-pz);
   // tira quem ficou longe
-  for(let i=GENTE.length-1;i>=0;i--){const p=GENTE[i];if(p.fixo)continue;const d=dP(p.x,p.z),vis=naTela(p.x,p.y+1,p.z,1.5);
+  for(let i=GENTE.length-1;i>=0;i--){const p=GENTE[i];if(p.fixo||p.missao)continue;const d=dP(p.x,p.z),vis=naTela(p.x,p.y+1,p.z,1.5);
     if(d>110||(d>80&&!vis)||(p.morto&&p.mT>25&&(!vis||d>40))||(p.tipo==='pol'&&PROC.nivel===0&&d>60&&!vis&&contaPol()>(TOQUE?1:2)))removeNpc(p);}
   // cidadãos
   const civs=GENTE.filter(p=>p.tipo==='civ'&&!p.fixo&&!p.morto).length;
@@ -151,7 +160,7 @@ function spawners(dt){
   const tr=VEIC.filter(v=>v.tipo==='transito').length;
   if(tr<LIMITE.transito&&(G.trT=(G.trT||0)-.35)<=0){G.trT=1.5;novoTransito();}
   // carro largado ou viatura parada longe: some
-  for(let i=VEIC.length-1;i>=0;i--){const v=VEIC[i];if(v===PL.veic||v.fixo||v.remoto)continue;const d=dP(v.x,v.z);
+  for(let i=VEIC.length-1;i>=0;i--){const v=VEIC[i];if(v===PL.veic||v.fixo||v.remoto||v.meu||v.missao)continue;const d=dP(v.x,v.z);
     if((!v.ocupado||v.queimado)&&d>90&&!naTela(v.x,v.y+1,v.z,4))removeVeic(v);}
   // carros estacionados: aparecem nas vagas entre 70 e 150 m (fora da tela) e somem bem longe
   let nPar=0;for(const v of VEIC)if(v.fixo)nPar++;
@@ -170,7 +179,7 @@ function proxCarro(){let best=null,bd=2.6;
   for(const v of VEIC){if(v.queimado||v.fogo>0||!v.g.visible||v.remoto)continue;const D=v.def,[lx,lz]=paraLocal(v,PL.x,PL.z),ex=Math.max(D.x0-lx,0,lx-D.x1),ez=Math.max(D.z0-lz,0,lz-D.z1),d=Math.hypot(ex,ez);
     if(d<bd&&Math.abs(PL.y-v.y)<1.6){bd=d;best=v;}}return best;}
 function entraNoCarro(v){
-  const D=v.def;
+  evento('carro',v);const D=v.def;
   if(v.ocupado){let [x,z]=paraMundo(v,D.x1+.7,.2);if(!cabe(x,z,v.y,.8))[x,z]=paraMundo(v,D.x0-.7,.2);
     if(v.policia){desembarca(v);crime('roubaViatura');}
     else{const p=criaCidadao(x,z);p.est='foge';p.fx=PL.x;p.fz=PL.z;p.tt=10;p.tr=0;crime('roubaCarro',v.x,v.z);}
@@ -226,6 +235,7 @@ function golpe(){
 function passoJogador(dt){
   if(PL.morto){PL.mT+=dt;animaPessoa(PL,dt);return;}
   if(G.preso){PL.spd=0;animaPessoa(PL,dt);return;}
+  if(G.foto||PL.sentado){PL.spd=0;PL.spdA=0;animaPessoa(PL,dt);return;}
   if(PL.veic){dirige(dt);return;}
   const fx_=-Math.sin(camY),fz=-Math.cos(camY),rx=Math.cos(camY),rz=-Math.sin(camY);
   let ix=(K.has('KeyD')||K.has('ArrowRight')?1:0)-(K.has('KeyA')||K.has('ArrowLeft')?1:0),iy=(K.has('KeyW')||K.has('ArrowUp')?1:0)-(K.has('KeyS')||K.has('ArrowDown')?1:0);
@@ -288,14 +298,17 @@ function danoJogador(d,de,dir){
 let flashDano=0;
 function morreJogador(){
   PL.vida=0;if(PL.veic)saiDoCarro(true);PL.morto=true;PL.mT=0;PL.caiFrente=Math.random()<.5;PL.atk=null;
-  SFX.morte();grande('VOCÊ MORREU','Acordando no pronto-socorro...');G.fim=3.6;G.fimTipo='morte';
+  SFX.morte();grande('VOCÊ MORREU','Acordando no pronto-socorro...');G.fim=3.6;G.fimTipo='morte';evento('morreu');
 }
 function renasce(){
   const L=LOJAS.find(l=>l.id===(G.fimTipo==='morte'?'hosp':'deleg')),s=calcadaPerto(L.sai.x,L.sai.z);
   Object.assign(PL,{x:s.x,z:s.z,y:s.y,h:L.sai.h,vy:0,chao:true,spd:0,spdA:0,vida:100,morto:false,rendido:false,atk:null,voo:0,mT:0});
-  PL.pose.set(PA.parado);G.preso=false;PROC.nivel=0;PROC.prende=0;PROC.semVer=0;PL.grana=Math.max(0,PL.grana-100);
-  if(G.fimTipo==='preso'){PL.inv={mao:{mun:0,res:0}};PL.arma='mao';poeArma(PL);aviso('SOLTO! A POLÍCIA FICOU COM SUAS ARMAS (-R$ 100)',4);}
-  else aviso('VOCÊ SE SALVOU NO PRONTO-SOCORRO (-R$ 100)',4);
+  PL.pose.set(PA.parado);G.preso=false;PROC.nivel=0;PROC.prende=0;PROC.semVer=0;
+  const foiPreso=G.fimTipo==='preso',perda=Math.round(PL.grana*(foiPreso?.5:.25));PL.grana-=perda;
+  const taxa=Math.max(0,Math.min(100,PL.grana+PL.banco));paga(taxa,foiPreso?'Fiança':'Pronto-socorro');
+  if(foiPreso){PL.inv={mao:{mun:0,res:0}};PL.arma='mao';poeArma(PL);aviso('SOLTO! LEVARAM SUAS ARMAS E '+reais(perda+taxa),4);}
+  else aviso('PRONTO-SOCORRO: VOCÊ PERDEU '+reais(perda+taxa),4);
+  evento('renasce',G.fimTipo);
   for(const p of GENTE.slice())if(p.tipo==='pol'&&!p.fixo&&Math.hypot(p.x-PL.x,p.z-PL.z)<40)removeNpc(p);
   camY=PL.h+PI;$('grande').classList.remove('on');G.fim=0;salva();
 }
@@ -316,20 +329,22 @@ function lojasUpd(dt){
     if(L.tipo==='roubo'){if(L.estado==='aberta'&&L.p&&!L.p.morto)interacao={L,tipo:'roubo',txt:'SEGURE PRA ROUBAR O CAIXA',bt:'ROUBAR'};
       else interacao={L,tipo:'fechada',txt:'JÁ ROUBARAM AQUI. VOLTE MAIS TARDE',bt:''};}
   }
+  if(!interacao&&!PL.morto&&!G.preso)for(const e of EXTRAS){if(e.inter){const r=e.inter();if(r){interacao=Object.assign({tipo:'extra'},r);break;}}}
   // roubo segurando E
   for(const L of LOJAS){if(L.tipo!=='roubo'||(!L.prog&&!(interacao&&interacao.L===L)))continue;
     const roubando=interacao&&interacao.L===L&&interacao.tipo==='roubo'&&IN.acao;
     if(roubando){L.prog+=dt;PL.h+=angDif(PL.h,Math.atan2(L.x-PL.x,L.z-PL.z))*Math.min(1,dt*10);if(L.p){L.p.rendido=true;L.p.rT=4;}
       if(!L.alarmou){L.alarmou=true;SFX.alarme();}
-      if(L.prog>=3){const val=Math.round(sorte(200,600)*(ARM[PL.arma].corpo?.5:1)/10)*10;PL.grana+=val;SFX.grana();grande('ROUBO!','+ '+reais(val),2.2);
+      if(L.prog>=3){const val=Math.round(sorte(200,600)*(ARM[PL.arma].corpo?.5:1)/10)*10;PL.grana+=val;SFX.grana();grande('ROUBO!','+ '+reais(val),2.2);evento('roubo',L);
         L.estado='fechada';L.cool=180;L.prog=0;L.alarmou=false;crime('roubo',L.x,L.z);alarme(L.x,L.z,25);salva();}}
     else{L.prog=Math.max(0,L.prog-dt*2);if(L.prog===0)L.alarmou=false;}}
   // um toque em E: comprar ou consertar
   const ap=IN.acao&&!G.eAntes;G.eAntes=IN.acao;
   if(ap&&interacao){
-    if(interacao.tipo==='armas')abreLoja();
-    else if(interacao.tipo==='oficina'){const v=PL.veic;if(PL.grana<100)aviso('PRECISA DE R$ 100 PRA OFICINA',2);
-      else{PL.grana-=100;v.vida=v.moto?70:100;v.fogo=0;v.queimado=false;pintaVeic(v,escolhe(CORES.filter(c=>c!==v.cor)));const tinha=PROC.nivel>0;PROC.nivel=0;PROC.semVer=0;
+    if(interacao.acao)interacao.acao();
+    else if(interacao.tipo==='armas')abreLoja();
+    else if(interacao.tipo==='oficina'){const v=PL.veic;if(!podePagar(100))aviso('PRECISA DE R$ 100 PRA OFICINA',2);
+      else{paga(100,'Oficina');v.vida=v.moto?70:100;v.fogo=0;v.queimado=false;pintaVeic(v,escolhe(CORES.filter(c=>c!==v.cor)));const tinha=PROC.nivel>0;PROC.nivel=0;PROC.semVer=0;
         SFX.ferramenta();$('flash').classList.add('on');setTimeout(()=>$('flash').classList.remove('on'),450);
         grande('CARRO NOVINHO!',tinha?'Pintura nova: a polícia perdeu seu rastro':'Consertado e pintado',2.4);salva();}}}
 }
@@ -344,16 +359,16 @@ function montaMenuLoja(){
     const nome=id==='colete'?'Colete à prova de bala':A.nome,det=id==='colete'?'Segura 100 de dano':tem?(A.corpo?'Você já tem':'Munição: +'+A.pente*3+' balas'):A.corpo?'Corpo a corpo':`Dano ${A.dano}${A.chumbo?' ×'+A.chumbo:''} · pente de ${A.pente}`;
     const bloq=(tem&&A.corpo)||(id==='colete'&&PL.colete>=100);
     li.innerHTML=`<span class="n">${i+1}</span><span class="t">${nome}<small>${det}</small></span><b>${bloq?'—':reais(preco)}</b>`;
-    li.disabled=bloq||PL.grana<preco;li.onclick=()=>compraItem(i);ul.appendChild(li);});
-  $('lojaG').textContent=reais(PL.grana);
+    li.disabled=bloq||!podePagar(preco);li.onclick=()=>compraItem(i);ul.appendChild(li);});
+  $('lojaG').textContent=reais(PL.grana)+(PL.banco>0?' + '+reais(PL.banco)+' no cartão':'');
 }
 function compraItem(i){
   const id=ITENS_LOJA[i];if(!id)return;const preco=precoItem(id),A=ARM[id];
-  if(PL.grana<preco){SFX.vazio();return;}
+  if(!podePagar(preco)){SFX.vazio();return;}
   if(id==='colete'){if(PL.colete>=100)return;PL.colete=100;}
   else if(PL.inv[id]){if(A.corpo)return;PL.inv[id].res+=A.pente*3;}
   else{PL.inv[id]={mun:A.pente||0,res:(A.pente||0)*2};PL.arma=id;}
-  PL.grana-=preco;SFX.grana();montaMenuLoja();salva();
+  paga(preco,'Loja de armas');SFX.grana();montaMenuLoja();salva();
 }
 
 /* ===== câmera ===== */
@@ -361,6 +376,7 @@ const _cd=new THREE.Vector3();let camExtra=0;
 function braco(tx,ty,tz,p,dist){_cd.set(Math.sin(camY)*Math.cos(p),Math.sin(p),Math.cos(camY)*Math.cos(p));
   for(let s=.5;s<=dist;s+=.2)if(camBate(tx+_cd.x*s,ty+_cd.y*s,tz+_cd.z*s))return Math.max(.6,s-.35);return dist;}
 function camUpd(dt){
+  if(G.foto&&typeof camFoto==='function'&&camFoto(dt))return;
   let tx,ty,tz,dist;
   if(PL.veic){const v=PL.veic;tx=v.x;ty=v.y+1.35;tz=v.z;
     if(camMexeu<=0){const ay=v.h+PI+(v.v<-2?PI:0);camY+=angDif(camY,ay)*Math.min(1,dt*(Math.abs(v.v)>1?3.5:.6));camP+=(.24-camP)*Math.min(1,dt*1.2);}
@@ -393,7 +409,8 @@ function hudUpd(dt){
   if(avT>0&&(avT-=dt)<=0)$('aviso').classList.remove('on');
   if(baT>0&&(baT-=dt)<=0)$('bairro').classList.remove('on');
   if(grT>0&&(grT-=dt)<=0)$('grande').classList.remove('on');
-  hset('grana',reais(PL.grana));
+  hset('grana',reais(PL.grana));hset('banco',PL.banco?'CONTA '+reais(PL.banco):'');
+  for(const e of EXTRAS)if(e.hud)e.hud(dt);
   if((G.bxT=(G.bxT||0)-dt)<=0){G.bxT=.5;const b=bairroDe(PL.veic?PL.veic.x:PL.x,PL.veic?PL.veic.z:PL.z);if(b!==G.bairro)mostraBairro(b,3);}
   const vb=$('bVida'),cb=$('bColete');vb.style.width=clamp(PL.vida,0,100)+'%';vb.classList.toggle('baixa',PL.vida<30);cb.style.width=clamp(PL.colete,0,100)+'%';
   const A=ARM[PL.arma],I=PL.inv[PL.arma];hset('armaNome',A.nome.toUpperCase());hset('mun',A.corpo?'':PL.recT>0?'RECARREGANDO':`${I.mun} | ${I.res}`);
@@ -427,6 +444,7 @@ function minimapaUpd(dt){
   c.save();c.translate(S/2,S/2);c.rotate(camY);c.save();c.scale(E,E);c.imageSmoothingEnabled=true;
   for(const F of [SATW,SAT])if(F){const k=1/F.ppm;c.save();c.scale(k,k);c.drawImage(F.c,(F.x0-cx)*F.ppm,(F.z0-cz)*F.ppm);c.restore();}
   c.restore();
+  for(const e of EXTRAS)if(e.mapaFundo)e.mapaFundo(c,cx,cz,E,S);
   const pt=(x,z,cor,r,borda)=>{c.beginPath();c.arc((x-cx)*E,(z-cz)*E,r,0,TAU);c.fillStyle=cor;c.fill();if(borda){c.strokeStyle=borda;c.lineWidth=2.5;c.stroke();}};
   const lim=S/2/E+10;
   for(const it of ITENS)if(it.ativo&&Math.abs(it.x-cx)<lim&&Math.abs(it.z-cz)<lim&&it.tipo!=='grana')pt(it.x,it.z,{vida:'#ff5050',colete:'#4a8bff',arma:'#ffd21f'}[it.tipo],5,'#0d0c10');
@@ -438,6 +456,7 @@ function minimapaUpd(dt){
   const pisca=(G.t*4|0)%2;
   for(const p of GENTE)if(p.tipo==='pol'&&!p.morto&&!p.fixo&&Math.abs(p.x-cx)<lim&&Math.abs(p.z-cz)<lim)pt(p.x,p.z,PROC.nivel?(pisca?'#ff3030':'#3070ff'):'#3070ff',5,'#fff');
   for(const v of VEIC)if(v.policia&&v.ocupado&&Math.abs(v.x-cx)<lim&&Math.abs(v.z-cz)<lim)pt(v.x,v.z,pisca?'#3070ff':'#ff3030',7,'#fff');
+  for(const e of EXTRAS)if(e.mapa)e.mapa(c,cx,cz,E,S);
   if(typeof mapaOnline==='function')mapaOnline(c,cx,cz,E,S);
   c.rotate(-(PL.veic?PL.veic.h:PL.h));c.fillStyle='#ffd21f';c.strokeStyle='#0d0c10';c.lineWidth=2.5;c.beginPath();c.moveTo(0,13);c.lineTo(-8,-8);c.lineTo(0,-3);c.lineTo(8,-8);c.closePath();c.fill();c.stroke();
   c.restore();
@@ -450,6 +469,7 @@ function passo(dt){
   passoJogador(dt);iaGente(dt);atualizaVeiculos(dt);
   if(!PL.veic)motorSom(0,false);
   lojasUpd(dt);itensUpd(dt);procuradoUpd(dt);spawners(dt);fxUpd(dt);
+  for(const e of EXTRAS)if(e.upd)e.upd(dt);
   if(PROC.nivel>0&&(G.flT=(G.flT||0)-dt)<=0){G.flT=.5;calculaFluxo();}   // caminho dos policiais até o jogador
   // sirene: mais alta com polícia de carro perto
   let sv=0;if(PROC.nivel>0)for(const v of VEIC){if(!v.policia||!v.ocupado)continue;sv=Math.max(sv,clamp(1-Math.hypot(v.x-PL.x,v.z-PL.z)/90,0,1));}sireneSom(sv);
@@ -467,10 +487,12 @@ function frame(now){
   else if(G.st==='titulo'||G.st==='carregando')tituloUpd(dt);
   if(typeof netFrame==='function')netFrame(dt);
   sky.position.copy(cam.position);bairrosVisiveis(false);R.render(scene,cam);
+  if(G.posRender){const f=G.posRender;G.posRender=null;f();}
 }
 function pausa(on){
   if(on&&G.st!=='jogo')return;G.st=on?'pausa':'jogo';$('pausa').classList.toggle('esc',!on);K.clear();IN.fogo=IN.mira=IN.acao=false;
   if(on){salva();motorSom(0,false);sireneSom(0);if(document.pointerLockElement)document.exitPointerLock();}
+  evento(on?'pausa':'volta');
 }
 $('voltar').onclick=()=>pausa(false);$('menuB').onclick=()=>pausa(true);
 $('gfx').onclick=()=>{CFG.leve=!CFG.leve;salvaCfg();gfx();};
@@ -479,7 +501,8 @@ $('som').textContent='SOM: '+(CFG.som?'LIGADO':'DESLIGADO');
 let zeraT=0;
 $('zera').onclick=()=>{const b=$('zera');   // dois cliques pra confirmar (sem janela de confirmação)
   if(performance.now()-zeraT>3000){zeraT=performance.now();b.textContent='CERTEZA? CLIQUE DE NOVO';setTimeout(()=>{b.textContent='COMEÇAR DO ZERO';},3000);return;}
-  zeraT=0;b.textContent='COMEÇAR DO ZERO';PL.grana=0;PL.inv={mao:{mun:0,res:0}};PL.arma='mao';PL.colete=0;poeArma(PL);salva();pausa(false);aviso('DINHEIRO E ARMAS ZERADOS',2.5);};
+  zeraT=0;b.textContent='COMEÇAR DO ZERO';PL.grana=0;PL.banco=0;PL.inv={mao:{mun:0,res:0}};PL.arma='mao';PL.colete=0;poeArma(PL);
+  for(const e of EXTRAS)if(e.zera)e.zera();salva();pausa(false);aviso('DINHEIRO E ARMAS ZERADOS',2.5);};
 $('lojaX').onclick=fechaLoja;
 addEventListener('visibilitychange',()=>{if(document.hidden&&G.st==='jogo')pausa(true);});
 function comeca(){
@@ -487,6 +510,7 @@ function comeca(){
   Object.assign(PL,{x:INI.x,z:INI.z,y:INI.y,h:INI.h,vy:0,chao:true});camY=INI.h+PI;camP=.3;
   mostraBairro(bairroDe(PL.x,PL.z),3.5);
   if(!TOQUE)aviso(semTrava?'Arraste o mouse pra girar a câmera':'Clique na tela pra controlar a câmera com o mouse',4);
+  evento('comeca');
 }
 $('jogar').onclick=comeca;
 
@@ -521,6 +545,7 @@ function montaMundo(){
     ['vida',294,178],['arma',-294,178,{arma:'carabina'}],['colete',-7,392],['arma',392,-81,{arma:'escopeta'}],['vida',-112,-297],['grana',-392,38,{val:200}],
     ['arma',-485,-81,{arma:'sub'}],['vida',485,38],['colete',193,297],['arma',-196,392,{arma:'fuzil'}],['grana',101,-392,{val:250}],['vida',-392,-392]];
   for(const [tipo,x,z,o] of it){const s=calcadaPerto(x,z);novoItem(tipo,s.x,s.z,Object.assign({fixo:true},o||{}));}
+  for(const e of EXTRAS)if(e.monta)try{e.monta(G.save||{});}catch(err){console.error(err);}
 }
 async function inicia(){
   gfx();requestAnimationFrame(frame);
@@ -533,6 +558,7 @@ async function inicia(){
     prog('Levantando os prédios...');await respira();montaBairros();fotoSatelite();feito+=15;
     for(const [src,nome,w] of et){prog('Carregando '+nome+'...');await carregaScript(src);feito+=w;}
     prog('Espalhando gente e carros...');
+    await new Promise(r=>document.readyState==='loading'?document.addEventListener('DOMContentLoaded',r,{once:true}):r());   // casa.js, celular.js e missoes.js já rodaram
     if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,2500))]);
     montaMundo();feito=tot;prog('');
     $('jogar').disabled=false;G.st='titulo';$('barra').style.visibility='hidden';if(typeof netPronto==='function')netPronto();

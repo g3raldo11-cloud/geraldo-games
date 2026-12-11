@@ -51,7 +51,7 @@ export function criarMundo(cena, camera, toast, renderer) {
       g.add(b.malha); ctx.barcos.push(b);
       ctx.interativos.push({ barco: b, get x() { return b.x; }, get z() { return b.z; }, raio: b.cfg.comp * 0.5 + 3 });
       // placa flutuante do chefe na arena
-      const tag = etiqueta(`Chefe: ${il.chefe}`, '#ff8a8a'); tag.scale.set(5, 0.95, 1);
+      const tag = etiqueta(`Chefe: ${il.chefe}`, '#ff8a8a'); tag.scale.multiplyScalar(1.55);
       tag.position.set(il.x, Y(0, 0) + 5, il.z); g.add(tag);
     }
     L.construir(g);

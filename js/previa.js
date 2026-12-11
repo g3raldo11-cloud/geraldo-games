@@ -5,7 +5,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { construirPersonagem, descartar } from './personagem.js';
+import { construirPersonagem, descartar, modeloPronto, modeloCarregado } from './personagem.js';
 
 export function criarPrevia(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -43,11 +43,17 @@ export function criarPrevia(canvas) {
   cena.add(pivo);
 
   let atual = null;
-  let alvoCam = { y: 1.0, z: 4.9, olhaY: 0.92 };
+  let alvoCam = { y: 1.0, z: 5.1, olhaY: 0.95 };
   let camAtual = { ...alvoCam };
   let arrastando = false, ultimoX = 0, giro = 0.5;
 
+  let pedido = null, esperando = false;
   function mostrar(aparencia) {
+    pedido = aparencia;
+    if (!modeloCarregado()) { // espera o modelo chegar (uma vez só)
+      if (!esperando) { esperando = true; modeloPronto.then(() => mostrar(pedido)); }
+      return;
+    }
     if (atual) { pivo.remove(atual.grupo); descartar(atual.grupo); }
     atual = construirPersonagem(aparencia);
     pivo.add(atual.grupo);
@@ -55,7 +61,7 @@ export function criarPrevia(canvas) {
 
   // Foco da câmera: 'corpo' (inteiro) ou 'rosto' (aproximado)
   function focar(tipo) {
-    alvoCam = tipo === 'rosto' ? { y: 1.7, z: 1.25, olhaY: 1.68 } : { y: 1.0, z: 4.9, olhaY: 0.92 };
+    alvoCam = tipo === 'rosto' ? { y: 1.76, z: 1.4, olhaY: 1.73 } : { y: 1.0, z: 5.1, olhaY: 0.95 };
   }
 
   canvas.addEventListener('pointerdown', (e) => { arrastando = true; ultimoX = e.clientX; canvas.setPointerCapture(e.pointerId); });

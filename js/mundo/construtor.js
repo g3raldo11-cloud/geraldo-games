@@ -95,16 +95,20 @@ export function placa(linhas, largura, altura, opts = {}) {
 // Etiqueta de nome sempre virada para a câmera.
 export function etiqueta(texto, cor = '#ffffff') {
   const cv = document.createElement('canvas');
-  cv.width = 384; cv.height = 72;
   const x = cv.getContext('2d');
-  x.font = "bold 40px 'Trebuchet MS', sans-serif";
+  const fonte = "bold 40px 'Trebuchet MS', sans-serif";
+  x.font = fonte;
+  // a largura acompanha o texto, para nomes longos não serem cortados
+  const larg = Math.max(384, Math.ceil(x.measureText(texto).width) + 28);
+  cv.width = larg; cv.height = 72;
+  x.font = fonte; // mudar o tamanho do canvas apaga o estado do contexto
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.lineWidth = 8; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(texto, 192, 38);
-  x.fillStyle = cor; x.fillText(texto, 192, 38);
+  x.lineWidth = 8; x.strokeStyle = 'rgba(0,0,0,.85)'; x.strokeText(texto, larg / 2, 38);
+  x.fillStyle = cor; x.fillText(texto, larg / 2, 38);
   const tx = new THREE.CanvasTexture(cv);
   tx.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false }));
-  s.scale.set(3.2, 0.6, 1);
+  s.scale.set(3.2 * larg / 384, 0.6, 1);
   return s;
 }
 

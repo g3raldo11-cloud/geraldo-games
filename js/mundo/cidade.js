@@ -41,8 +41,8 @@ function loja(grupo, x, z, rot, y, { nome, cor, telhado, largura = 22, prof = 16
   const pl = placa(nome, 14, 3.4, { fundo: fundoPlaca, cor: corTexto });
   pl.position.set(0, altura - 1.2, prof / 2 + 0.2); g.add(pl);
   // balcão na frente
-  const balcao = new THREE.Mesh(new THREE.BoxGeometry(9, 1.6, 2), material('#8a5a2e'));
-  balcao.position.set(0, 0.8, prof / 2 + 4); g.add(balcao);
+  const balcao = new THREE.Mesh(new THREE.BoxGeometry(9, 1.1, 2), material('#8a5a2e'));
+  balcao.position.set(0, 0.55, prof / 2 + 4); g.add(balcao);
   grupo.add(g);
   const girado = Math.abs(Math.sin(rot)) > 0.5;
   colCaixa(x, z, girado ? prof : largura, girado ? largura : prof);

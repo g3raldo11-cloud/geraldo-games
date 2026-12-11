@@ -2,7 +2,7 @@
 // O jogo em si: jogador, câmera, controles, barcos, HUD e minimapa.
 // ============================================================
 import * as THREE from 'three';
-import { construirPersonagem, descartar } from './personagem.js';
+import { construirPersonagem, descartar, modeloPronto, modeloCarregado } from './personagem.js';
 import { criarMundo } from './mundo/mundo.js';
 import { alturaChao, resolverColisao, zonaSegura, ilhaEm, ilhas, MUNDO } from './mundo/terreno.js';
 import { waveY } from './mundo/mar.js';
@@ -122,6 +122,11 @@ function descerDoBarco() {
 
 // ---------- Início / reinício ----------
 export function iniciarJogo(save, aoSair) {
+  // o modelo do personagem (GLB) precisa ter chegado
+  if (!modeloCarregado()) {
+    modeloPronto.then(() => iniciarJogo(save, aoSair), () => alert('Não deu para carregar o personagem. Recarregue a página.'));
+    return;
+  }
   if (!S) criar();
   S.aoSair = aoSair;
   // reconstrói o personagem com a aparência atual
@@ -214,6 +219,7 @@ function posicionarModelo() {
   g.rotation.y = j.rot;
   g.visible = S.terceira;
   const zero = () => { p.joelhoE.rotation.x = p.joelhoD.rotation.x = 0; p.cotoveloE.rotation.x = p.cotoveloD.rotation.x = -0.12; };
+  p.tronco.rotation.set(0, 0, 0);
   if (j.barco) { // segurando o leme
     p.bracoE.rotation.x = p.bracoD.rotation.x = -0.9; p.cotoveloE.rotation.x = p.cotoveloD.rotation.x = -0.5;
     p.pernaE.rotation.x = p.pernaD.rotation.x = 0; p.joelhoE.rotation.x = p.joelhoD.rotation.x = 0;
@@ -238,6 +244,8 @@ function posicionarModelo() {
     p.bracoE.rotation.x = -s1 * amp * 0.9; p.bracoD.rotation.x = s1 * amp * 0.9;
     const dobra = -0.12 - amp * 0.8; // cotovelos dobram ao correr
     p.cotoveloE.rotation.x = p.cotoveloD.rotation.x = dobra;
+    p.tronco.rotation.x = amp * 0.14; // inclina para a frente
+    p.tronco.rotation.y = s1 * amp * 0.12; // ombros giram contra as pernas
     if (v < 0.02) { zero(); p.bracoE.rotation.x = Math.sin(t * 1.6) * 0.02; p.bracoD.rotation.x = -Math.sin(t * 1.6) * 0.02; p.cabeca.rotation.y = Math.sin(t * 0.4) * 0.15; }
     else p.cabeca.rotation.y *= 0.9;
   }
@@ -256,7 +264,7 @@ function posicionarCamera() {
     cam.position.y = Math.max(cam.position.y, gy + 0.7, waveY(cam.position.x, cam.position.z, S.t) + 0.6);
     cam.lookAt(alvo);
   } else {
-    cam.position.set(j.x, j.y + (j.nadando ? 0.9 : 1.66), j.z);
+    cam.position.set(j.x, j.y + (j.nadando ? 0.9 : 1.7), j.z);
     cam.lookAt(cam.position.clone().add(d));
   }
 }

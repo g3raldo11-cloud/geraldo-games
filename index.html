@@ -12,6 +12,27 @@
 </head>
 <body>
   <canvas id="fundo"></canvas>
+  <canvas id="jogo" hidden></canvas>
+
+  <!-- HUD do jogo -->
+  <div id="hud" hidden>
+    <div id="hud-local"></div>
+    <canvas id="minimapa" width="180" height="180"></canvas>
+    <div id="mira" hidden>+</div>
+    <div id="hud-prompt" hidden></div>
+    <div id="hud-toast" hidden></div>
+    <div id="hud-ajuda">
+      <b>WASD</b> andar · <b>Shift</b> correr · <b>Espaço</b> pular · <b>E</b> interagir · <b>V</b> câmera · <b>Esc</b> pausa
+    </div>
+  </div>
+  <div id="pausa" hidden>
+    <div class="painel pequeno">
+      <h2 id="pausa-titulo">Jogo pausado</h2>
+      <p class="nota-pausa">Clique em Jogar para travar o mouse e controlar a câmera.</p>
+      <button class="btn" id="pausa-continuar">▶ Continuar</button>
+      <button class="btn pequeno" id="pausa-menu">Sair para o menu</button>
+    </div>
+  </div>
 
   <main id="app">
 

@@ -9,6 +9,7 @@ import {
 import { carregarSave, salvarSave } from './armazenamento.js';
 import { iniciarFundo } from './fundo.js';
 import { criarPrevia } from './previa.js';
+import { iniciarJogo } from './jogo.js';
 
 const save = carregarSave();
 const ap = save.aparencia;
@@ -29,14 +30,15 @@ function irPara(id) {
   }
 }
 
-let previa;
+let previa, fundo;
 try {
-  iniciarFundo(document.getElementById('fundo'));
+  fundo = iniciarFundo(document.getElementById('fundo'));
   previa = criarPrevia(document.getElementById('previa'));
 } catch (e) {
   // Sem WebGL: o menu continua funcionando, só sem os gráficos 3D.
   console.error(e);
   previa = { iniciar() {}, parar() {}, mostrar() {}, focar() {} };
+  fundo = { parar() {}, retomar() {} };
   document.body.classList.add('sem-webgl');
 }
 
@@ -185,7 +187,16 @@ const acoes = {
   sair,
   menu: () => irPara('menu'),
   custom: () => irPara('custom'),
-  solo: () => aviso('O mundo 3D chega na próxima etapa. Seu pirata já está salvo!'),
+  solo: () => {
+    salvarSave(save);
+    fundo.parar();
+    document.getElementById('app').hidden = true;
+    iniciarJogo(save, () => { // ao sair do jogo, volta para o menu
+      fundo.retomar();
+      document.getElementById('app').hidden = false;
+      irPara('menu');
+    });
+  },
   'criar-sala': () => aviso('As salas multiplayer chegam na Etapa 3.'),
   'entrar-sala': () => {
     const box = document.getElementById('entrar-sala-box');

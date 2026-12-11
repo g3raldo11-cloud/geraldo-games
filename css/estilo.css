@@ -109,3 +109,20 @@ input[type=text] {
   .opcoes-aba { max-height: 34vh; }
 }
 body.sem-webgl #previa::after { content: 'Sem WebGL'; }
+
+/* ===== Jogo (HUD) ===== */
+#jogo { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; color: #fff; text-shadow: 0 2px 4px #000; }
+#hud-local { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: rgba(20,30,50,.6); border: 2px solid rgba(255,255,255,.5); border-radius: 999px; padding: 6px 16px; font-weight: 700; white-space: nowrap; }
+#hud-local .pvp { color: #ff8a8a; }
+#hud-local b:not(.pvp) { color: #8dffa3; }
+#minimapa { position: absolute; top: 12px; right: 12px; width: 180px; height: 180px; border: 3px solid #4a2c17; border-radius: 50%; box-shadow: 0 4px 12px rgba(0,0,0,.5); }
+#mira { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); font-size: 28px; font-weight: 700; opacity: .8; }
+#hud-prompt { position: absolute; bottom: 22%; left: 50%; transform: translateX(-50%); background: rgba(20,30,50,.75); border: 2px solid #ffd56b; border-radius: 12px; padding: 8px 16px; font-weight: 700; font-size: 1.1rem; }
+kbd { background: #ffd56b; color: #3b2412; border-radius: 6px; padding: 1px 8px; text-shadow: none; font-weight: 800; }
+#hud-toast { position: absolute; top: 18%; left: 50%; transform: translateX(-50%); background: rgba(20,30,50,.8); border: 2px solid #fff; border-radius: 12px; padding: 10px 18px; font-weight: 700; max-width: 90vw; text-align: center; }
+#hud-ajuda { position: absolute; bottom: 10px; left: 12px; font-size: .8rem; opacity: .85; background: rgba(20,30,50,.45); padding: 4px 10px; border-radius: 8px; max-width: 70vw; }
+#pausa { position: fixed; inset: 0; z-index: 10; background: rgba(10,20,40,.55); display: flex; align-items: center; justify-content: center; }
+#pausa[hidden] { display: none; }
+.nota-pausa { margin: 0; font-size: .9rem; opacity: .8; }
+@media (max-width: 760px) { #minimapa { width: 120px; height: 120px; } #hud-ajuda { display: none; } #hud-local { font-size: .8rem; max-width: 60vw; white-space: normal; text-align: center; border-radius: 14px; } }

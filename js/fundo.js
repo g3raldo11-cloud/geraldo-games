@@ -84,9 +84,14 @@ export function iniciarFundo(canvas) {
     renderer.render(cena, camera);
   }
   quadro();
+  let forcadoParado = false;
   // Permite pausar quando a aba não está visível
   document.addEventListener('visibilitychange', () => {
     const vis = !document.hidden;
-    if (vis && !ativo) { ativo = true; quadro(); } else if (!vis) ativo = false;
+    if (vis && !ativo && !forcadoParado) { ativo = true; quadro(); } else if (!vis) ativo = false;
   });
+  return {
+    parar() { forcadoParado = true; ativo = false; },
+    retomar() { if (forcadoParado) { forcadoParado = false; ativo = true; quadro(); } },
+  };
 }

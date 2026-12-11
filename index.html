@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>NOME DO JOGO</title>
+  <link rel="stylesheet" href="css/estilo.css">
+  <!-- Three.js local (pasta lib/), carregado via import map -->
+  <script type="importmap">
+    { "imports": { "three": "./lib/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="fundo"></canvas>
+
+  <main id="app">
+
+    <!-- MENU PRINCIPAL -->
+    <section class="tela ativa" id="tela-menu">
+      <h1 class="titulo" data-nome-jogo>NOME DO JOGO</h1>
+      <p class="subtitulo">Piratas · Frutas · Espadas · Alto-mar</p>
+      <nav class="botoes">
+        <button class="btn grande" data-acao="jogar">⚓ JOGAR</button>
+        <button class="btn grande" data-acao="opcoes">⚙️ OPÇÕES</button>
+        <button class="btn grande" data-acao="sair">🚪 SAIR</button>
+      </nav>
+    </section>
+
+    <!-- OPÇÕES -->
+    <section class="tela" id="tela-opcoes">
+      <div class="painel pequeno">
+        <h2>Opções</h2>
+        <p>Ainda não há configurações</p>
+        <button class="btn" data-acao="menu">Voltar</button>
+      </div>
+    </section>
+
+    <!-- OBRIGADO (quando o navegador não deixa fechar a aba) -->
+    <section class="tela" id="tela-obrigado">
+      <div class="painel pequeno">
+        <h2>Obrigado por jogar!</h2>
+        <p>Até a próxima aventura, pirata. 🏴‍☠️</p>
+        <button class="btn" data-acao="menu">Voltar ao menu</button>
+      </div>
+    </section>
+
+    <!-- CUSTOMIZAÇÃO DO PERSONAGEM -->
+    <section class="tela" id="tela-custom">
+      <div class="custom">
+        <div class="custom-previa">
+          <canvas id="previa"></canvas>
+          <p class="dica">Arraste para girar</p>
+        </div>
+        <div class="painel custom-controles">
+          <h2>Seu pirata</h2>
+          <label class="campo-nome">
+            <span>Nome do jogador</span>
+            <input id="campo-nome" type="text" maxlength="14" placeholder="Digite seu nome" autocomplete="off">
+          </label>
+          <div id="abas" class="abas" role="tablist"></div>
+          <div id="opcoes-aba" class="opcoes-aba"></div>
+          <p id="erro-nome" class="erro" hidden>Digite um nome para continuar.</p>
+          <div class="linha-botoes">
+            <button class="btn pequeno" data-acao="menu">← Voltar</button>
+            <button class="btn pequeno" id="btn-aleatorio">🎲 Aleatório</button>
+            <button class="btn pequeno destaque" id="btn-continuar">Continuar →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ESCOLHA DO MODO -->
+    <section class="tela" id="tela-modo">
+      <div class="painel medio">
+        <h2>Escolha o modo</h2>
+        <p class="ola">Capitão <strong id="nome-modo"></strong></p>
+        <div class="botoes">
+          <button class="btn grande" data-acao="solo">🧭 JOGAR SOZINHO</button>
+          <button class="btn grande" data-acao="criar-sala">🏴‍☠️ CRIAR SALA</button>
+          <button class="btn grande" data-acao="entrar-sala">🤝 ENTRAR NUMA SALA</button>
+        </div>
+        <div id="entrar-sala-box" class="entrar-sala" hidden>
+          <input id="codigo-sala" type="text" maxlength="8" placeholder="Código da sala" autocomplete="off">
+          <button class="btn pequeno destaque" data-acao="confirmar-entrar">Entrar</button>
+        </div>
+        <p id="aviso-modo" class="aviso" hidden></p>
+        <button class="btn pequeno" data-acao="custom">← Voltar</button>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

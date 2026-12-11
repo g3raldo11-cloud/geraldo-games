@@ -6,7 +6,7 @@ const NET={on:false,host:false,peer:null,conn:null,conns:new Map(),me:0,sala:'',
 const REMOTOS=new Map();   // id → jogador de fora (boneco, carro e plaquinha com o nome)
 const NCH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',SALA_ID=c=>'tretacity-'+c,MAXJ=4;
 const COR_J=['#ffd21f','#5dc8ff','#ff6ad5','#7dff6a','#ff9a3d'];
-const tcv=()=>'tc1|'+(window.CARROS?CARROS.list.length:0)+'|'+(window.NPCS?NPCS.chars.length:0)+'|'+Object.keys(ARM).length;   // só joga junto quem tem o mesmo jogo
+const tcv=()=>'tc2|'+(window.CARROS?CARROS.list.length:0)+'|'+(window.NPCS?NPCS.chars.length:0)+'|'+Object.keys(ARM).length;   // só joga junto quem tem o mesmo jogo
 const nickOk=n=>(String(n||'').replace(/[^\p{L}\p{N} _\-.!?]/gu,'').replace(/\s+/g,' ').trim().slice(0,14))||'B3NNY';
 const num=(v,lo,hi,d=0)=>{v=+v;return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d;};
 const r2=v=>Math.round(v*100)/100,r3=v=>Math.round(v*1000)/1000;

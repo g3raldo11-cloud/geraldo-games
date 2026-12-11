@@ -33,40 +33,16 @@ const sun=new THREE.DirectionalLight(0xfff0d4,.85);sun.position.set(.55,1,.35);s
 function gfx(){const f=CFG.leve?230:330;scene.fog.near=f*.3;scene.fog.far=f;cam.far=f+40;cam.updateProjectionMatrix();sky.scale.setScalar(f*.95);
   R.setPixelRatio(Math.min(devicePixelRatio||1,CFG.leve?1.25:2));resize();$('gfx').textContent='GRÁFICOS: '+(CFG.leve?'LEVE':'ALTO');}
 
-/* ===== mapa de colisão: células de 0,5 m com chão, parede e topo (feito na conversão) ===== */
-const MP=window.MAPA,MW=MP.w,MH=MP.h,X0=MP.x0,Z0=MP.z0,CS=MP.cs,X1=X0+MW*CS,Z1=Z0+MH*CS;
-let FL,BK,HB,TP,DRUA,SEGI;
-async function imgDados(src){
-  let im=null;
-  try{if(window.createImageBitmap){const bl=await (await fetch(src)).blob();im=await createImageBitmap(bl,{colorSpaceConversion:'none',premultiplyAlpha:'none'});}}catch(e){im=null;}
-  if(!im)im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src;});
-  const c=document.createElement('canvas');c.width=MW;c.height=MH;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);return x.getImageData(0,0,MW,MH).data;
-}
-async function carregaMapa(){
-  const [A,B]=await Promise.all([imgDados(MP.a),imgDados(MP.b)]),N=MW*MH;
-  FL=new Float32Array(N);BK=new Uint8Array(N);HB=new Float32Array(N);TP=new Float32Array(N);
-  for(let i=0,j=0;i<N;i++,j+=4){FL[i]=((A[j]<<8|A[j+1])-32768)/10;BK[i]=A[j+2]>127?1:0;HB[i]=((B[j]<<8|B[j+1])-32768)/10;TP[i]=FL[i]+B[j+2]/4;}
-}
-const cel=(x,z)=>{const ix=Math.floor((x-X0)/CS),iz=Math.floor((z-Z0)/CS);return ix<0||iz<0||ix>=MW||iz>=MH?-1:iz*MW+ix;};
-// dentro da City: as células; fora dela: os bairros (bairros.js, feitos na conta)
-const alt=(x,z)=>{const i=cel(x,z);return i<0?altFora(x,z):BK[i]?HB[i]:FL[i];};        // onde dá pra pisar
-const piso=(x,z)=>{const i=cel(x,z);return i<0?pisoFora(x,z):FL[i];};                  // o chão, ignorando paredes
-const camBate=(x,y,z)=>{const i=cel(x,z);return i<0?bateFora(x,y,z,.3):y<FL[i]+.3||BK[i]&&y<TP[i]+.3;};
+/* ===== colisão: Perdizes é feita na conta, quarteirão por quarteirão (bairros.js), sem grade de células ===== */
+const alt=(x,z)=>altFora(x,z);              // onde dá pra pisar
+const piso=(x,z)=>pisoFora(x,z);            // o chão, ignorando paredes
+const camBate=(x,y,z)=>bateFora(x,y,z,.3);
 // tiro e visão: anda pelo raio até bater no cenário
-function raioMundo(ox,oy,oz,dx,dy,dz,max){
-  for(let t=.15;t<max;t+=.2){const x=ox+dx*t,y=oy+dy*t,z=oz+dz*t,i=cel(x,z);if(i<0){if(bateFora(x,y,z,0))return t;continue;}if(y<FL[i]||BK[i]&&y<TP[i])return t;}return max;}
+function raioMundo(ox,oy,oz,dx,dy,dz,max){for(let t=.15;t<max;t+=.2)if(bateFora(ox+dx*t,oy+dy*t,oz+dz*t,0))return t;return max;}
 function enxerga(ax,ay,az,bx,by,bz){const dx=bx-ax,dy=by-ay,dz=bz-az,L=Math.hypot(dx,dy,dz);if(L<.5)return true;return raioMundo(ax,ay,az,dx/L,dy/L,dz/L,L)>=L-.4;}
 
-/* ===== ruas da cidade (linha do meio de cada rua): o anel em volta, a avenida, a rua do meio e mais duas ===== */
-const RUAS=(()=>{const xL=-240.75,xR=241.25,zT=-247.25,zB=247.25,zAv=-24.5,xV=54,xO=-68.25,zLe=105.25;
-  // o anel tem um ponto em cada rua dos bairros que encosta nele (é por ali que o trânsito sai da City)
-  const B={anel:[[xL,zT],[-154.5,zT],[xO,zT],[xV,zT],[147.6,zT],[xR,zT],[xR,-136],[xR,zAv],[xR,zLe],[xR,zB],[147.6,zB],[xV,zB],[xO,zB],[-154.5,zB],[xL,zB],[xL,zLe],[xL,zAv],[xL,-136],[xL,zT]],
-    av:[[xL,zAv],[xO,zAv],[xV,zAv],[xR,zAv]],meio:[[xV,zT],[xV,zAv],[xV,zLe],[xV,zB]],oeste:[[xO,zAv],[xO,zB]],leste:[[xV,zLe],[xR,zLe]]};
-  const R={};for(const k in B){const P=B[k],o=[];   // um ponto a cada ~10 m; os cruzamentos são pontos iguais nas duas ruas
-    for(let i=0;i<P.length-1;i++){const [ax,az]=P[i],[bx,bz]=P[i+1],n=Math.max(1,Math.round(Math.hypot(bx-ax,bz-az)/10));for(let s=0;s<n;s++)o.push([ax+(bx-ax)*s/n,az+(bz-az)*s/n]);}
-    o.push(P[P.length-1].slice());R[k]=o;}
-  return R;})();
-const MEIA={anel:8.4,av:8.2,meio:8.2,oeste:8.4,leste:11.6};  // meia largura da pista (até perto do meio-fio)
+/* ===== ruas (linha do meio de cada rua): todas vêm da grade de Perdizes (ruasFora, em bairros.js) ===== */
+const RUAS={},MEIA={};  // pontos de cada rua e a meia largura da pista (até perto do meio-fio)
 const FAIXA=3;  // o trânsito anda 3 m à direita do meio da rua
 const SEGS=[];
 // grafo das ruas: cada ponto é um nó (ponto repetido em duas ruas vira um nó só: o cruzamento)
@@ -88,30 +64,12 @@ function rotaNos(de,ate){ // Dijkstra com fila de prioridade (o grafo ficou gran
 }
 function noPerto(x,z){let b=0,bd=1e9;for(let i=0;i<NOS.length;i++){const d=(NOS[i].x-x)**2+(NOS[i].z-z)**2;if(d<bd){bd=d;b=i;}}return b;}
 function calculaRuas(){
-  const N=MW*MH;DRUA=new Float32Array(N).fill(99);SEGI=new Int16Array(N).fill(-1);
-  for(const k in RUAS)for(const p of RUAS[k]){if(cel(p[0],p[1])<0){p[2]=YR;continue;}const hs=[];for(let dz=-3;dz<=3;dz+=.5)for(let dx=-3;dx<=3;dx+=.5){const i=cel(p[0]+dx,p[1]+dz);if(i>=0&&!BK[i])hs.push(FL[i]);}hs.sort((a,b)=>a-b);p[2]=hs.length?hs[hs.length>>1]:0;}
-  for(const k in RUAS){const P=RUAS[k];for(let s=0;s<P.length-1;s++){const a=P[s],b=P[s+1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);SEGS.push({k,ax:a[0],az:a[1],bx:b[0],bz:b[1],ha:a[2],hb:b[2],dx:dx/L,dz:dz/L,L,hw:MEIA[k],fora:RUAS_FORA.includes(k)});}}
-  const M=16;
-  SEGS.forEach((g,si)=>{if(g.fora)return;   // as ruas dos bairros não entram nas células da City
-    const i0=Math.max(0,Math.floor((Math.min(g.ax,g.bx)-M-X0)/CS)),i1=Math.min(MW-1,Math.floor((Math.max(g.ax,g.bx)+M-X0)/CS));
-    const j0=Math.max(0,Math.floor((Math.min(g.az,g.bz)-M-Z0)/CS)),j1=Math.min(MH-1,Math.floor((Math.max(g.az,g.bz)+M-Z0)/CS));
-    for(let j=j0;j<=j1;j++){const z=Z0+(j+.5)*CS;for(let i=i0;i<=i1;i++){const x=X0+(i+.5)*CS,t=clamp((x-g.ax)*g.dx+(z-g.az)*g.dz,0,g.L),d=Math.hypot(x-g.ax-g.dx*t,z-g.az-g.dz*t),c=j*MW+i;
-      if(d<DRUA[c]){DRUA[c]=d;SEGI[c]=si;}}}});
-  // asfalta a pista: tira do caminho os carros "fantasmas" da foto 3D e as copas que descem até o chão
-  for(let c=0;c<N;c++){const si=SEGI[c];if(si<0)continue;const g=SEGS[si];if(DRUA[c]>g.hw)continue;
-    const x=X0+(c%MW+.5)*CS,z=Z0+(((c/MW)|0)+.5)*CS,h=lerp(g.ha,g.hb,clamp(((x-g.ax)*g.dx+(z-g.az)*g.dz)/g.L,0,1));
-    if(BK[c]){if(Math.abs(FL[c]-h)<1.5){BK[c]=0;FL[c]=h;}}else if(Math.abs(FL[c]-h)>.3)FL[c]=h;}
+  for(const k in RUAS){const P=RUAS[k];for(const p of P)p[2]=YR;
+    for(let s=0;s<P.length-1;s++){const a=P[s],b=P[s+1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);SEGS.push({k,ax:a[0],az:a[1],bx:b[0],bz:b[1],ha:a[2],hb:b[2],dx:dx/L,dz:dz/L,L,hw:MEIA[k]});}}
 }
-const naPista=(x,z)=>{const i=cel(x,z);return i<0?tipoFora(x,z)===0:SEGI[i]>=0&&DRUA[i]<SEGS[SEGI[i]].hw;};
-const naCalcada=c=>!BK[c]&&SEGI[c]>=0&&DRUA[c]>SEGS[SEGI[c]].hw+.4&&DRUA[c]<SEGS[SEGI[c]].hw+7;
+const naPista=(x,z)=>tipoFora(x,z)===0;
 // ponto mais perto em qualquer rua
 function pontoRua(x,z){let b=null,bd=1e9;for(const g of SEGS){const t=clamp((x-g.ax)*g.dx+(z-g.az)*g.dz,0,g.L),px=g.ax+g.dx*t,pz=g.az+g.dz*t,d=(x-px)**2+(z-pz)**2;if(d<bd){bd=d;b={x:px,z:pz,g,d:Math.sqrt(d)};}}return b;}
-// marca uma área (caixa girada) como parede no mapa de colisão (lojas, oficina)
-function carimba(cx,cz,rot,w,d,altura,base){
-  const c=Math.cos(rot),s=Math.sin(rot),r=Math.hypot(w,d)/2+.5;
-  for(let z=cz-r;z<=cz+r;z+=CS/2)for(let x=cx-r;x<=cx+r;x+=CS/2){const dx=x-cx,dz=z-cz,lx=dx*c-dz*s,lz=dx*s+dz*c;if(Math.abs(lx)>w/2||Math.abs(lz)>d/2)continue;
-    const i=cel(x,z);if(i<0)continue;BK[i]=1;HB[i]=base+altura;TP[i]=base+altura;}
-}
 
 /* ===== o que fica entre a câmera e o jogador some (copa de árvore, marquise, telhado) ===== */
 const VISAO={uCam:{value:new THREE.Vector3()},uAlvo:{value:new THREE.Vector3()},uOn:{value:0}};
@@ -122,35 +80,8 @@ function vazado(mat){
       'void main() {\nif(uOn>.5){vec3 ab=uAlvo-uCam;float t=clamp(dot(vMw-uCam,ab)/max(dot(ab,ab),1e-4),0.,1.);if(t<.88&&distance(vMw,uCam+ab*t)<mix(1.9,.45,t))discard;}');};
   mat.customProgramCacheKey=()=>'vazado';return mat;}
 
-/* ===== a cidade (modelo 3D, peças por material) ===== */
-let CIDG=null;
-function cidadeGeo(p){
-  const D=MeshoptDecoder,pos=new Uint8Array(p.nv*8),nrm=new Uint8Array(p.nv*4),uv=new Uint8Array(p.nv*4),idx=new Uint8Array(p.ni*p.is);
-  D.decodeVertexBuffer(pos,p.nv,8,b64u(p.p));D.decodeVertexBuffer(nrm,p.nv,4,b64u(p.n));D.decodeVertexBuffer(uv,p.nv,4,b64u(p.u));D.decodeIndexBuffer(idx,p.ni,p.is,b64u(p.i));
-  const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Int16Array(pos.buffer),4),3,0,false));
-  g.setAttribute('normal',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Int8Array(nrm.buffer),4),3,0,true));
-  g.setAttribute('uv',new THREE.BufferAttribute(new Int16Array(uv.buffer),2,true));
-  g.setIndex(new THREE.BufferAttribute(p.is===4?new Uint32Array(idx.buffer):new Uint16Array(idx.buffer),1));
-  g.computeBoundingSphere();return g;
-}
-function montaCidade(){
-  const D=window.CIDADE.cidade,grp=new THREE.Group(),s=D.sc,off=D.lo.map(v=>v+32768*s),an=Math.min(8,R.capabilities.getMaxAnisotropy());
-  const prom=[],tx=D.tex.map(src=>{const im=new Image(),t=new THREE.Texture(im);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=CFG.leve?2:an;
-    prom.push(new Promise(ok=>{im.onload=()=>{t.needsUpdate=true;ok();};im.onerror=ok;}));im.src=src;return t;});
-  for(const p of D.parts){
-    const o={side:THREE.DoubleSide},k=D.unlit?1:.74;   // modelo com luz: um pouco mais escuro pra o sol não estourar
-    if(p.t>=0){const t=tx[p.t];if(p.uvf!==1){const t2=t.clone();t2.repeat.set(p.uvf,p.uvf);o.map=t2;}else o.map=t;if(k<1)o.color=new THREE.Color(k,k,k);}
-    else o.color=new THREE.Color(p.col[0]*k,p.col[1]*k,p.col[2]*k);
-    if(p.cut)o.alphaTest=.5;
-    const m=new THREE.Mesh(cidadeGeo(p),vazado(D.unlit?new THREE.MeshBasicMaterial(o):new THREE.MeshLambertMaterial(o)));
-    m.scale.setScalar(s);m.position.set(off[0],off[1],off[2]);m.matrixAutoUpdate=false;m.updateMatrix();grp.add(m);
-  }
-  scene.add(grp);CIDG=grp;delete window.CIDADE.cidade;
-  return Promise.all(prom);
-}
 function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
-// fotos de cima (viram o minimapa): o mundo todo e a City com mais detalhe
+// fotos de cima (viram o minimapa): Perdizes inteira e o miolo dela com mais detalhe
 let SAT=null,SATW=null;
 function fotoCima(x0,z0,x1,z1,px,objs){
   const W=x1-x0,H=z1-z0,ppm=px/Math.max(W,H),w=Math.round(W*ppm),h=Math.round(H*ppm),rt=new THREE.WebGLRenderTarget(w,h);
@@ -165,8 +96,8 @@ function fotoCima(x0,z0,x1,z1,px,objs){
 }
 function fotoSatelite(){
   bairrosVisiveis(true);
-  SATW=fotoCima(-WM,-WM,WM,WM,CFG.leve?1024:2048,[CIDG,BAIRROS_G]);
-  SAT=fotoCima(X0,Z0,X1,Z1,CFG.leve?1024:2048,[CIDG]);
+  SATW=fotoCima(-WM,-WM,WM,WM,CFG.leve?1024:2048,[BAIRROS_G]);
+  SAT=fotoCima(-400,-400,400,400,CFG.leve?1024:2048,[BAIRROS_G]);
 }
 
 /* ===== sombra redonda embaixo de gente e carro ===== */

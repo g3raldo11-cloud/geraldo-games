@@ -202,7 +202,7 @@ function alvoAuto(o,dirH,cone,alc,quem){
 }
 
 /* ===== NPCs: cidadãos andando na calçada e policiais ===== */
-const GENTE=[];let CALC=null;
+const GENTE=[];
 function criaNpc(cdef,x,z,tipo){
   const J=montaNpc(cdef),p=novaPessoa(J,{x,z,y:chaoEm(x,z),h:Math.random()*TAU,tipo,cdef,vida:tipo==='pol'?90:45,alt:cdef.h,est:'anda',tt:0,tr:0,ax:x,az:z,parado:0,vel:1.15+Math.random()*.4,cd:1+Math.random(),medo:0});
   if(tipo==='pol'){p.arma=PROC.nivel>=4&&Math.random()<.5?'fuzil':'pistola';poeArma(p);}
@@ -215,8 +215,7 @@ function criaCidadao(x,z){_civs=_civs||CIVS();return criaNpc(escolhe(_civs),x,z,
 function criaPolicial(x,z){_pols=_pols||POLS();return criaNpc(escolhe(_pols),x,z,'pol');}
 function caminhoLivre(x0,z0,x1,z1,y0,podeRua){
   const L=Math.hypot(x1-x0,z1-z0),n=Math.ceil(L/.5);let h=y0;
-  for(let s=1;s<=n;s++){const x=lerp(x0,x1,s/n),z=lerp(z0,z1,s/n),i=cel(x,z);let f;
-    if(i>=0){if(BK[i])return false;f=FL[i];}else{f=altFora(x,z);if(f>50)return false;}   // fora da City: os bairros
+  for(let s=1;s<=n;s++){const x=lerp(x0,x1,s/n),z=lerp(z0,z1,s/n),f=altFora(x,z);if(f>50)return false;
     if(Math.abs(f-h)>.5)return false;h=f;
     if(!podeRua&&naPista(x,z))return false;}
   return true;

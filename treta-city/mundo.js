@@ -495,22 +495,21 @@ function montaMundo(){
   carregaSave();
   for(const id in LOJAS_DEF){const P=LOJA_LUGAR[id];if(!P)continue;const [nome,tipo,cor]=LOJAS_DEF[id];LOJAS.push(Object.assign({y:YC},P,{id,nome,tipo,cor}));}
   LOJAS.forEach(montaLoja);
-  // calçadas da City (onde nasce gente) e, junto, as dos bairros
-  const L=[];for(let c=0;c<MW*MH;c+=1){if(!naCalcada(c))continue;const i=c%MW,j=(c/MW)|0;if(i<6||j<6||i>MW-7||j>MH-7)continue;
-    const f=FL[c];if(Math.abs(FL[c+1]-f)>.25||Math.abs(FL[c-1]-f)>.25||Math.abs(FL[c+MW]-f)>.25||Math.abs(FL[c-MW]-f)>.25||BK[c+1]||BK[c-1]||BK[c+MW]||BK[c-MW])continue;L.push(c);}
-  CALC=Int32Array.from(L);montaCalcadas();
+  // calçadas (onde nasce gente)
+  montaCalcadas();
   // começo: na calçada da avenida
   const s=calcadaPerto(2,-13);INI={x:s.x,z:s.z,y:s.y,h:-PI/2};Object.assign(PL,INI);camY=INI.h+PI;
-  // vagas: na beira das ruas da City e nos estacionamentos, miolos de quarteirão e na delegacia dos bairros
+  // vagas: na beira das ruas do Centro e em volta dele, nos estacionamentos, miolos de quarteirão e na delegacia
   seed=1234;
   const ids=['seda','suv','cupe','turbo','conversivel','caspita','touro','flecha','seda','suv','faisca','tufao'].filter(id=>defVeic(id));
-  const ruasCity=SEGS.filter(g=>!g.fora);
-  for(let k=0;k<1500&&VAGAS.length<40;k++){const g=ruasCity[Math.floor(rnd()*ruasCity.length)],t=rnd()*g.L,lado=rnd()<.5?1:-1,off=g.hw-1.25;   // na faixa de estacionar, junto do meio-fio
+  const perto=SEGS.filter(g=>Math.max(Math.abs(g.ax),Math.abs(g.az),Math.abs(g.bx),Math.abs(g.bz))<420);
+  for(let k=0;k<2500&&VAGAS.length<48;k++){const g=perto[Math.floor(rnd()*perto.length)],t=rnd()*g.L,lado=rnd()<.5?1:-1,off=g.hw-1.25;   // na faixa de estacionar, junto do meio-fio
     const x=g.ax+g.dx*t-g.dz*off*lado,z=g.az+g.dz*t+g.dx*off*lado;
     if(Math.hypot(x-INI.x,z-INI.z)<8||VAGAS.some(v=>Math.hypot(v.x-x,v.z-z)<14))continue;
-    const h=Math.atan2(g.dx,g.dz)+(lado>0?PI:0),f=piso(x,z);let ok=true;
-    for(let a=-1.1;a<=1.1&&ok;a+=.5)for(let b=-2.5;b<=2.5&&ok;b+=.5){const wx=x+a*Math.cos(h)+b*Math.sin(h),wz=z-a*Math.sin(h)+b*Math.cos(h),i=cel(wx,wz);if(i<0||BK[i]||Math.abs(FL[i]-f)>.3)ok=false;}
-    if(!ok)continue;VAGAS.push({id:ids[VAGAS.length%ids.length],x,z,h,y:f});}
+    const h=Math.atan2(g.dx,g.dz)+(lado>0?PI:0);let ok=true;
+    // a vaga inteira na pista e longe de esquina (do lado do meio-fio tem que ter calçada, não outra rua)
+    for(let b=-8;b<=8&&ok;b+=1){const cx=x+g.dx*b,cz=z+g.dz*b;if(!naPista(cx,cz)||naPista(cx-g.dz*lado*2.6,cz+g.dx*lado*2.6))ok=false;}
+    if(!ok)continue;VAGAS.push({id:ids[VAGAS.length%ids.length],x,z,h,y:YR});}
   for(const g of VAGAS_FORA)VAGAS.push(Object.assign({id:g.pol?escolhe(['seda','suv']):ids[Math.floor(rnd()*ids.length)]},g));
   // a moto da polícia do lado da delegacia
   const D=LOJAS.find(l=>l.id==='deleg');if(D){const [mx,mz]=lojaMundo(D,7,0),ml=achaLivre(mx,mz,8),mv={id:'moto',x:ml.x,z:ml.z,h:D.r+PI/2,y:ml.y};VAGAS.push(mv);}
@@ -525,13 +524,14 @@ function montaMundo(){
 }
 async function inicia(){
   gfx();requestAnimationFrame(frame);
-  const bar=$('barra').firstElementChild,msg=$('carr'),et=[['cid_cidade.js','a cidade',30],['npcs.js','os cidadãos e a polícia',30],['carros.js','os carros e a moto',18],['armas.js','as armas',4]];
-  let feito=0;const tot=et.reduce((a,e)=>a+e[2],0)+7,prog=t=>{bar.style.width=(feito/tot*100)+'%';msg.textContent=t;};
+  const bar=$('barra').firstElementChild,msg=$('carr'),et=[['npcs.js','os cidadãos e a polícia',30],['carros.js','os carros e a moto',18],['armas.js','as armas',4]];
+  let feito=0;const tot=et.reduce((a,e)=>a+e[2],0)+20,prog=t=>{bar.style.width=(feito/tot*100)+'%';msg.textContent=t;};
+  const respira=()=>new Promise(r=>setTimeout(r,30));   // deixa a tela mostrar o texto antes da conta pesada
   const carregaScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.appendChild(s);});
   try{
-    prog('Lendo o mapa...');await carregaMapa();await MeshoptDecoder.ready;planejaBairros();calculaRuas();montaGrafo();feito+=3;
-    for(const [src,nome,w] of et){prog('Carregando '+nome+'...');await carregaScript(src);feito+=w;
-      if(src==='cid_cidade.js'){prog('Montando a cidade e os bairros...');await montaCidade();montaBairros();fotoSatelite();}}
+    prog('Desenhando Perdizes...');await respira();await MeshoptDecoder.ready;planejaBairros();calculaRuas();montaGrafo();feito+=5;
+    prog('Levantando os prédios...');await respira();montaBairros();fotoSatelite();feito+=15;
+    for(const [src,nome,w] of et){prog('Carregando '+nome+'...');await carregaScript(src);feito+=w;}
     prog('Espalhando gente e carros...');
     if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,2500))]);
     montaMundo();feito=tot;prog('');

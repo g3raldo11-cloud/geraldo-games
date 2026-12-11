@@ -1,18 +1,26 @@
 'use strict';
-/* TRETA CITY: os bairros de Perdizes em volta do Centro (a City, o modelo 3D que o usuário mandou). As ruas da City continuam pra fora numa grade, com quarteirões de prédios,
+/* TRETA CITY: Perdizes inteira, feita na conta. O Centro é o modelo da cidade que o usuário mandou, redesenhado por cima
+   (centro.js: os prédios dele no mesmo lugar e com a mesma altura). Em volta, as ruas continuam numa grade, com quarteirões de prédios,
    torres, casas com muro, galpões, praças, postos, estacionamentos, o pronto-socorro, a delegacia e as lojas de verdade.
    A colisão daqui é feita na conta (caixas por quarteirão), sem grade de células: o mundo fica grande sem gastar memória. */
 
 /* ===== traçado ===== */
 const YR=.16,YC=.41,CW=4,WM=700,HWY=620;   // altura da rua e da calçada (iguais às da City), largura da calçada, borda do mundo, via expressa
-// linhas das ruas: [meio da rua, meia largura da pista]; as que passam na beira da City continuam as ruas dela
+// linhas das ruas: [meio da rua, meia largura da pista]; as que passam pelo Centro são as ruas do modelo
 const LX=[[-620,10],[-530,7],[-440,7],[-345,7],[-240.75,9.25],[-154.5,7],[-68.25,9.25],[54,8.5],[147.6,7],[241.25,8.75],[345,7],[440,7],[530,7],[620,10]];
 const LZ=[[-620,10],[-530,7],[-440,7],[-345,7],[-247.25,9.25],[-136,7],[-24.5,8.5],[105.25,12.75],[247.25,9.25],[345,7],[440,7],[530,7],[620,10]];
 const NX=LX.length,NZ=LZ.length;
 const TLX=new Int8Array(2*WM+3),TLZ=new Int8Array(2*WM+3);
 for(let v=-WM-1;v<=WM+1;v++){let i=-1;while(i+1<NX&&LX[i+1][0]<=v)i++;TLX[v+WM+1]=i;let k=-1;while(k+1<NZ&&LZ[k+1][0]<=v)k++;TLZ[v+WM+1]=k;}
 function linha(T,L,N,v){let i=T[clamp(Math.floor(v),-WM-1,WM+1)+WM+1];while(i+1<N&&L[i+1][0]<=v)i++;while(i>=0&&L[i][0]>v)i--;return i;}
-const dentroCity=(x,z)=>x>=X0&&x<X1&&z>=Z0&&z<Z1;
+// algumas linhas não atravessam o Centro inteiro: aqui, os pedaços onde elas existem (entre os meios das ruas que cruzam)
+const PEDACO_X={'-154.5':[[-1e9,-247.25],[247.25,1e9]],'-68.25':[[-1e9,-247.25],[-24.5,1e9]],'147.6':[[-1e9,-247.25],[247.25,1e9]]};
+const PEDACO_Z={'-136':[[-1e9,-240.75],[241.25,1e9]],'105.25':[[-1e9,-240.75],[54,1e9]]};
+const EXX=LX.map(([p])=>PEDACO_X[String(p)]||null),EXZ=LZ.map(([p])=>PEDACO_Z[String(p)]||null);
+const temPedaco=(I,v)=>{if(!I)return true;for(const [a,b] of I)if(v>=a-.01&&v<=b+.01)return true;return false;};
+const exX=(i,z)=>temPedaco(EXX[i],z),exZ=(k,x)=>temPedaco(EXZ[k],x);   // a linha i (ou k) existe nesse ponto?
+const CX0=-250,CX1=250,CZ0=-256.5,CZ1=256.5;   // o Centro (onde ficava o modelo)
+const dentroCity=(x,z)=>x>=CX0&&x<CX1&&z>=CZ0&&z<CZ1;
 
 /* ===== o que tem em cada ponto fora da City: 0 pista, 1 calçada, 2 quarteirão, 3 gramado depois da via, 4 fora do mundo ===== */
 let QI=0,QK=0;
@@ -21,9 +29,11 @@ function tipoFora(x,z){
   if(x<-WM||x>WM||z<-WM||z>WM)return 4;
   const i=linha(TLX,LX,NX,x),k=linha(TLZ,LZ,NZ,z);QI=i;QK=k;
   const ax=Math.abs(x),az=Math.abs(z);if(ax>HE||az>HE)return Math.max(ax,az)<HE+CW?1:3;
-  let dx=1e9,dz=1e9;
-  if(i>=0)dx=x-LX[i][0]-LX[i][1];if(i+1<NX){const d=LX[i+1][0]-LX[i+1][1]-x;if(d<dx)dx=d;}
-  if(k>=0)dz=z-LZ[k][0]-LZ[k][1];if(k+1<NZ){const d=LZ[k+1][0]-LZ[k+1][1]-z;if(d<dz)dz=d;}
+  let dx=1e9,dz=1e9;   // distância até a beira da pista mais perto (só das ruas que existem aqui)
+  for(let a=i;a>=0;a--)if(exX(a,z)){dx=x-LX[a][0]-LX[a][1];break;}
+  for(let a=i+1;a<NX;a++)if(exX(a,z)){const d=LX[a][0]-LX[a][1]-x;if(d<dx)dx=d;break;}
+  for(let a=k;a>=0;a--)if(exZ(a,x)){dz=z-LZ[a][0]-LZ[a][1];break;}
+  for(let a=k+1;a<NZ;a++)if(exZ(a,x)){const d=LZ[a][0]-LZ[a][1]-z;if(d<dz)dz=d;break;}
   if(dx<0||dz<0)return 0;
   if(dx<CW||dz<CW)return 1;
   return i<0||k<0||i>=NX-1||k>=NZ-1?3:2;
@@ -32,12 +42,15 @@ function tipoFora(x,z){
 const BQ=[];for(let j=0;j<(NX+1)*(NZ+1);j++)BQ.push({b:[],s:[]});
 const celQ=(i,k)=>(k+1)*(NX+1)+(i+1);
 const qPonto=(x,z)=>BQ[celQ(linha(TLX,LX,NX,x),linha(TLZ,LZ,NZ,z))];
-function bloqueia(x0,z0,x1,z1,topo){qPonto((x0+x1)/2,(z0+z1)/2).b.push(Math.min(x0,x1),Math.min(z0,z1),Math.max(x0,x1),Math.max(z0,z1),topo);}
-function salaFora(x0,z0,x1,z1,teto,topo){qPonto((x0+x1)/2,(z0+z1)/2).s.push(Math.min(x0,x1),Math.min(z0,z1),Math.max(x0,x1),Math.max(z0,z1),teto,topo);}
+// a caixa entra em todas as células que ela pega (no Centro um prédio pode passar por cima de uma linha que não é rua ali)
+function celsCaixa(x0,z0,x1,z1){const i0=linha(TLX,LX,NX,x0),i1=linha(TLX,LX,NX,x1),k0=linha(TLZ,LZ,NZ,z0),k1=linha(TLZ,LZ,NZ,z1),r=[];
+  for(let k=k0;k<=k1;k++)for(let i=i0;i<=i1;i++)r.push(BQ[celQ(i,k)]);return r;}
+function bloqueia(x0,z0,x1,z1,topo){const a=Math.min(x0,x1),b=Math.min(z0,z1),c=Math.max(x0,x1),d=Math.max(z0,z1);for(const q of celsCaixa(a,b,c,d))q.b.push(a,b,c,d,topo);}
+function salaFora(x0,z0,x1,z1,teto,topo){const a=Math.min(x0,x1),b=Math.min(z0,z1),c=Math.max(x0,x1),d=Math.max(z0,z1);for(const q of celsCaixa(a,b,c,d))q.s.push(a,b,c,d,teto,topo);}
 function altFora(x,z){
   const t=tipoFora(x,z);if(t===4)return 99;if(t===0)return YR;
-  const b=BQ[celQ(QI,QK)].b;for(let j=0;j<b.length;j+=5)if(x>=b[j]&&x<=b[j+2]&&z>=b[j+1]&&z<=b[j+3])return b[j+4];
-  return YC;
+  const b=BQ[celQ(QI,QK)].b;let h=YC;for(let j=0;j<b.length;j+=5)if(b[j+4]>h&&x>=b[j]&&x<=b[j+2]&&z>=b[j+1]&&z<=b[j+3])h=b[j+4];
+  return h;
 }
 const pisoFora=(x,z)=>tipoFora(x,z)===0?YR:YC;
 function bateFora(x,y,z,m){   // câmera (m=.3) e tiro (m=0)
@@ -60,7 +73,7 @@ function bairroDe(x,z){
 
 /* ===== planta dos bairros (tudo sorteado com semente fixa: a cidade é sempre a mesma) ===== */
 let sb=4242;const rb=()=>(sb=(sb*16807)%2147483647)/2147483647,rr=(a,b)=>a+rb()*(b-a),pk=a=>a[Math.floor(rb()*a.length)];
-const QUART=[],LOJA_LUGAR={},CALCF=[],VAGAS_FORA=[],ARVS=[],POSTES=[],RUAS_FORA=[];
+const QUART=[],LOJA_LUGAR={},CALCF=[],VAGAS_FORA=[],ARVS=[],POSTES=[];
 // lojas nos quarteirões em volta da City (de frente pra ela) e mais umas longe: ponto dentro do lote, lado do lote, posição no lado, frente, fundo, andares em cima
 const RESERVA=[
   {id:'armas',p:[294,-81],lado:'O',t:.5,W:13,D:14,and:2},
@@ -142,7 +155,7 @@ function torres(q){
     }}
   q.chao='concreto';
 }
-function bloqueiaPrimeiro(x0,z0,x1,z1,topo){qPonto((x0+x1)/2,(z0+z1)/2).b.unshift(x0,z0,x1,z1,topo);}   // caixa mais alta por dentro de outra: vem antes
+function bloqueiaPrimeiro(x0,z0,x1,z1,topo){for(const q of celsCaixa(x0,z0,x1,z1))q.b.unshift(x0,z0,x1,z1,topo);}   // caixa mais alta por dentro de outra: vem antes
 function galpoes(q){
   const L=q.lot,W=L.x1-L.x0,D=L.z1-L.z0,ao=W>=D,n=(ao?W:D)>70?2:1;
   for(let a=0;a<n;a++){
@@ -245,6 +258,21 @@ function planejaBairros(){
     for(const m of q.muros)bloqueia(m.x0,m.z0,m.x1,m.z1,YC+1.8);
     QUART.push(q);
   }
+  // o Centro: os prédios do modelo da cidade do usuário, redesenhados (centro.js), nos 6 lotes entre as ruas dele
+  const LC={NO:[-227.5,41.5,-234,-37],NE:[66.5,228.5,-234,-37],SO:[-227.5,-81.5,-12,234],SM:[-55,41.5,-12,234],SE:[66.5,228.5,-12,88.5],SE2:[66.5,228.5,122,234]};
+  for(const id in LC){const [x0,x1,z0,z1]=LC[id],D=(window.CENTRO||{})[id]||[];
+    const q={i:-1,k:-1,lot:{x0,x1,z0,z1},cx:(x0+x1)/2,cz:(z0+z1)/2,dir:'C',anel:0,tipo:'centro',predios:[],muros:[],conts:[],arvLote:[],caminhos:[],vagas:[],faixas:[],pilares:[],bombas:[],res:[],chao:'concreto',postesLote:[]};
+    for(let j=0;j+7<D.length;j+=8){const bx0=D[j],bz0=D[j+1],bx1=D[j+2],bz1=D[j+3],h=Math.max(3.2,D[j+4]),r=D[j+5],e=D[j+6],c=D[j+7];
+      const teto=[(c>>16&255)/255,(c>>8&255)/255,(c&255)/255],vid=h>34&&rb()<.55,base=hex(pk(vid?PAL.vid:PAL.jan));
+      const cor=base.map((v,n)=>v*.72+Math.min(1,teto[n]*1.2+.15)*.28);   // um pouco da cor do modelo na parede
+      const naRua=bx0-x0<1.5||x1-bx1<1.5||bz0-z0<1.5||z1-bz1<1.5;
+      const b={x0:bx0,z0:bz0,x1:bx1,z1:bz1,h,tipo:vid?'vid':'jan',cor,teto,terreo:naRua&&h>=7.5&&rb()<.65,telhado:'plano'};
+      if(r>0)b.duas={h:Math.min(r,Math.min(bx1-bx0,bz1-bz0)*.45),ax:e===1};
+      poePredio(q,b);if(b.duas)bloqueia(bx0,bz0,bx1,bz1,YC+h+b.duas.h*.6);}
+    // árvores nas praças do Centro (onde sobra espaço entre os prédios)
+    for(let t=0,n=0;t<500&&n<14;t++){const x=rr(x0+3,x1-3),z=rr(z0+3,z1-3);
+      if(q.predios.some(b=>x>b.x0-4&&x<b.x1+4&&z>b.z0-4&&z<b.z1+4)||q.arvLote.some(([ax,az])=>Math.hypot(ax-x,az-z)<10))continue;q.arvLote.push([x,z]);n++;}
+    QUART.push(q);}
   // calçada: postes, árvores e os pontos onde a gente anda
   const arvRua=q=>q.dir==='S'||q.tipo==='casas'||q.tipo==='parque'||q.tipo==='praca'||q.lot.z0<105.25+12.75+5&&q.lot.z0>105.25;   // avenida arborizada
   for(const q of QUART){const L=q.lot,lados=[['N',L.x0,L.x1,L.z0-CW+.7,1],['S',L.x0,L.x1,L.z1+CW-.7,-1],['O',L.z0,L.z1,L.x0-CW+.7,1],['L',L.z0,L.z1,L.x1+CW-.7,-1]];
@@ -261,27 +289,28 @@ function planejaBairros(){
   ruasFora();
 }
 
-/* ===== ruas de fora: trechos (pra desenhar), cruzamentos e o grafo do trânsito (emenda nas ruas da City) ===== */
+/* ===== ruas: trechos (pra desenhar), cruzamentos e o grafo do trânsito. Toda linha vai de uma via expressa à outra,
+   menos as que não passam pelo Centro inteiro (PEDACO_X/Z): essas param no cruzamento ===== */
 const TRECHOS=[],CRUZ=[];
 function ruasFora(){
   TRECHOS.length=0;CRUZ.length=0;
   const faz=(L,O,vert)=>{   // L: linhas deste eixo, O: linhas do outro
-    const c0=vert?X0:Z0,c1=vert?X1:Z1,o0=vert?Z0:X0,o1=vert?Z1:X1,anel=vert?[-247.25,247.25]:[-240.75,241.25];
+    const exL=vert?exX:exZ,exO=vert?exZ:exX;
     L.forEach(([p,hw],li)=>{
-      const nucleo=p+hw>c0&&p-hw<c1,ints=nucleo?[[-HWY-10,o0,'a'],[o1,HWY+10,'b']]:[[-HWY-10,HWY+10,'']];
-      for(const [a,b,lado] of ints){
-        const nos=[];if(lado==='b')nos.push({p:a,hw:0,city:true});
-        for(const [q,hq] of O)if(q-hq>=a-.01&&q+hq<=b+.01)nos.push({p:q,hw:hq});
-        if(lado==='a')nos.push({p:b,hw:0,city:true});
-        for(let n=0;n<nos.length-1;n++){const A=nos[n],B=nos[n+1];TRECHOS.push({vert,p,hw,a:A.p+A.hw,b:B.p-B.hw,fa:!A.city,fb:!B.city});}
-        if(vert)for(const N of nos)if(!N.city)CRUZ.push({x:p,z:N.p,hx:hw,hz:N.hw});
-        // grafo: do meio do anel da City (se começa nela) passando pelos cruzamentos
-        const pts=nos.map(N=>N.city?(lado==='b'?anel[1]:anel[0]):N.p);
-        const k='fora'+(vert?'x':'z')+li+lado,P=[];
-        for(let n=0;n<pts.length-1;n++){const s=Math.max(1,Math.round(Math.abs(pts[n+1]-pts[n])/25));for(let t=0;t<s;t++){const v=pts[n]+(pts[n+1]-pts[n])*t/s;P.push(vert?[p,v]:[v,p]);}}
-        P.push(vert?[p,pts[pts.length-1]]:[pts[pts.length-1],p]);
-        RUAS[k]=P;MEIA[k]=hw-.8;RUAS_FORA.push(k);
-      }});
+      const nos=[];O.forEach(([q,hq],oi)=>{if(exO(oi,p)&&exL(li,q))nos.push({p:q,hw:hq});});
+      let P=[],parte=0;
+      const fecha=()=>{if(P.length>1){const k='rua'+(vert?'x':'z')+li+'_'+parte++;RUAS[k]=P;MEIA[k]=hw-.8;}P=[];};
+      for(let n=0;n<nos.length;n++){const A=nos[n];
+        if(vert)CRUZ.push({x:p,z:A.p,hx:hw,hz:A.hw});
+        if(n===nos.length-1)break;
+        const B=nos[n+1];
+        if(!exL(li,(A.p+B.p)/2)){fecha();continue;}   // a rua não passa aqui (miolo do Centro)
+        TRECHOS.push({vert,p,hw,a:A.p+A.hw,b:B.p-B.hw,fa:true,fb:true});
+        if(!P.length)P.push(vert?[p,A.p]:[A.p,p]);
+        const s=Math.max(1,Math.round((B.p-A.p)/25));for(let t=1;t<=s;t++){const v=A.p+(B.p-A.p)*t/s;P.push(vert?[p,v]:[v,p]);}
+      }
+      fecha();
+    });
   };
   faz(LX,LZ,true);faz(LZ,LX,false);
 }
@@ -413,7 +442,8 @@ function montaPredios(){
       const tu=b.tipo==='vid'?16:14,tv=b.tipo==='vid'?16:12.8;let ya=y0;
       if(b.terreo){caixaB('terreo',b.x0,b.x1,y0,y0+4.5,b.z0,b.z1,16,4.5,[cr[0]*.35+.65,cr[1]*.35+.65,cr[2]*.35+.65],15);ya=y0+4.5;
         caixaB('telhado',b.x0-.05,b.x1+.05,ya-.05,ya+.3,b.z0-.05,b.z1+.05,4,4,[.85,.84,.82],15);}
-      caixaB(b.tipo,b.x0,b.x1,ya,y1,b.z0,b.z1,tu,tv,cr,31,'telhado',tt,ct);
+      caixaB(b.tipo,b.x0,b.x1,ya,y1,b.z0,b.z1,tu,tv,cr,b.duas?15:31,'telhado',tt,b.teto||ct);
+      if(b.duas){telhado2(b.x0,b.x1,b.z0,b.z1,y1,b.duas.h,b.duas.ax,cr);continue;}   // telhado de telha, como o do modelo
       // coisas no teto: casa de máquinas, caixa d'água, ar-condicionado
       const W=b.x1-b.x0,D=b.z1-b.z0;
       if(W>8&&D>8){const n=1+(rb()*3|0);for(let t=0;t<n;t++){const w=rr(2,Math.min(6,W/3)),d=rr(2,Math.min(6,D/3)),x=rr(b.x0+1,b.x1-1-w),z=rr(b.z0+1,b.z1-1-d),h=rr(1.2,3.2);
@@ -584,12 +614,11 @@ function bairrosVisiveis(todos){
     _esf.center.set(u.cx,30,u.cz);_esf.radius=u.r;g.visible=Math.hypot(u.cx-cam.position.x,u.cz-cam.position.z)<lim&&_frB.intersectsSphere(_esf);}
 }
 
-/* ===== pontos de calçada (City + bairros) em baldes de 32 m: pra gente nascer perto e achar a calçada mais perto ===== */
+/* ===== pontos de calçada em baldes de 32 m: pra gente nascer perto e achar a calçada mais perto ===== */
 const PB=32,NPB=Math.ceil(2*WM/PB);let PCX=null,PCZ=null,PCY=null,PBK=null;
 function montaCalcadas(){
   const xs=[],zs=[],ys=[];
-  for(let j=0;j<CALC.length;j+=2){const c=CALC[j];xs.push(X0+(c%MW+.5)*CS);zs.push(Z0+(((c/MW)|0)+.5)*CS);ys.push(FL[c]);}
-  for(let j=0;j<CALCF.length;j+=2){const x=CALCF[j],z=CALCF[j+1];if(dentroCity(x,z)||bloqFora(x,z))continue;xs.push(x);zs.push(z);ys.push(YC);}
+  for(let j=0;j<CALCF.length;j+=2){const x=CALCF[j],z=CALCF[j+1];if(bloqFora(x,z))continue;xs.push(x);zs.push(z);ys.push(YC);}
   PCX=Float32Array.from(xs);PCZ=Float32Array.from(zs);PCY=Float32Array.from(ys);
   const tmp=Array.from({length:NPB*NPB},()=>[]);
   for(let n=0;n<PCX.length;n++){const b=clamp(Math.floor((PCX[n]+WM)/PB),0,NPB-1)+clamp(Math.floor((PCZ[n]+WM)/PB),0,NPB-1)*NPB;tmp[b].push(n);}

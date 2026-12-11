@@ -170,16 +170,21 @@ function obstaculoFrente(v,dist){ // distância até algo na frente (carro, gent
   return best;
 }
 function poeNaRota(v,rota){const a=rota[0],b=rota[1];v.x=a[0];v.z=a[1];v.h=Math.atan2(b[0]-a[0],b[1]-a[1]);v.v=0;v.vl=0;alturaVeic(v,0,true);}
-function novaRotaTransito(v,de){
-  const bordas=NOS.map((n,i)=>i).filter(i=>NOS[i].borda&&i!==de);
-  for(let k=0;k<6;k++){const ate=escolhe(bordas),r=rotaNos(de,ate);if(r&&r.length>2)return r;}
-  return null;
+function novaRotaTransito(v,de,ant){   // rota até uma ponta de rua ou um ponto longe; evita voltar por onde veio (ant)
+  const n0=NOS[de],alvos=NOS.map((n,i)=>i).filter(i=>i!==de&&(NOS[i].borda||Math.hypot(NOS[i].x-n0.x,NOS[i].z-n0.z)>110));let r0=null;
+  for(let k=0;k<8&&alvos.length;k++){const r=rotaNos(de,escolhe(alvos));if(!r||r.length<3)continue;if(ant===undefined||r[1]!==ant)return r;r0=r0||r;}
+  return r0;
 }
 function iaVeic(v,dt){
   const I=v.ia;I.t=(I.t||0)+dt;
   if(I.modo==='transito'){
     if(I.bravo>0)I.bravo-=dt;
-    const [tx,tz,ii]=alvoRota(v,I,5+Math.abs(v.v)*.55);
+    // longe do jogador e fora da tela: volta pra perto dele
+    if((I.lonT=(I.lonT||0)-dt)<=0){I.lonT=1;const px=PL.veic?PL.veic.x:PL.x,pz=PL.veic?PL.veic.z:PL.z;if(Math.hypot(v.x-px,v.z-pz)>190&&!naTela(v.x,v.y+1,v.z,4)){respawnTransito(v);return;}}
+    let [tx,tz,ii]=alvoRota(v,I,5+Math.abs(v.v)*.55);
+    // chegando no fim da rota: emenda outra a partir do último ponto (cidade sem rua sem saída)
+    if(I.nos&&ii>=I.rota.length-1&&(I.extT=(I.extT||0)-dt)<=0){I.extT=1;const n=I.nos.length,r=novaRotaTransito(v,I.nos[n-1],I.nos[n-2]);
+      if(r){const corta=Math.max(0,I.i-2),nos=I.nos.slice(corta).concat(r.slice(1));I.nos=nos;I.rota=rotaFaixa(nos,FAIXA);I.i-=corta;I.extT=0;[tx,tz,ii]=alvoRota(v,I,5+Math.abs(v.v)*.55);}}
     const st=clamp(angDif(v.h,Math.atan2(tx-v.x,tz-v.z))*2,-1,1);
     let va=9.5;const [fx2,fz2]=alvoRota(v,{rota:I.rota,i:I.i},16);const curva=Math.abs(angDif(v.h,Math.atan2(fx2-v.x,fz2-v.z)));va*=clamp(1.15-curva*.9,.35,1);
     const ob=obstaculoFrente(v,5+Math.abs(v.v)*1.5);if(ob<99)va=Math.min(va,Math.max(0,(ob-2.2)*1.3));
@@ -219,10 +224,10 @@ function respawnTransito(v){
   // nasce numa ponta de rua longe do jogador e fora da tela
   const px=PL.veic?PL.veic.x:PL.x,pz=PL.veic?PL.veic.z:PL.z;
   const cand=NOS.map((n,i)=>i).filter(i=>{const n=NOS[i],d=Math.hypot(n.x-px,n.z-pz);return d>55&&d<150&&!naTela(n.x,1,n.z,6);});
-  for(let k=0;k<8&&cand.length;k++){const de=escolhe(cand),r=novaRotaTransito(v,de);if(!r)continue;const rota=rotaFaixa(r,1.9);
+  for(let k=0;k<8&&cand.length;k++){const de=escolhe(cand),r=novaRotaTransito(v,de);if(!r)continue;const rota=rotaFaixa(r,FAIXA);
     // não nasce em cima de outro carro
     if(VEIC.some(o=>o!==v&&Math.hypot(o.x-rota[0][0],o.z-rota[0][1])<7))continue;
-    v.ia={modo:'transito',rota,i:1};v.ocupado=true;poeNaRota(v,rota);v.vida=v.moto?70:100;return true;}
+    v.ia={modo:'transito',rota,nos:r,i:1};v.ocupado=true;poeNaRota(v,rota);v.vida=v.moto?70:100;return true;}
   v.g.visible=false;v.ia={modo:'espera'};return false;
 }
 function novoTransito(){

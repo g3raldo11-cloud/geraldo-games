@@ -10,7 +10,7 @@ const PROC={nivel:0,semVer:0,prende:0,visto:false,vT:0,pisca:0};
 let FRUST=new THREE.Frustum();const _pm=new THREE.Matrix4(),_sph=new THREE.Sphere();
 const naTela=(x,y,z,r)=>{_sph.center.set(x,y,z);_sph.radius=r;return FRUST.intersectsSphere(_sph);};
 let tremorV=0;const tremor=v=>{tremorV=Math.max(tremorV,v);};
-let INI={x:17,z:36,h:PI};
+let INI={x:2,z:-13,h:-PI/2};
 const LIMITE={civ:TOQUE?11:20,transito:TOQUE?3:6,parados:TOQUE?6:9};
 
 function salva(){LS('tc_save',JSON.stringify({g:Math.round(PL.grana),inv:PL.inv,a:PL.arma,c:Math.round(PL.colete)}));}
@@ -18,15 +18,15 @@ function carregaSave(){try{const s=JSON.parse(LS('tc_save')||'null');if(s){PL.gr
 
 /* ===== lojas, oficina, pronto-socorro e delegacia ===== */
 const LOJAS=[
-  {id:'merc',nome:'MERCADINHO',tipo:'roubo',x:43.3,z:-3.4,r:-1.768,cor:'#2f8f3a'},
-  {id:'pad',nome:'PADARIA',tipo:'roubo',x:14.1,z:27.8,r:1.302,cor:'#b8741f'},
-  {id:'farm',nome:'FARMÁCIA',tipo:'roubo',x:48.6,z:-82.5,r:1.196,cor:'#1f7ac2'},
-  {id:'lot',nome:'LOTÉRICA',tipo:'roubo',x:43,z:-64.9,r:1.389,cor:'#1c5fb0'},
-  {id:'lanch',nome:'LANCHONETE',tipo:'roubo',x:-102.4,z:84.8,r:-.253,cor:'#d8461f'},
-  {id:'armas',nome:'LOJA DE ARMAS',tipo:'armas',x:51.6,z:-38.1,r:-1.877,cor:'#2b2b2b'},
-  {id:'ofic',nome:'OFICINA MECÂNICA',tipo:'oficina',x:-79.8,z:-2.2,r:2.789,cor:'#e3b81c'},
-  {id:'hosp',nome:'PRONTO-SOCORRO',tipo:'hospital',x:74.5,z:-127,r:-1.636,cor:'#d81f2a'},
-  {id:'deleg',nome:'DELEGACIA',tipo:'delegacia',x:-87.8,z:-26,r:-.39,cor:'#1d3f8f'},
+  {id:'merc',nome:'MERCADINHO',tipo:'roubo',x:-9.75,z:-8.6,r:3.1416,cor:'#2f8f3a'},
+  {id:'pad',nome:'PADARIA',tipo:'roubo',x:33.25,z:-35.4,r:0,cor:'#b8741f'},
+  {id:'farm',nome:'FARMÁCIA',tipo:'roubo',x:64.9,z:59.75,r:-1.5708,cor:'#1f7ac2'},
+  {id:'lot',nome:'LOTÉRICA',tipo:'roubo',x:-44.75,z:-35.9,r:0,cor:'#1c5fb0'},
+  {id:'lanch',nome:'LANCHONETE',tipo:'roubo',x:-79.9,z:35.5,r:1.5708,cor:'#d8461f'},
+  {id:'armas',nome:'LOJA DE ARMAS',tipo:'armas',x:70.25,z:-35.9,r:0,cor:'#2b2b2b'},
+  {id:'ofic',nome:'OFICINA MECÂNICA',tipo:'oficina',x:-95.75,z:-8.6,r:3.1416,cor:'#e3b81c'},
+  {id:'hosp',nome:'PRONTO-SOCORRO',tipo:'hospital',x:70.4,z:-145.25,r:-1.5708,cor:'#d81f2a'},
+  {id:'deleg',nome:'DELEGACIA',tipo:'delegacia',x:69.4,z:144.75,r:-1.5708,cor:'#1d3f8f'},
 ];
 const lojaMundo=(L,lx,lz)=>[L.x+lx*Math.cos(L.r)+lz*Math.sin(L.r),L.z-lx*Math.sin(L.r)+lz*Math.cos(L.r)];
 function placaTex(txt,cor,fundo,w=512,h=96){return canvasTex(w,h,(x,W,H)=>{x.fillStyle=fundo;x.fillRect(0,0,W,H);x.strokeStyle=cor;x.lineWidth=8;x.strokeRect(4,4,W-8,H-8);
@@ -475,7 +475,7 @@ function passo(dt){
   if(G.fim>0&&(G.fim-=dt)<=0)renasce();
   if((G.svT=(G.svT||0)-dt)<=0){G.svT=6;salva();}
 }
-function tituloUpd(dt){G.tt=(G.tt||0)+dt;const a=G.tt*.05;cam.position.set(Math.sin(a)*150,95,Math.cos(a)*170);cam.lookAt(0,0,0);}
+function tituloUpd(dt){G.tt=(G.tt||0)+dt;const a=G.tt*.05;cam.position.set(20+Math.sin(a)*125,118,-20+Math.cos(a)*125);cam.lookAt(20,10,-20);}
 let last=performance.now(),acc=0;
 function frame(now){
   requestAnimationFrame(frame);let dt=Math.min(.1,(now-last)/1000);last=now;
@@ -515,12 +515,12 @@ function montaMundo(){
   const L=[];for(let c=0;c<MW*MH;c+=1){if(!naCalcada(c))continue;const i=c%MW,j=(c/MW)|0;if(i<6||j<6||i>MW-7||j>MH-7)continue;
     const f=FL[c];if(Math.abs(FL[c+1]-f)>.25||Math.abs(FL[c-1]-f)>.25||Math.abs(FL[c+MW]-f)>.25||Math.abs(FL[c-MW]-f)>.25||BK[c+1]||BK[c-1]||BK[c+MW]||BK[c-MW])continue;L.push(c);}
   CALC=Int32Array.from(L);
-  // começo: na calçada perto da padaria
-  const s=calcadaPerto(16,33);INI={x:s.x,z:s.z,y:s.y,h:2.87};Object.assign(PL,INI);camY=INI.h+PI;
+  // começo: na calçada da avenida, olhando pro mercadinho
+  const s=calcadaPerto(2,-13);INI={x:s.x,z:s.z,y:s.y,h:-PI/2};Object.assign(PL,INI);camY=INI.h+PI;
   // carros estacionados na beira da rua
   seed=1234;
   const ids=['seda','suv','cupe','turbo','conversivel','caspita','touro','flecha','seda','suv'];
-  for(let k=0;k<900&&VAGAS.length<LIMITE.parados;k++){const g=SEGS[Math.floor(rnd()*SEGS.length)],t=rnd()*g.L,lado=rnd()<.5?1:-1,off=g.hw+.95;
+  for(let k=0;k<900&&VAGAS.length<LIMITE.parados;k++){const g=SEGS[Math.floor(rnd()*SEGS.length)],t=rnd()*g.L,lado=rnd()<.5?1:-1,off=g.hw-1.25;   // na faixa de estacionar, junto do meio-fio
     const x=g.ax+g.dx*t-g.dz*off*lado,z=g.az+g.dz*t+g.dx*off*lado;
     if(Math.hypot(x-INI.x,z-INI.z)<8||LOJAS.some(l=>Math.hypot(l.x-x,l.z-z)<10)||VAGAS.some(v=>Math.hypot(v.x-x,v.z-z)<14))continue;
     const h=Math.atan2(g.dx,g.dz)+(lado>0?PI:0),f=piso(x,z);let ok=true;
@@ -530,21 +530,21 @@ function montaMundo(){
   // a moto da polícia do lado da delegacia
   const D=LOJAS.find(l=>l.id==='deleg'),[mx,mz]=lojaMundo(D,3.6,3.4),ml=achaLivre(mx,mz,6),mv={id:'moto',x:ml.x,z:ml.z,h:D.r+PI/2,y:ml.y};VAGAS.push(mv);mv.v=estaciona(mv);
   // itens espalhados (sempre na calçada, pra dar pra pegar)
-  const it=[['arma',22,44,{arma:'faca'}],['arma',-28,14,{arma:'pistola'}],['vida',-50,4],['colete',47,-30],['vida',30,-60],['arma',62,-100,{arma:'escopeta'}],
-    ['vida',-62,104],['arma',96,-47,{arma:'sub'}],['colete',-95,94],['arma',-100,-17,{arma:'carabina'}],['vida',-4,120],['grana',-15,113,{val:150}],['vida',71,-122],['arma',3,95,{arma:'pistola'}]];
+  const it=[['arma',-28,-13,{arma:'faca'}],['arma',38,-13,{arma:'pistola'}],['vida',66,-13],['colete',15,-36],['vida',-110,-36],['arma',66,-100,{arma:'escopeta'}],
+    ['vida',42,60],['arma',120,93,{arma:'sub'}],['colete',-57,80],['arma',-150,-13,{arma:'carabina'}],['vida',-80,150],['grana',150,118,{val:150}],['vida',66,-160],['arma',42,140,{arma:'pistola'}]];
   for(const [tipo,x,z,o] of it){const s=calcadaPerto(x,z);novoItem(tipo,s.x,s.z,Object.assign({fixo:true},o||{}));}
 }
 function calcadaPerto(x,z){let b=-1,bd=1e9;for(const c of CALC){const cx=X0+(c%MW+.5)*CS,cz=Z0+(((c/MW)|0)+.5)*CS,d=(cx-x)**2+(cz-z)**2;if(d<bd){bd=d;b=c;}}
   return b<0?achaLivre(x,z,10):{x:X0+(b%MW+.5)*CS,z:Z0+(((b/MW)|0)+.5)*CS,y:FL[b]};}
 async function inicia(){
   gfx();requestAnimationFrame(frame);
-  const bar=$('barra').firstElementChild,msg=$('carr'),et=[['cid_perdizes.js','a cidade de Perdizes',41],['npcs.js','os cidadãos e a polícia',30],['carros.js','os carros e a moto',18],['armas.js','as armas',4]];
+  const bar=$('barra').firstElementChild,msg=$('carr'),et=[['cid_cidade.js','a cidade',30],['npcs.js','os cidadãos e a polícia',30],['carros.js','os carros e a moto',18],['armas.js','as armas',4]];
   let feito=0;const tot=et.reduce((a,e)=>a+e[2],0)+7,prog=t=>{bar.style.width=(feito/tot*100)+'%';msg.textContent=t;};
   const carregaScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.appendChild(s);});
   try{
     prog('Lendo o mapa...');await carregaMapa();await MeshoptDecoder.ready;calculaRuas();montaGrafo();feito+=3;
     for(const [src,nome,w] of et){prog('Carregando '+nome+'...');await carregaScript(src);feito+=w;
-      if(src==='cid_perdizes.js'){prog('Montando a cidade...');await montaCidade();fotoSatelite();montaEntorno();}}
+      if(src==='cid_cidade.js'){prog('Montando a cidade...');await montaCidade();fotoSatelite();montaEntorno();}}
     prog('Espalhando gente e carros...');
     if(document.fonts&&document.fonts.ready)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,2500))]);
     montaMundo();feito=tot;prog('');

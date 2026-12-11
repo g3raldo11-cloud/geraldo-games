@@ -8,7 +8,7 @@ Para jogar no computador sem o site, abra o `index.html` com todos os arquivos `
 
 ## O que tem
 
-- **Perdizes:** o bairro inteiro em 3D, com avenida e três ruas, minimapa que gira com a câmera e o nome do bairro na entrada.
+- **Perdizes:** uma cidade inteira em 3D, com prédios de até 120 metros, uma avenida, a rua do meio, mais duas ruas e um anel de ruas em volta. Tem minimapa que gira com a câmera e o nome do bairro na entrada.
 - **Cidadãos:** gente andando nas calçadas. Eles fogem de tiro, de briga e de carro em alta velocidade.
 - **Polícia e estrelas de procurado (1 a 5):**
   - Briga ou tiro perto de policial, roubo de carro e assalto dão estrelas.
@@ -62,7 +62,7 @@ Para jogar no computador sem o site, abra o `index.html` com todos os arquivos `
 - `veiculos.js`: carros, moto, física, trânsito e viaturas.
 - `mundo.js`: jogador, lojas, oficina, polícia, HUD e o loop do jogo.
 - Modelos convertidos para o navegador:
-  - `cid_perdizes.js` e `mapa.js`: a cidade e o mapa de colisão.
+  - `cid_cidade.js` e `mapa.js`: a cidade e o mapa de colisão. Os carros e ônibus parados que vinham no modelo da cidade saíram, porque o jogo tem os seus.
   - `npcs.js`: cidadãos e policiais.
   - `carros.js`: carros e moto.
   - `armas.js`: armas.

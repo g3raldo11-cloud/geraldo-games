@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Treta City</title>
+<meta name="claude:search" content="Jogo 3D de mundo aberto no navegador: o B3NNY 44 do Super Treta BR em Perdizes, com cidadãos, polícia com estrelas de procurado, carros e moto pra dirigir e roubar, armas (faca, pistola, carabina, escopeta, submetralhadora, fuzil e sniper), lojas pra assaltar, loja de armas, oficina que conserta e pinta o carro, minimapa e controles de toque no celular.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rua de bairro paulistano à tarde, zoeira brasileira, crime de fliperama
+   COLOUR and TYPE: amarelo do B3NNY #ffd21f, preto #0d0c10, vermelho #e2362b, verde dinheiro #7dff6a; Oswald condensada em tudo */
+:root{--y:#ffd21f;--k:#0d0c10;--r:#e2362b;--w:#f4f1ea;--g:#9a958a;--d:#7dff6a}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--k);color:var(--w);font-family:Oswald,'Arial Narrow',Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#cv{position:fixed;inset:0}
+#cv canvas{display:block}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:2px solid var(--y);outline-offset:3px}
+.tela{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
+.esc{display:none!important}
+/* título */
+#titulo{background:linear-gradient(180deg,rgba(13,12,16,.15) 0%,rgba(13,12,16,.05) 40%,rgba(13,12,16,.85) 100%)}
+.logo{font-weight:700;font-style:italic;line-height:.86;letter-spacing:-.01em;font-size:clamp(64px,15vw,168px);color:var(--y);transform:skewX(-8deg);
+  text-shadow:0 4px 0 var(--k),5px 9px 0 var(--r),0 0 40px rgba(0,0,0,.45);-webkit-text-stroke:3px var(--k)}
+.logo small{display:block;font-size:.3em;letter-spacing:.3em;font-style:normal;color:var(--w);-webkit-text-stroke:0;text-shadow:0 3px 0 var(--k);margin-top:.35em;transform:skewX(4deg)}
+.sub{font-weight:500;font-size:clamp(15px,2.4vw,20px);letter-spacing:.05em;color:var(--w);text-shadow:0 2px 0 var(--k);max-width:600px}
+.btn{min-width:220px;min-height:54px;padding:0 28px;font-weight:700;font-size:26px;letter-spacing:.12em;background:var(--y);color:var(--k);border-radius:3px;box-shadow:0 5px 0 #8f6f00,0 0 0 3px var(--k);transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #8f6f00,0 0 0 3px var(--k)}
+.btn[disabled]{background:#5d5a52;color:#26252a;box-shadow:0 5px 0 #34322d,0 0 0 3px var(--k);cursor:default}
+.btn2{min-height:44px;padding:0 18px;font-weight:600;font-size:18px;letter-spacing:.08em;border:2px solid var(--y);color:var(--y);border-radius:3px;background:rgba(13,12,16,.7)}
+#barra{width:min(360px,80vw);height:10px;border:2px solid var(--k);background:rgba(13,12,16,.75);border-radius:2px;overflow:hidden}
+#barra i{display:block;height:100%;width:0;background:var(--y);transition:width .25s}
+#carr{font-size:15px;letter-spacing:.08em;color:var(--w);text-shadow:0 2px 0 var(--k);min-height:20px}
+.teclas{font-size:15px;line-height:1.6;color:var(--w);text-shadow:0 2px 0 var(--k);letter-spacing:.03em;max-width:760px}
+.teclas b{color:var(--y);font-weight:600}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none}
+#topo{position:absolute;top:max(14px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+#grana{font-weight:700;font-size:34px;line-height:1;color:var(--d);-webkit-text-stroke:1.5px var(--k);text-shadow:0 3px 0 var(--k);letter-spacing:.02em}
+#estrelas{display:flex;gap:3px;font-size:27px;line-height:1;min-height:27px}
+#estrelas i{font-style:normal;color:rgba(13,12,16,.45);-webkit-text-stroke:1.5px rgba(244,241,234,.5)}
+#estrelas i.on{color:var(--y);-webkit-text-stroke:1.5px var(--k);text-shadow:0 2px 0 var(--k)}
+#estrelas.pisca i.on{animation:pisca .5s steps(2) infinite}
+@keyframes pisca{50%{opacity:.2}}
+.barras{width:190px;display:flex;flex-direction:column;gap:3px}
+.bar{height:10px;background:rgba(13,12,16,.72);border:2px solid var(--k);border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:#4fd65a;transition:width .2s}
+#bVida.baixa{background:var(--r)}
+#bColete{background:#4a8bff}
+#armaBox{display:flex;align-items:baseline;gap:10px;font-weight:600;font-size:19px;letter-spacing:.06em;text-shadow:0 2px 0 var(--k)}
+#mun{color:var(--y)}
+#mapa{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));width:170px;height:170px;border-radius:50%;border:3px solid var(--k);box-shadow:0 0 0 2px var(--y),0 6px 18px rgba(0,0,0,.5);background:#2a2a30}
+#menuB{position:absolute;top:max(196px,calc(env(safe-area-inset-top) + 182px));right:max(14px,env(safe-area-inset-right));pointer-events:auto;width:44px;height:44px;border-radius:3px;background:rgba(13,12,16,.75);border:2px solid var(--y);color:var(--y);font-size:20px;font-weight:700}
+#bairro{position:absolute;left:50%;top:22%;transform:translateX(-50%) skewX(-8deg);font-weight:700;font-style:italic;font-size:clamp(40px,8vw,78px);color:var(--y);-webkit-text-stroke:2px var(--k);text-shadow:0 4px 0 var(--k),4px 7px 0 var(--r);opacity:0;transition:opacity .6s;white-space:nowrap}
+#bairro.on{opacity:1}
+#aviso{position:absolute;left:50%;bottom:15%;transform:translateX(-50%);font-weight:600;font-size:21px;letter-spacing:.05em;color:var(--w);background:rgba(13,12,16,.76);padding:8px 16px;border-left:4px solid var(--y);opacity:0;transition:opacity .3s;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#aviso.on{opacity:1}
+#prompt{position:absolute;left:50%;bottom:calc(15% + 52px);transform:translateX(-50%);font-weight:600;font-size:20px;letter-spacing:.06em;color:var(--k);background:var(--y);padding:6px 14px;border-radius:2px;box-shadow:0 3px 0 var(--k);opacity:0;transition:opacity .2s;white-space:nowrap}
+#prompt.on{opacity:1}
+#progresso{position:absolute;left:50%;bottom:calc(15% + 100px);width:260px;margin-left:-130px;height:14px;border:2px solid var(--k);background:rgba(13,12,16,.75);display:none}
+#progresso.on{display:block}
+#progresso i{display:block;height:100%;width:0;background:var(--d)}
+#mira{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid rgba(255,255,255,.95);border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.55);display:none}
+#mira::after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;background:#fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+#mira.on{display:block}
+#mira.fraca{opacity:.5;transform:scale(.75)}
+#luneta{position:absolute;inset:0;display:none;background:radial-gradient(circle closest-side,transparent 86%,#000 87%)}
+#luneta.on{display:block}
+#luneta::before,#luneta::after{content:'';position:absolute;background:rgba(0,0,0,.85)}
+#luneta::before{left:50%;top:8%;bottom:8%;width:2px;margin-left:-1px}
+#luneta::after{top:50%;left:20%;right:20%;height:2px;margin-top:-1px}
+#velo{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));text-align:right;display:none;text-shadow:0 3px 0 var(--k)}
+#velo.on{display:block}
+#kmh{font-weight:700;font-size:58px;line-height:.9;color:var(--w);-webkit-text-stroke:1.5px var(--k)}
+#velo small{font-size:16px;letter-spacing:.12em;color:var(--y)}
+#veicNome{font-size:15px;letter-spacing:.1em;margin:2px 0 4px}
+#velo .bar{width:150px;margin-left:auto}
+#velo .bar i{background:#e8a23a}
+#grande{position:absolute;left:0;right:0;top:30%;text-align:center;opacity:0;transition:opacity .4s}
+#grande.on{opacity:1}
+#grandeT{display:inline-block;font-weight:700;font-style:italic;font-size:clamp(48px,10vw,112px);line-height:1;color:var(--y);-webkit-text-stroke:3px var(--k);text-shadow:0 5px 0 var(--k),5px 9px 0 var(--r);transform:skewX(-8deg)}
+#grandeS{font-size:22px;letter-spacing:.08em;text-shadow:0 2px 0 var(--k);margin-top:10px}
+#dano{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 42%,rgba(160,0,0,.85) 100%)}
+#flash{position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0;transition:opacity .45s}
+#flash.on{opacity:.85;transition:none}
+/* toque */
+#toque{position:fixed;inset:0;pointer-events:none;display:none}
+body.toque #toque{display:block}
+#stick{position:absolute;left:0;top:0;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid rgba(255,255,255,.35);background:rgba(13,12,16,.25);display:none}
+#stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,210,31,.85);border:3px solid var(--k)}
+.tb{position:absolute;pointer-events:auto;width:70px;height:70px;border-radius:50%;background:rgba(13,12,16,.6);border:3px solid var(--y);color:var(--y);font-weight:700;font-size:14px;letter-spacing:.04em;display:flex;align-items:center;justify-content:center}
+.tb.on,.tb.lig{background:var(--y);color:var(--k)}
+#tTiro{right:max(20px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));width:86px;height:86px;font-size:16px;border-color:var(--r);color:#ff8a80}
+#tTiro.on{background:var(--r);color:var(--w)}
+#tPulo{right:max(118px,calc(env(safe-area-inset-right) + 98px));bottom:max(20px,env(safe-area-inset-bottom))}
+#tCarro{right:max(28px,calc(env(safe-area-inset-right) + 8px));bottom:max(124px,calc(env(safe-area-inset-bottom) + 104px))}
+#tAcao{right:max(118px,calc(env(safe-area-inset-right) + 98px));bottom:max(108px,calc(env(safe-area-inset-bottom) + 88px));border-color:var(--d);color:var(--d)}
+#tCorre{right:max(206px,calc(env(safe-area-inset-right) + 186px));bottom:max(28px,env(safe-area-inset-bottom));width:60px;height:60px;font-size:12px}
+#tArma{right:max(32px,calc(env(safe-area-inset-right) + 12px));bottom:max(208px,calc(env(safe-area-inset-bottom) + 188px));width:60px;height:60px;font-size:12px}
+body.toque #velo{right:auto;left:50%;transform:translateX(-50%);text-align:center;bottom:max(12px,env(safe-area-inset-bottom))}
+body.toque #velo .bar{margin:0 auto}
+body.toque #kmh{font-size:44px}
+/* loja de armas */
+#lojaM{background:rgba(13,12,16,.72)}
+.caixaL{width:min(540px,94vw);max-height:92vh;overflow:auto;background:var(--k);border:3px solid var(--y);box-shadow:6px 8px 0 var(--r);padding:18px;display:flex;flex-direction:column;gap:10px}
+.caixaL h2{font-weight:700;font-style:italic;font-size:40px;line-height:1;color:var(--y);transform:skewX(-8deg)}
+.lojaTopo{font-size:17px;letter-spacing:.06em}
+.lojaTopo b{color:var(--d)}
+#lojaL{display:flex;flex-direction:column;gap:6px}
+.itemL{display:flex;align-items:center;gap:12px;padding:8px 12px;background:#1b1a20;border:2px solid #2c2b33;text-align:left;border-radius:2px}
+.itemL:hover:not([disabled]){border-color:var(--y)}
+.itemL[disabled]{opacity:.42;cursor:default}
+.itemL .n{flex:none;width:26px;height:26px;display:flex;align-items:center;justify-content:center;background:var(--y);color:var(--k);font-weight:700;border-radius:2px}
+.itemL .t{flex:1;font-size:19px;font-weight:600;letter-spacing:.04em}
+.itemL small{display:block;font-size:13px;font-weight:500;color:var(--g);letter-spacing:.03em}
+.itemL b{font-size:19px;color:var(--d);white-space:nowrap}
+/* pausa */
+#pausa{background:rgba(13,12,16,.8)}
+#pausa h2{font-weight:700;font-style:italic;font-size:54px;color:var(--y);transform:skewX(-8deg);text-shadow:0 4px 0 var(--k),4px 7px 0 var(--r)}
+.linha{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+@media (max-width:640px){#mapa{width:124px;height:124px}#menuB{top:max(148px,calc(env(safe-area-inset-top) + 136px))}#grana{font-size:27px}#estrelas{font-size:22px;min-height:22px}.barras{width:140px}#armaBox{font-size:16px}.teclas{font-size:13px}#aviso{font-size:17px}#prompt{font-size:16px}}
+@media (max-height:480px){.logo{font-size:clamp(48px,11vw,110px)}.tela{gap:10px}}
+</style>
+</head>
+<body>
+<div id="cv"></div>
+<div id="hud" class="esc">
+  <div id="topo">
+    <div id="grana">R$ 0</div>
+    <div id="estrelas"></div>
+    <div class="barras"><div class="bar"><i id="bVida"></i></div><div class="bar"><i id="bColete"></i></div></div>
+    <div id="armaBox"><span id="armaNome">SOCO</span><span id="mun"></span></div>
+  </div>
+  <canvas id="mapa" width="340" height="340"></canvas>
+  <button id="menuB" aria-label="Pausa">II</button>
+  <div id="bairro">PERDIZES</div>
+  <div id="mira"></div>
+  <div id="luneta"></div>
+  <div id="progresso"><i></i></div>
+  <div id="prompt"></div>
+  <div id="aviso"></div>
+  <div id="grande"><div id="grandeT"></div><div id="grandeS"></div></div>
+  <div id="velo"><div><span id="kmh">0</span> <small>KM/H</small></div><div id="veicNome"></div><div class="bar"><i id="bCarro"></i></div></div>
+</div>
+<div id="dano"></div>
+<div id="flash"></div>
+<div id="toque">
+  <div id="stick"><i></i></div>
+  <button class="tb" id="tTiro">SOCO</button>
+  <button class="tb" id="tPulo">PULO</button>
+  <button class="tb" id="tCarro">CARRO</button>
+  <button class="tb" id="tAcao"></button>
+  <button class="tb" id="tCorre">CORRER</button>
+  <button class="tb" id="tArma">ARMA</button>
+</div>
+<div id="titulo" class="tela">
+  <div class="logo">TRETA CITY<small>B3NNY 44 EM PERDIZES</small></div>
+  <p class="sub">Rouba carro, assalta o mercadinho, compra arma na loja e foge da polícia pelas ruas de Perdizes.</p>
+  <div id="barra"><i></i></div>
+  <div id="carr">Carregando...</div>
+  <button class="btn" id="jogar" disabled>JOGAR</button>
+  <div class="teclas" id="tecl"><b>WASD</b>: andar · <b>Shift</b>: correr · <b>Espaço</b>: pular (no carro: freio de mão) · <b>mouse</b>: câmera · <b>clique</b>: atirar ou socar · <b>botão direito</b>: mirar · <b>F</b>: entrar e sair do carro · <b>E</b>: assaltar, comprar, consertar · <b>Q</b> ou <b>1 a 8</b>: trocar de arma · <b>R</b>: recarregar · <b>H</b>: buzina · <b>J K T</b>: soco, chute e pose · <b>Esc</b>: pausa</div>
+</div>
+<div id="lojaM" class="tela esc">
+  <div class="caixaL">
+    <h2>LOJA DE ARMAS</h2>
+    <div class="lojaTopo">Seu dinheiro: <b id="lojaG">R$ 0</b> · já tem a arma? Você compra só munição, mais barato.</div>
+    <div id="lojaL"></div>
+    <button class="btn2" id="lojaX">SAIR DA LOJA</button>
+  </div>
+</div>
+<div id="pausa" class="tela esc">
+  <h2>PAUSA</h2>
+  <button class="btn" id="voltar">CONTINUAR</button>
+  <div class="linha">
+    <button class="btn2" id="gfx">GRÁFICOS: ALTO</button>
+    <button class="btn2" id="som">SOM: LIGADO</button>
+    <button class="btn2" id="zera">COMEÇAR DO ZERO</button>
+  </div>
+  <div class="teclas" id="tecl2"></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="meshopt.js"></script>
+<script src="benny.js"></script>
+<script src="mapa.js"></script>
+<script src="base.js"></script>
+<script src="gente.js"></script>
+<script src="veiculos.js"></script>
+<script src="mundo.js"></script>
+</body>
+</html>

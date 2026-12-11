@@ -23,6 +23,11 @@ for (const c of ILHAS) {
 
 const suave = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 
+// Ruído suave (-1..1) para dar relevo natural ao chão.
+function ruido(x, z) {
+  return Math.sin(x * 0.071 + Math.cos(z * 0.053) * 1.7) * 0.5 + Math.sin(z * 0.093 + x * 0.021) * 0.35 + Math.sin((x + z) * 0.19) * 0.15;
+}
+
 // Altura do chão de UMA ilha no ponto de mundo (x,z).
 export function alturaIlha(il, x, z) {
   const lx = x - il.x, lz = z - il.z;
@@ -33,6 +38,8 @@ export function alturaIlha(il, x, z) {
     const w = suave((BORDA - t) / 0.25);
     h += w * il.colinas * (Math.sin(lx * 0.045) * Math.cos(lz * 0.038) + 0.5 * Math.sin(lz * 0.09 + 1));
   }
+  // relevo natural (mais suave na cidade, onde há ruas)
+  h += suave((BORDA - t) / 0.15) * (il.id === 'cidade' ? 0.18 : 0.55) * ruido(lx, lz);
   if (t > BORDA) h = h + (FUNDO - h) * suave((t - BORDA) / LARG);
   return h;
 }

@@ -20,3 +20,8 @@ python3 -m http.server 8000   # depois abra http://localhost:8000
 - `js/personagem.js` — construtor do personagem 3D
 - `js/mundo/` — terreno, mar, cidade, temas das ilhas, barcos
 - `js/jogo.js` — jogador, câmera, HUD e minimapa
+
+## Realismo (atualização da Etapa 2)
+- `assets/barcos/*.glb`: 4 navios reais (convertidos dos USDZ enviados), configurados em `config/barcos.js` (pirata, pinnace, médio, grande — cada um com velocidade e giro próprios).
+- Mar com shader próprio, céu físico (Sky), sombras, névoa, relevo nas ilhas e fachadas de prédios com janelas.
+- Personagem procedural realista (`js/personagem.js`): rosto, olhos, mãos, cabelo e roupas em PBR.

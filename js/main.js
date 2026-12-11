@@ -34,6 +34,7 @@ let previa, fundo;
 try {
   fundo = iniciarFundo(document.getElementById('fundo'));
   previa = criarPrevia(document.getElementById('previa'));
+  window.__previa = previa;
 } catch (e) {
   // Sem WebGL: o menu continua funcionando, só sem os gráficos 3D.
   console.error(e);

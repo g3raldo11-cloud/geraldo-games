@@ -117,7 +117,7 @@ export function construirCidade(il, grupo, L, ctx) {
   }
 
   // ---- Porto: píer a leste, barcos, caixotes e farol ----
-  const doca = construirDoca(il, grupo, L, 58);
+  const doca = construirDoca(il, grupo, L, 92);
   for (let i = 0; i < 6; i++) { // caixotes e barris
     const x = 92 + R() * 8, z = -12 + R() * 24;
     if (Math.abs(z) < 6) continue;
@@ -134,6 +134,11 @@ export function construirCidade(il, grupo, L, ctx) {
   return {
     spawn: { x: 12, z: 14, y: H },
     // vagas dos barcos ao lado do píer
-    vagas: [[132, -6.4], [146, -6.4], [132, 6.4], [146, 6.4]].map(([x, z]) => ({ x, z, rot: PI / 2 })),
+    vagas: [
+      { x: 140, z: -7.5, rot: PI / 2, tipo: 'pirata' },
+      { x: 138, z: 8.5, rot: PI / 2, tipo: 'pinnace' },
+      { x: 166, z: -9.5, rot: PI / 2, tipo: 'medio' },
+      { x: 168, z: 10.5, rot: PI / 2, tipo: 'grande' },
+    ],
   };
 }

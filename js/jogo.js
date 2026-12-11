@@ -22,9 +22,13 @@ function criar() {
   const canvas = $('jogo');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.5;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   const cena = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 3500);
-  const mundo = criarMundo(cena, camera, mostrarToast);
+  const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 6000);
+  const mundo = criarMundo(cena, camera, mostrarToast, renderer);
 
   S = {
     canvas, renderer, cena, camera, mundo,
@@ -160,7 +164,7 @@ function atualizarJogador(dt) {
   const j = S.jog, t = S.t;
   if (j.barco) {
     const b = j.barco;
-    j.x = b.x - Math.sin(b.rot) * 1.9; j.z = b.z - Math.cos(b.rot) * 1.9; j.y = b.y + 1.15; j.rot = b.rot;
+    const a = b.assento; j.x = a.x; j.z = a.z; j.y = a.y; j.rot = b.rot;
     j.vel = Math.abs(b.v) * 0.1;
     return;
   }
@@ -209,24 +213,33 @@ function posicionarModelo() {
   g.position.set(j.x, j.y, j.z);
   g.rotation.y = j.rot;
   g.visible = S.terceira;
-  if (j.barco) {
-    p.bracoE.rotation.x = p.bracoD.rotation.x = -1.2; p.pernaE.rotation.x = p.pernaD.rotation.x = 0;
+  const zero = () => { p.joelhoE.rotation.x = p.joelhoD.rotation.x = 0; p.cotoveloE.rotation.x = p.cotoveloD.rotation.x = -0.12; };
+  if (j.barco) { // segurando o leme
+    p.bracoE.rotation.x = p.bracoD.rotation.x = -0.9; p.cotoveloE.rotation.x = p.cotoveloD.rotation.x = -0.5;
+    p.pernaE.rotation.x = p.pernaD.rotation.x = 0; p.joelhoE.rotation.x = p.joelhoD.rotation.x = 0;
     return;
   }
   const v = Math.min(1, j.vel / 12);
   if (j.nadando) { // braçada de nado
-    const c = t * 6;
-    p.bracoE.rotation.x = -2.4 + Math.sin(c) * 0.7; p.bracoD.rotation.x = -2.4 + Math.sin(c + PI) * 0.7;
-    p.pernaE.rotation.x = Math.sin(c * 1.5) * 0.5; p.pernaD.rotation.x = -Math.sin(c * 1.5) * 0.5;
+    const c = t * 5;
+    p.bracoE.rotation.x = -2.5 + Math.sin(c) * 0.7; p.bracoD.rotation.x = -2.5 + Math.sin(c + PI) * 0.7;
+    p.cotoveloE.rotation.x = p.cotoveloD.rotation.x = -0.3;
+    p.pernaE.rotation.x = Math.sin(c * 1.5) * 0.4; p.pernaD.rotation.x = -Math.sin(c * 1.5) * 0.4;
+    p.joelhoE.rotation.x = Math.max(0, Math.sin(c * 1.5)) * 0.6; p.joelhoD.rotation.x = Math.max(0, -Math.sin(c * 1.5)) * 0.6;
   } else if (!j.noChao) { // no ar
-    p.bracoE.rotation.x = -2.6; p.bracoD.rotation.x = -2.6;
-    p.pernaE.rotation.x = 0.4; p.pernaD.rotation.x = -0.3;
+    p.bracoE.rotation.x = -1.6; p.bracoD.rotation.x = -1.6; p.cotoveloE.rotation.x = p.cotoveloD.rotation.x = -0.5;
+    p.pernaE.rotation.x = -0.5; p.pernaD.rotation.x = 0.2; p.joelhoE.rotation.x = 0.9; p.joelhoD.rotation.x = 0.3;
   } else {
-    j.fase += j.vel * 0.07;
-    const amp = Math.min(0.95, j.vel / 9);
-    p.pernaE.rotation.x = Math.sin(j.fase) * amp; p.pernaD.rotation.x = -Math.sin(j.fase) * amp;
-    p.bracoE.rotation.x = -Math.sin(j.fase) * amp * 0.9; p.bracoD.rotation.x = Math.sin(j.fase) * amp * 0.9;
-    if (v < 0.02) { p.bracoE.rotation.x = Math.sin(t * 2) * 0.03; p.bracoD.rotation.x = -Math.sin(t * 2) * 0.03; }
+    j.fase += j.vel * 0.075;
+    const amp = Math.min(0.85, j.vel / 10), s1 = Math.sin(j.fase);
+    p.pernaE.rotation.x = s1 * amp; p.pernaD.rotation.x = -s1 * amp;
+    // joelhos dobram quando a perna balança para trás
+    p.joelhoE.rotation.x = Math.max(0, -Math.cos(j.fase)) * amp * 1.1; p.joelhoD.rotation.x = Math.max(0, Math.cos(j.fase)) * amp * 1.1;
+    p.bracoE.rotation.x = -s1 * amp * 0.9; p.bracoD.rotation.x = s1 * amp * 0.9;
+    const dobra = -0.12 - amp * 0.8; // cotovelos dobram ao correr
+    p.cotoveloE.rotation.x = p.cotoveloD.rotation.x = dobra;
+    if (v < 0.02) { zero(); p.bracoE.rotation.x = Math.sin(t * 1.6) * 0.02; p.bracoD.rotation.x = -Math.sin(t * 1.6) * 0.02; p.cabeca.rotation.y = Math.sin(t * 0.4) * 0.15; }
+    else p.cabeca.rotation.y *= 0.9;
   }
 }
 const PI = Math.PI;
@@ -236,14 +249,14 @@ function posicionarCamera() {
   const cp = Math.cos(S.pitch), d = new THREE.Vector3(Math.sin(S.yaw) * cp, Math.sin(S.pitch), Math.cos(S.yaw) * cp);
   const noBarco = !!j.barco;
   if (S.terceira) {
-    const alvo = new THREE.Vector3(j.x, j.y + (noBarco ? 3.2 : 1.7), j.z);
-    const dist = noBarco ? 14 : 5.2;
+    const alvo = new THREE.Vector3(j.x, j.y + (noBarco ? 3 : 1.55), j.z);
+    const dist = noBarco ? 9 + j.barco.cfg.comp * 0.55 : 4.2;
     cam.position.copy(alvo).addScaledVector(d, -dist);
     const gy = alturaChao(cam.position.x, cam.position.z);
     cam.position.y = Math.max(cam.position.y, gy + 0.7, waveY(cam.position.x, cam.position.z, S.t) + 0.6);
     cam.lookAt(alvo);
   } else {
-    cam.position.set(j.x, j.y + (j.nadando ? 1.0 : 1.75) + (noBarco ? 0.2 : 0), j.z);
+    cam.position.set(j.x, j.y + (j.nadando ? 0.9 : 1.66), j.z);
     cam.lookAt(cam.position.clone().add(d));
   }
 }

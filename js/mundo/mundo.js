@@ -8,11 +8,11 @@ import { criarMar, criarCeu } from './mar.js';
 import { criarTerrenoIlha, construirDoca, placaDoIlha, etiqueta } from './construtor.js';
 import { TEMAS } from './temas.js';
 import { construirCidade, temaCidade } from './cidade.js';
-import { Barco } from './barco.js';
+import { Barco, carregarModelos } from './barco.js';
 
-export function criarMundo(cena, camera, toast) {
+export function criarMundo(cena, camera, toast, renderer) {
   const ctx = { atualizadores: [], interativos: [], barcos: [], toast, grupo: null };
-  const ceu = criarCeu(cena, camera);
+  const ceu = criarCeu(cena, renderer);
   const mar = criarMar(cena);
   let spawn = { x: 0, z: 0, y: 2.5 };
 
@@ -34,10 +34,10 @@ export function criarMundo(cena, camera, toast) {
     if (il.id === 'cidade') {
       const r = construirCidade(il, g, L, ctx);
       spawn = r.spawn;
-      r.vagas.forEach((v, i) => {
-        const b = new Barco(v.x, v.z, v.rot, ['#7a4a21', '#a33a3a', '#2b5d8a', '#3a7a4a'][i]);
+      r.vagas.forEach((v) => {
+        const b = new Barco(v.x, v.z, v.rot, v.tipo);
         g.add(b.malha); ctx.barcos.push(b);
-        ctx.interativos.push({ barco: b, get x() { return b.x; }, get z() { return b.z; }, raio: 5.5 });
+        ctx.interativos.push({ barco: b, get x() { return b.x; }, get z() { return b.z; }, raio: b.cfg.comp * 0.5 + 3 });
       });
     } else {
       const R = rng(il.nivel * 977 + 13);
@@ -47,9 +47,9 @@ export function criarMundo(cena, camera, toast) {
       placaDoIlha(il, doca, g, L);
       // um barco de cortesia no porto de cada ilha, para a volta
       const bx = doca.cx + doca.ux * 6 - doca.uz * 8.5, bz = doca.cz + doca.uz * 6 + doca.ux * 8.5;
-      const b = new Barco(bx, bz, Math.atan2(doca.ux, doca.uz) + 0.1, '#6b4a2a');
+      const b = new Barco(bx, bz, Math.atan2(doca.ux, doca.uz) + 0.1, il.nivel > 15 ? 'pinnace' : 'pirata');
       g.add(b.malha); ctx.barcos.push(b);
-      ctx.interativos.push({ barco: b, get x() { return b.x; }, get z() { return b.z; }, raio: 5.5 });
+      ctx.interativos.push({ barco: b, get x() { return b.x; }, get z() { return b.z; }, raio: b.cfg.comp * 0.5 + 3 });
       // placa flutuante do chefe na arena
       const tag = etiqueta(`Chefe: ${il.chefe}`, '#ff8a8a'); tag.scale.set(5, 0.95, 1);
       tag.position.set(il.x, Y(0, 0) + 5, il.z); g.add(tag);
@@ -58,11 +58,14 @@ export function criarMundo(cena, camera, toast) {
     cena.add(g);
   }
 
+  // carrega os modelos 3D dos navios e troca os barcos simples pelos reais
+  carregarModelos().then(() => ctx.barcos.forEach((b) => b.aplicarModelo()));
+
   return {
     ctx, spawn, barcos: ctx.barcos,
     atualizar(t, dt, jog) {
       mar.atualizar(t, jog.x, jog.z);
-      ceu.atualizar(t);
+      ceu.atualizar(t, jog, camera);
       for (const f of ctx.atualizadores) f(t, jog);
       const k = 0.3 + Math.sin(t * 1.5) * 0.12;
       for (const a of espuma) a.material.opacity = k;

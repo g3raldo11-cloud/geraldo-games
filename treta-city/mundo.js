@@ -386,6 +386,7 @@ function camUpd(dt){
 /* ===== HUD ===== */
 let avT=0,baT=0,grT=0;
 function aviso(t,s=2.5){const a=$('aviso');a.textContent=t;a.classList.add('on');avT=s;}
+function mostraBairro(b,s){G.bairro=b;$('bairroS').textContent=b;$('bairro').classList.add('on');baT=s;}   // PERDIZES grande, a região embaixo
 function grande(t,sub,s=0){$('grandeT').textContent=t;$('grandeS').textContent=sub||'';$('grande').classList.add('on');grT=s;}
 const H={};const hset=(id,v,prop='textContent')=>{if(H[id]!==v){H[id]=v;$(id)[prop]=v;}};
 function hudUpd(dt){
@@ -393,7 +394,7 @@ function hudUpd(dt){
   if(baT>0&&(baT-=dt)<=0)$('bairro').classList.remove('on');
   if(grT>0&&(grT-=dt)<=0)$('grande').classList.remove('on');
   hset('grana',reais(PL.grana));
-  if((G.bxT=(G.bxT||0)-dt)<=0){G.bxT=.5;const b=bairroDe(PL.veic?PL.veic.x:PL.x,PL.veic?PL.veic.z:PL.z);if(b!==G.bairro){G.bairro=b;$('bairro').textContent=b;$('bairro').classList.add('on');baT=3;}}
+  if((G.bxT=(G.bxT||0)-dt)<=0){G.bxT=.5;const b=bairroDe(PL.veic?PL.veic.x:PL.x,PL.veic?PL.veic.z:PL.z);if(b!==G.bairro)mostraBairro(b,3);}
   const vb=$('bVida'),cb=$('bColete');vb.style.width=clamp(PL.vida,0,100)+'%';vb.classList.toggle('baixa',PL.vida<30);cb.style.width=clamp(PL.colete,0,100)+'%';
   const A=ARM[PL.arma],I=PL.inv[PL.arma];hset('armaNome',A.nome.toUpperCase());hset('mun',A.corpo?'':PL.recT>0?'RECARREGANDO':`${I.mun} | ${I.res}`);
   let est='';for(let i=0;i<5;i++)est+=`<i class="${i<PROC.nivel?'on':''}">★</i>`;hset('estrelas',est,'innerHTML');
@@ -484,7 +485,7 @@ addEventListener('visibilitychange',()=>{if(document.hidden&&G.st==='jogo')pausa
 function comeca(){
   ac();$('titulo').classList.add('esc');$('hud').classList.remove('esc');G.st='jogo';
   Object.assign(PL,{x:INI.x,z:INI.z,y:INI.y,h:INI.h,vy:0,chao:true});camY=INI.h+PI;camP=.3;
-  G.bairro=bairroDe(PL.x,PL.z);$('bairro').textContent=G.bairro;$('bairro').classList.add('on');baT=3.5;
+  mostraBairro(bairroDe(PL.x,PL.z),3.5);
   if(!TOQUE)aviso(semTrava?'Arraste o mouse pra girar a câmera':'Clique na tela pra controlar a câmera com o mouse',4);
 }
 $('jogar').onclick=comeca;

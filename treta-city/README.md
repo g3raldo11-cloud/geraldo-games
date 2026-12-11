@@ -1,6 +1,6 @@
 # Treta City
 
-Jogo 3D de mundo aberto para o navegador. O B3NNY 44 do Super Treta BR anda, corre, rouba carro, assalta loja e foge da polícia pelas ruas de **Perdizes** e dos bairros em volta. Dá pra jogar sozinho ou online com até 4 pessoas.
+Jogo 3D de mundo aberto para o navegador. O B3NNY 44 do Super Treta BR anda, corre, rouba carro, assalta loja e foge da polícia pelas ruas de **Perdizes**, uma cidade grande. Dá pra jogar sozinho ou online com até 4 pessoas.
 
 **Jogue no site:** https://g3raldo11-cloud.github.io/geraldo-games/treta-city/
 
@@ -8,12 +8,12 @@ Para jogar no computador sem o site, abra o `index.html` com todos os arquivos `
 
 ## O que tem
 
-- **Cidade grande (uns 1,4 km de lado):**
-  - **Perdizes** fica no meio: a cidade em 3D com prédios de até 120 metros, uma avenida, a rua do meio, mais duas ruas e um anel de ruas em volta.
-  - Em volta ficam os bairros **Centro** (torres), **Vila Nova** (casas), **Porto** (galpões e contêineres) e **Jardins**, com praças, parques, campo de futebol, postos de gasolina e estacionamentos.
+- **Perdizes, uma cidade grande (uns 1,4 km de lado):**
+  - O **Centro** de Perdizes é o modelo 3D da cidade que o dono do jogo mandou: prédios de até 120 metros, uma avenida, a rua do meio, mais duas ruas e um anel de ruas em volta.
+  - Em volta do Centro ficam as outras regiões de Perdizes: **Bela Vista** (torres), **Vila Nova** (casas), **Porto** (galpões e contêineres) e **Jardins**, com praças, parques, campo de futebol, postos de gasolina e estacionamentos.
   - A **Via Expressa** dá a volta em tudo, e depois dela vem a **Serra**.
-  - As ruas dos bairros continuam as ruas de Perdizes, e o trânsito passa por todas.
-  - O minimapa gira com a câmera e se afasta quando o carro corre. O nome do bairro aparece quando você entra nele.
+  - As ruas das regiões continuam as ruas do Centro, e o trânsito passa por todas.
+  - O minimapa gira com a câmera e se afasta quando o carro corre. Quando você muda de região aparece **PERDIZES** grande, com o nome da região embaixo.
 - **Cidadãos:** gente andando nas calçadas. Eles fogem de tiro, de briga e de carro em alta velocidade.
 - **Polícia e estrelas de procurado (1 a 5):**
   - Briga ou tiro perto de policial, roubo de carro e assalto dão estrelas.
@@ -25,9 +25,9 @@ Para jogar no computador sem o site, abra o `index.html` com todos os arquivos `
   - **Marchas:** o motor sobe e desce de giro, e o velocímetro mostra a marcha e o conta-giros.
   - **Batidas:** o carro bate na parede e volta, e roda se bater de quina. Carro contra carro empurra e gira o outro (o mais pesado empurra mais). Batida forte estraga o carro, que pega fogo e explode.
   - **Carros novos:** o **Faísca**, feito pra derrapar, e o **Tufão**, o mais rápido. Os dois têm adesivos e podem ser pintados de outra cor na oficina.
-  - O trânsito anda mais devagar em Perdizes, mais rápido nos bairros e bem rápido na Via Expressa. A polícia freia antes da curva pra não passar reto.
+  - O trânsito anda mais devagar no Centro, mais rápido nas outras regiões e bem rápido na Via Expressa. A polícia freia antes da curva pra não passar reto.
 - **Armas:** soco, faca, pistola, carabina, escopeta, submetralhadora, fuzil e sniper com luneta. Tem munição e recarga. As armas aparecem na mão do B3NNY.
-- **Lojas de verdade:** as lojas ficam no térreo dos prédios dos bairros, com vitrine, letreiro, toldo, prateleiras e balcão. Você entra pela porta.
+- **Lojas de verdade:** as lojas ficam no térreo dos prédios em volta do Centro, com vitrine, letreiro, toldo, prateleiras e balcão. Você entra pela porta.
 - **Lojas pra assaltar:** Mercadinho, Supermercado, Farmácia, Drogaria, Padaria, Lotérica, Lanchonete, Pastelaria e as Conveniências dos postos.
   - Segure **E** no balcão por 3 segundos e o caixa levanta as mãos. O roubo rende de R$ 200 a R$ 600; com a mão vazia rende metade.
   - Depois do assalto a loja fecha por 3 minutos.
@@ -86,13 +86,13 @@ Cada um tem a sua cidade: os cidadãos, o trânsito e a polícia são só seus. 
 
 - `index.html`: tela, HUD e menus.
 - `base.js`: cena, mapa de colisão, ruas, efeitos, som e controles.
-- `bairros.js`: os bairros em volta de Perdizes (quarteirões, prédios, casas, lojas por dentro, ruas, calçadas e a colisão deles).
+- `bairros.js`: as regiões de Perdizes em volta do Centro (quarteirões, prédios, casas, lojas por dentro, ruas, calçadas e a colisão deles).
 - `gente.js`: B3NNY, cidadãos, policiais, poses, armas e tiro.
 - `veiculos.js`: carros, moto, física (derrapagem, batidas, marcas de pneu), trânsito e viaturas.
 - `mundo.js`: jogador, lojas, oficina, polícia, HUD e o loop do jogo.
 - `online.js`: o modo online (sala, jogadores de fora, tiros e pancadas entre jogadores).
 - Modelos convertidos para o navegador:
-  - `cid_cidade.js` e `mapa.js`: a cidade e o mapa de colisão. Os carros e ônibus parados que vinham no modelo da cidade saíram, porque o jogo tem os seus.
+  - `cid_cidade.js` e `mapa.js`: o Centro de Perdizes (o modelo da cidade) e o mapa de colisão dele. Os carros e ônibus parados que vinham no modelo da cidade saíram, porque o jogo tem os seus.
   - `npcs.js`: cidadãos e policiais.
   - `carros.js`: carros e moto (o Faísca e o Tufão vêm com textura).
   - `armas.js`: armas.

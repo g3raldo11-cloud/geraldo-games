@@ -11,6 +11,8 @@ const nickOk=n=>(String(n||'').replace(/[^\p{L}\p{N} _\-.!?]/gu,'').replace(/\s+
 const num=(v,lo,hi,d=0)=>{v=+v;return Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):d;};
 const r2=v=>Math.round(v*100)/100,r3=v=>Math.round(v*1000)/1000;
 const netS=t=>{$('netS').textContent=t;};
+const hist=h=>{try{history.replaceState(null,'',h);}catch(e){}};   // dentro de um quadro o navegador pode recusar
+const EMQUADRO=(()=>{try{return window.self!==window.top;}catch(e){return true;}})();
 const nomeDe=id=>id===NET.me?NET.nick:((NET.lista.find(j=>j.id===id)||{}).n||'Alguém');
 
 /* ===== conexão ===== */
@@ -25,7 +27,7 @@ function mkPeer(id){   // abre um "número" no servidor gratuito do PeerJS (null
 const ERROS={lib:'Não consegui carregar o online (sem internet?).',tempo:'Demorou demais pra conectar. Tente de novo.',vazio:'Não achei essa sala. Confira o código.',
   cheia:'Essa sala já tem 4 jogadores.',versao:'Vocês estão com versões diferentes do jogo: os dois precisam recarregar a página.',
   'unavailable-id':'Não consegui abrir a sala. Tente de novo.','browser-incompatible':'Este navegador não tem o online (WebRTC).',net:'Sem conexão com o servidor do online.'};
-function netErro(k){NET.ctrl++;fechaTudo();netS(ERROS[k]||ERROS.net);painel();}
+function netErro(k){NET.ctrl++;fechaTudo();netS((ERROS[k]||ERROS.net)+(EMQUADRO&&k!=='vazio'&&k!=='cheia'&&k!=='versao'?' Aqui dentro o online pode estar bloqueado: abra o jogo no site.':''));painel();}
 function envia1(c,o){if(c&&c.open)try{c.send(o);}catch(e){}}
 function enviaTodos(o){if(NET.host){o.de=NET.me;for(const c of NET.conns.values())envia1(c,o);}else envia1(NET.conn,o);}
 function novoCodigo(){let s='';for(let i=0;i<5;i++)s+=NCH[Math.random()*NCH.length|0];return s;}
@@ -59,7 +61,7 @@ function hospeda(p,code){
     c.on('close',sai);c.on('error',sai);});
   p.on('disconnected',()=>{if(NET.peer===p)try{p.reconnect();}catch(e){}});   // volta pro servidor pra mais gente poder entrar
   p._erro=k=>{if(k==='network'||k==='server-error'||k==='socket-error')netS('Sem servidor agora: quem já entrou continua jogando.');};
-  netS('Sala aberta! Passe o código ou o link pros amigos.');painel();if(location.hash!=='#sala-'+code)history.replaceState(null,'','#sala-'+code);
+  netS('Sala aberta! Passe o código ou o link pros amigos.');painel();if(location.hash!=='#sala-'+code)hist('#sala-'+code);
 }
 async function entraSala(){
   if(NET.on||NET.pend)return;const code=($('netCod').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -75,7 +77,7 @@ async function entraSala(){
   c.on('open',()=>envia1(c,{t:'hi',v:tcv(),n:NET.nick}));
   c.on('data',d=>{if(!d||typeof d!=='object'||ctrl!==NET.ctrl)return;
     if(!ok){if(d.t==='wel'){ok=true;clearTimeout(t);Object.assign(NET,{on:true,host:false,conn:c,me:num(d.id,1,99,0)|0,sala:code,pend:null});
-        netS('Você entrou na sala '+code+'!');if(location.hash!=='#sala-'+code)history.replaceState(null,'','#sala-'+code);painel();}
+        netS('Você entrou na sala '+code+'!');if(location.hash!=='#sala-'+code)hist('#sala-'+code);painel();}
       else if(d.t==='cheia'||d.t==='versao'){clearTimeout(t);netErro(d.t);}
       return;}
     recebe(d);});
@@ -87,7 +89,7 @@ function fechaTudo(){
   try{NET.conn&&NET.conn.close();}catch(e){}try{NET.peer&&NET.peer.destroy();}catch(e){}
   Object.assign(NET,{on:false,host:false,peer:null,conn:null,me:0,sala:'',pend:null,lista:[]});NET.conns.clear();
   for(const id of [...REMOTOS.keys()])tiraRemoto(id);
-  if(/^#sala-/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);
+  if(/^#sala-/.test(location.hash))hist(location.pathname+location.search);
 }
 function saiSala(){NET.ctrl++;fechaTudo();netS('Você saiu da sala.');painel();}
 
@@ -229,7 +231,7 @@ function painel(){
 }
 function abreOnline(){
   if(G.st!=='titulo'&&G.st!=='pausa')return;NET.antes=G.st;G.st='online';
-  $('onlineM').classList.remove('esc');if(!$('netNick').value)$('netNick').value=LS('tc_nick')||'';painel();
+  $('onlineM').classList.remove('esc');if(!$('netNick').value)$('netNick').value=LS('tc_nick')||'';$('netSite').classList.toggle('esc',!EMQUADRO);painel();
 }
 function fechaOnline(jogar){
   if(G.st!=='online')return;$('onlineM').classList.add('esc');const a=NET.antes||'pausa';NET.antes=null;G.st=a;

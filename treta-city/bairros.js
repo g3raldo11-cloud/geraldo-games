@@ -1,5 +1,5 @@
 'use strict';
-/* TRETA CITY: os bairros novos em volta da City. As ruas da City continuam pra fora numa grade, com quarteirões de prédios,
+/* TRETA CITY: os bairros de Perdizes em volta do Centro (a City, o modelo 3D que o usuário mandou). As ruas da City continuam pra fora numa grade, com quarteirões de prédios,
    torres, casas com muro, galpões, praças, postos, estacionamentos, o pronto-socorro, a delegacia e as lojas de verdade.
    A colisão daqui é feita na conta (caixas por quarteirão), sem grade de células: o mundo fica grande sem gastar memória. */
 
@@ -49,13 +49,13 @@ function bateFora(x,y,z,m){   // câmera (m=.3) e tiro (m=0)
 }
 const bloqFora=(x,z)=>altFora(x,z)>YC+.05;
 
-/* ===== nomes dos lugares ===== */
+/* ===== nomes dos lugares: a cidade toda é Perdizes; isto é a região, que aparece embaixo do nome ===== */
 function bairroDe(x,z){
-  if(dentroCity(x,z))return 'PERDIZES';
+  if(dentroCity(x,z))return 'CENTRO';   // o modelo da cidade que veio do usuário
   const ax=Math.abs(x),az=Math.abs(z);
   if(ax>HWY-12&&ax<HWY+12||az>HWY-12&&az<HWY+12)return 'VIA EXPRESSA';
   if(ax>HWY||az>HWY)return 'SERRA';
-  return az-256.5>ax-250?(z<0?'CENTRO':'VILA NOVA'):(x<0?'PORTO':'JARDINS');
+  return az-256.5>ax-250?(z<0?'BELA VISTA':'VILA NOVA'):(x<0?'PORTO':'JARDINS');
 }
 
 /* ===== planta dos bairros (tudo sorteado com semente fixa: a cidade é sempre a mesma) ===== */

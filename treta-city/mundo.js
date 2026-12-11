@@ -1,7 +1,7 @@
 'use strict';
 /* TRETA CITY: o mundo (jogador, câmera, lojas, oficina, itens, polícia, HUD e o loop do jogo) */
 if(TOQUE){document.body.classList.add('toque');
-  $('tecl').innerHTML='<b>Lado esquerdo</b>: andar e dirigir · <b>lado direito</b>: girar a câmera · <b>TIRO</b> mira sozinho em quem tá mais perto · <b>CARRO</b> entra e sai · os outros botões aparecem quando dá pra usar · <b>📱</b> abre o celular (GPS, banco e os corres)';}
+  $('tecl').innerHTML='<b>Lado esquerdo</b>: andar e dirigir · <b>lado direito</b>: girar a câmera · <b>TIRO</b> mira sozinho em quem tá mais perto · <b>CARRO</b> entra e sai · os outros botões aparecem quando dá pra usar · empurre o controle até a borda (ou ligue <b>CORRER</b>) pra correr mais rápido · <b>📱</b> abre o celular (GPS, banco e os corres)';}
 $('tecl2').innerHTML=$('tecl').innerHTML;
 
 /* ===== jogador ===== */
@@ -242,10 +242,11 @@ function passoJogador(dt){
   if(joy.id!==null){ix=joy.x;iy=-joy.y;}
   const mag=Math.min(1,Math.hypot(ix,iy)),A=ARM[PL.arma];
   mirando=!TOQUE&&IN.mira&&!A.corpo;PL.mira=mirando||(PL.atirando>0&&!A.corpo);
-  const corre=(K.has('ShiftLeft')||K.has('ShiftRight')||corrida||joy.id!==null&&mag>.92)&&!mirando;
+  // o B3NNY anda correndo; Shift, o botão CORRER ou o controle de toque na borda dão a corrida rápida; o controle de leve só anda
+  const corre=(K.has('ShiftLeft')||K.has('ShiftRight')||corrida||joy.id!==null&&mag>.9)&&!mirando;
   let dx=fx_*iy+rx*ix,dz=fz*iy+rz*ix;const dl=Math.hypot(dx,dz);if(dl>1e-4){dx/=dl;dz/=dl;}
   const atacando=PL.atk&&PL.atkT>0;
-  let alvo=mag<.08?0:(corre?7.4:3.1)*(joy.id!==null&&!corre?Math.max(.45,mag):1);
+  let alvo=mag<.08?0:corre?8:joy.id!==null&&mag<.55?1.3+mag*2.9:5.2;
   if(PL.mira)alvo=Math.min(alvo,2.3);if(atacando)alvo*=.25;if(PL.atk==='flex')alvo=0;if(PL.recT>0)alvo=Math.min(alvo,3.1);
   PL.spdA=(PL.spdA||0)+(alvo-(PL.spdA||0))*Math.min(1,dt*(alvo>(PL.spdA||0)?7:10));
   const strafe=mirando||(PL.atirando>0&&!A.corpo);
@@ -276,6 +277,7 @@ function passoJogador(dt){
   poeArma(PL);
   if(IN.carro>0){IN.carro=0;const v=proxCarro();if(v)entraNoCarro(v);}
   animaPessoa(PL,dt);
+  if(PL.chao&&!PL.voo&&PL.spd>3.6){const f=Math.floor(PL.ph/PI);if(f!==PL.pasF){PL.pasF=f;const r=PL.spd>6.5;chiado(.05,r?.1:.065,r?470:360,'lowpass');}}
 }
 function dirige(dt){
   const v=PL.veic;
@@ -395,7 +397,7 @@ function camUpd(dt){
   cam.position.set(tx+_cd.x*camD,ty+_cd.y*camD,tz+_cd.z*camD);
   if(tremorV>0){cam.position.x+=(Math.random()-.5)*tremorV*.5;cam.position.y+=(Math.random()-.5)*tremorV*.5;tremorV=Math.max(0,tremorV-dt*2.2);}
   cam.lookAt(tx,ty,tz);VISAO.uCam.value.copy(cam.position);VISAO.uAlvo.value.set(tx,ty-.25,tz);VISAO.uOn.value=1;
-  const fov=mirando&&PL.arma==='sniper'?16:mirando?50:PL.veic?60+Math.min(50,Math.hypot(PL.veic.v,PL.veic.vl))*.16:60;
+  const fov=mirando&&PL.arma==='sniper'?16:mirando?50:PL.veic?60+Math.min(50,Math.hypot(PL.veic.v,PL.veic.vl))*.16:PL.spd>6.5&&PL.chao?67:60;
   if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*Math.min(1,dt*10);cam.updateProjectionMatrix();}
 }
 

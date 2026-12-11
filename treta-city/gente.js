@@ -151,11 +151,11 @@ function animaPessoa(p,dt){
   else if(p.atk){tg.set(PA[p.atk]);k=Math.min(1,dt*22);}
   else{
     tg.set(ar?(p.mira?(ar===2?PA.mira2:PA.mira1):(ar===2?PA.porte2:PA.porte1)):p.arma==='faca'?PA.porteFaca:PA.parado);
-    if(p.spd>.25){const run=p.spd>3.6,Am=run?.95:(.32+p.spd*.08);p.ph+=dt*(run?p.spd*1.5:2.6+p.spd*1.3);const s=Math.sin(p.ph),c=Math.cos(p.ph),K2=run?1.45:.8;
+    if(p.spd>.25){const run=p.spd>3.6,Am=run?(p.spd>6.5?1.1:.95):(.32+p.spd*.08);p.ph+=dt*(run?p.spd*1.5:2.6+p.spd*1.3);const s=Math.sin(p.ph),c=Math.cos(p.ph),K2=run?1.45:.8;
       tg[12]=-s*Am;tg[15]=s*Am;tg[14]=.08+Math.max(0,c)*K2;tg[17]=.08+Math.max(0,-c)*K2;
       if(!ar&&p.arma!=='faca'){tg[6]=s*Am*.85;tg[9]=-s*Am*.85;tg[7]=tg[10]=.12;tg[8]=tg[11]=run?-1.35:-.3;}
       else if(ar===1&&!p.mira){tg[6]=s*Am*.7;tg[8]=run?-1.2:-.3;}
-      tg[1]+=run?.22:.05;tg[4]=-tg[1]*.6;tg[0]=-Math.abs(s)*(run?.07:.03);tg[2]+=s*(run?.1:.05);}
+      tg[1]+=run?(p.spd>6.5?.34:.2):.05;tg[4]=-tg[1]*.6;tg[0]=-Math.abs(s)*(run?.07:.03);tg[2]+=s*(run?.1:.05);}
     else{const s=Math.sin(G.t*1.6+p.ph);tg[0]+=s*.008;if(!ar){tg[6]+=s*.03;tg[9]-=s*.03;}}
   }
   const P=p.pose;for(let i=0;i<P.length;i++)P[i]+=(tg[i]-P[i])*k;

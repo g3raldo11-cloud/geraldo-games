@@ -107,8 +107,8 @@ Cada um tem a sua cidade: os cidadãos, o trânsito e a polícia são só seus. 
 
 | Tecla | O que faz |
 |---|---|
-| WASD | andar |
-| Shift | correr |
+| WASD | correr (o B3NNY já anda correndo) |
+| Shift | correr mais rápido |
 | Espaço | pular; no carro, freio de mão |
 | Mouse | girar a câmera (clique na tela primeiro) |
 | Clique | atirar ou socar |
@@ -125,6 +125,7 @@ Cada um tem a sua cidade: os cidadãos, o trânsito e a polícia são só seus. 
 **Celular:**
 
 - O lado esquerdo da tela anda e dirige. O lado direito gira a câmera.
+- Empurre o controle de leve pra andar, até a metade pra correr e até a borda pra correr mais rápido. O botão **CORRER** liga a corrida rápida sem precisar ir até a borda.
 - O botão **TIRO** mira sozinho em quem está mais perto.
 - **CARRO**, **ARMA** e o botão de ação aparecem quando dá pra usar.
 - O botão **📱** abre o celular.

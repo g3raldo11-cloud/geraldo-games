@@ -18,12 +18,13 @@
 // ============================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { urlArquivo } from './arquivos.js';
 import { clone as clonarComEsqueleto } from 'three/addons/utils/SkeletonUtils.js';
 import { Particulas } from './particulas.js';
 import { criarPato, criarBonecaMochila } from './modelos.js';
 
 const PI = Math.PI;
-const URL_MODELO = new URL('../assets/personagem/personagem.glb', import.meta.url).href;
+const URL_MODELO = urlArquivo('assets/personagem/personagem.glb');
 
 // ---------- Materiais ----------
 export function material(cor, rugosidade = 0.85) {

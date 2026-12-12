@@ -46,7 +46,8 @@ python3 -m http.server 8000   # depois abra http://localhost:8000
 - `config/ilhas.js` — ilhas (posição, nível recomendado, chefe)
 - `js/personagem.js` — personagem 3D (carrega o modelo, monta rosto, cabelo e chapéus, faz a pose)
 - `ferramentas/converter_personagem.py` — converte o modelo do Blender para o jogo
-- `ferramentas/artefato/lib/` — usado só ao publicar o jogo como artefato do Claude: no lugar dos arquivos de `lib/`, busca o mesmo three.js 0.187.0 na CDN (jsdelivr). Se o jogo passar a importar outro addon do three.js, crie aqui o arquivo correspondente
+- `ferramentas/artefato/` — usado só ao publicar o jogo como artefato do Claude: `lib/` busca na CDN (jsdelivr) o mesmo three.js 0.187.0 de `lib/`, e `js/arquivos.js` tem o endereço de cada modelo 3D (.glb), que vai como asset do artefato. Se o jogo passar a importar outro addon do three.js, crie o arquivo correspondente em `ferramentas/artefato/lib/`; se trocar um .glb, envie de novo e atualize o endereço
+- `js/arquivos.js` — endereço dos modelos 3D (no site, a pasta `assets/`)
 - `js/mundo/` — terreno, mar, cidade, temas das ilhas, barcos
 - `js/jogo.js` — jogador, câmera, controles, combate e minimapa
 - `config/progressao.js` — nível, XP, vida, dano e recompensas (equilíbrio do jogo)

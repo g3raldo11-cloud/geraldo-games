@@ -9,6 +9,7 @@ import { material } from '../personagem.js';
 import { alturaChao, MUNDO } from './terreno.js';
 import { waveY } from './mar.js';
 import { TIPOS_BARCO } from '../../config/barcos.js';
+import { urlArquivo } from '../arquivos.js';
 
 // ---------- Carregamento dos modelos (uma vez; depois só clona) ----------
 const cacheModelos = {};
@@ -16,7 +17,7 @@ export let modelosProntos = null; // promessa: os navios 3D já carregaram
 export function carregarModelos() {
   const loader = new GLTFLoader();
   return modelosProntos = Promise.all(Object.entries(TIPOS_BARCO).map(([id, t]) => new Promise((ok) => {
-    loader.load(`assets/barcos/${t.arquivo}`, (gltf) => {
+    loader.load(urlArquivo(`assets/barcos/${t.arquivo}`), (gltf) => {
       const o = gltf.scene;
       o.traverse((m) => {
         if (!m.isMesh) return;

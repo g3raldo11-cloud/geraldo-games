@@ -379,10 +379,11 @@ function calcularMira() {
 }
 
 // ---------- Início / reinício ----------
-export function iniciarJogo(save, aoSair) {
+export function iniciarJogo(save, aoSair, aoFalhar) {
   // o modelo do personagem (GLB) precisa ter chegado
   if (!modeloCarregado()) {
-    modeloPronto.then(() => iniciarJogo(save, aoSair), () => alert('Não deu para carregar o personagem. Recarregue a página.'));
+    modeloPronto.then(() => iniciarJogo(save, aoSair, aoFalhar),
+      () => aoFalhar?.('Não deu para carregar o personagem. Recarregue a página.'));
     return;
   }
   S.save = save;

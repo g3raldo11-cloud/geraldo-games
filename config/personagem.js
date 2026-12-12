@@ -70,6 +70,6 @@ export const APARENCIA_PADRAO = {
   corCamisa: '#c0392b',
   corCalca: '#1e3a8a',
   corSapato: '#4a2c17',
-  chapeu: 'palha',
+  chapeu: 'tricornio',
   corChapeu: '#1a1a1a',
 };

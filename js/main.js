@@ -197,6 +197,10 @@ const acoes = {
       fundo.retomar();
       document.getElementById('app').hidden = false;
       irPara('menu');
+    }, (msg) => { // o personagem não carregou: fica na escolha do modo, com o aviso
+      fundo.retomar();
+      document.getElementById('app').hidden = false;
+      aviso(msg);
     });
   },
   'criar-sala': () => aviso(SEM_ONLINE),

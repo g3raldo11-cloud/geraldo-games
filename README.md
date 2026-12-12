@@ -46,6 +46,7 @@ python3 -m http.server 8000   # depois abra http://localhost:8000
 - `config/ilhas.js` — ilhas (posição, nível recomendado, chefe)
 - `js/personagem.js` — personagem 3D (carrega o modelo, monta rosto, cabelo e chapéus, faz a pose)
 - `ferramentas/converter_personagem.py` — converte o modelo do Blender para o jogo
+- `ferramentas/artefato/lib/` — usado só ao publicar o jogo como artefato do Claude: no lugar dos arquivos de `lib/`, busca o mesmo three.js 0.187.0 na CDN (jsdelivr). Se o jogo passar a importar outro addon do three.js, crie aqui o arquivo correspondente
 - `js/mundo/` — terreno, mar, cidade, temas das ilhas, barcos
 - `js/jogo.js` — jogador, câmera, controles, combate e minimapa
 - `config/progressao.js` — nível, XP, vida, dano e recompensas (equilíbrio do jogo)
@@ -70,7 +71,7 @@ python3 -c "import hashlib,sys; t=' '.join(sys.argv[1].lower().split()); print(h
 O prêmio pode ser uma skin, um acessório, um veículo ou um corpo (veja os comentários no arquivo), e cada código pode liberar uma conquista.
 
 ## Realismo (atualização da Etapa 2)
-- `assets/barcos/*.glb`: 4 navios reais (convertidos dos USDZ enviados), configurados em `config/barcos.js` (pirata, pinnace, médio, grande — cada um com velocidade e giro próprios).
+- `assets/barcos/*.glb`: 4 navios reais (convertidos dos USDZ enviados), configurados em `config/barcos.js` (pirata, pinnace, médio, grande — cada um com velocidade e giro próprios). A textura de madeira com tábuas e faixas de metal do barco pirata tinha marca d'água de banco de imagens e foi trocada por uma desenhada, com o mesmo layout.
 - Mar com shader próprio, céu físico (Sky), sombras, névoa, relevo nas ilhas e fachadas de prédios com janelas.
 
 ## Personagem (modelo feito no Blender)

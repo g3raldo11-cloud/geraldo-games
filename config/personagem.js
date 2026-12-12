@@ -8,12 +8,12 @@ export const TONS_PELE = [
   '#c68642', '#8d5524', '#6b4226', '#4a2c17',
 ];
 
-// Corpos. O corpo "gordo" só aparece depois de resgatar o código Geraldo44.
+// Corpos. O corpo "gordo" só aparece depois de resgatar o código dele no Codebreaker.
 export const CORPOS = [
   { id: 'normal', nome: 'Normal' },
   { id: 'magro',  nome: 'Magro' },
   { id: 'forte',  nome: 'Forte' },
-  { id: 'gordo',  nome: 'Meio gordo', bloqueado: true }, // libera com Geraldo44
+  { id: 'gordo',  nome: 'Meio gordo', bloqueado: true }, // liberado por um código do Codebreaker
 ];
 
 export const CABELOS = [

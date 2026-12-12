@@ -11,10 +11,10 @@
 #     que dá para animar direto no navegador.
 #  2. Suaviza a malha (subdivisão) mantendo os pesos dos ossos.
 #  3. Cria a "camisa": uma máscara (cor de vértice "Mascara") marca o tronco
-#     e a parte de cima dos braços; o jogo pinta essa parte com a cor de
-#     camisa escolhida na customização.
+#     e a parte de cima dos braços (R); também manga longa (G) e luvas (B).
+#     O jogo pinta essas partes com as cores escolhidas.
 #  4. Cria formas moldáveis (shape keys -> morph targets no glTF) para os
-#     tipos de corpo: magro, normal e gordo. O modelo original é o "forte".
+#     tipos de corpo: magro, normal, gordo e feminino. O original é o "forte".
 #  5. Exporta GLB com esqueleto, máscara e morphs.
 # ============================================================
 import sys, math
@@ -115,17 +115,38 @@ def altura_gola(p):
     phi = math.atan2(p.x, -(p.y - yc))  # 0 = frente, ±π = costas
     return ga + gb * math.cos(phi) + gc * math.cos(2 * phi)
 BRACO = ('upper_arm', 'DLT-upper_arm', 'forearm', 'hand', 'palm', 'finger', 'thumb')
+# Canais da máscara:  R = camisa de manga curta (padrão)
+#                     G = camisa de manga longa (até o punho)
+#                     B = luvas (mão e punho)
+def coord_braco(p, w, lado):
+    # posição ao longo do braço (m): 0 no ombro, Lu no cotovelo, Lu+Lf no punho
+    ua, ub = ossos['upper_arm.' + lado]; fa, fb = ossos['forearm.' + lado]
+    Lu, Lf = (ub - ua).length, (fb - fa).length
+    soma = tot = 0.0
+    for n, x in w.items():
+        if not n.startswith(BRACO): continue
+        if 'upper_arm' in n: s = proj_t(p, ua, ub) * Lu
+        elif n.startswith('forearm'): s = Lu + proj_t(p, fa, fb) * Lf
+        else: s = Lu + Lf + 0.04  # mão
+        soma += s * x; tot += x
+    return (soma / tot if tot else 0.0), Lu, Lf
 corp = me.color_attributes.new(name='Mascara', type='FLOAT_COLOR', domain='POINT')
 me.color_attributes.active_color = corp
+cl = lambda v: max(0.0, min(1.0, v))
 for i, (p, w) in enumerate(zip(pos0, pv0)):
     tot = sum(w.values()) or 1
     A = sum(x for n, x in w.items() if n.startswith(BRACO)) / tot
-    a, b = ossos['upper_arm.L' if p.x > 0 else 'upper_arm.R']
-    d_braco = (MANGA - proj_t(p, a, b)) * (b - a).length
+    lado = 'L' if p.x > 0 else 'R'
+    a, b = ossos['upper_arm.' + lado]
     d_tronco = altura_gola(p) - p.z
-    d = A * d_braco + (1 - A) * d_tronco
-    k = max(0.0, min(1.0, 0.5 + d / FAIXA))
-    corp.data[i].color = (k, k, k, 1.0)
+    # manga curta
+    d_braco = (MANGA - proj_t(p, a, b)) * (b - a).length
+    kr = cl(0.5 + (A * d_braco + (1 - A) * d_tronco) / FAIXA)
+    # manga longa e luva usam a coordenada ao longo do braço inteiro
+    s, Lu, Lf = coord_braco(p, w, lado)
+    kg = cl(0.5 + (A * (Lu + Lf * 0.93 - s) + (1 - A) * d_tronco) / FAIXA)
+    kb = cl(0.5 + (A * (s - (Lu + Lf * 0.84)) + (1 - A) * -0.2) / 0.035)
+    corp.data[i].color = (kr, kg, kb, 1.0)
 
 # ---------- 4. Formas moldáveis (tipos de corpo) ----------
 # Cada osso "empurra" a pele para perto/longe do próprio eixo, na proporção
@@ -158,10 +179,16 @@ CORPOS = {
     'magro':  {'peito': 0.76, 'cintura': 0.88, 'trapezio': 0.55, 'braco': 0.66, 'antebraco': 0.78, 'coxa': 0.8, 'canela': 0.88, 'pescoco': 0.82},
     'normal': {'peito': 0.87, 'cintura': 0.96, 'trapezio': 0.7, 'braco': 0.8, 'antebraco': 0.89, 'coxa': 0.91, 'canela': 0.95, 'pescoco': 0.9},
     'gordo':  {'peito': 1.08, 'cintura': 1.2, 'trapezio': 0.88, 'braco': 1.0, 'antebraco': 1.02, 'coxa': 1.15, 'canela': 1.05, 'pescoco': 1.12},
+    # feminino: ombros, braços e cintura finos; quadril mantido (+ forma extra abaixo)
+    'feminino': {'peito': 0.79, 'cintura': 0.74, 'quadril': 1.0, 'trapezio': 0.4, 'braco': 0.6, 'antebraco': 0.7, 'coxa': 0.95, 'canela': 0.86, 'pescoco': 0.7},
 }
 def fator(esc, k, z):
     if k != 'tronco': return esc[k]
-    t = max(0.0, min(1.0, (z - 1.05) / (1.3 - 1.05)))  # 0 na cintura, 1 no peito
+    if 'quadril' in esc and z < 1.12:  # quadril (embaixo) -> cintura (z = 1,12)
+        t = max(0.0, min(1.0, (z - 0.96) / (1.12 - 0.96)))
+        return esc['quadril'] * (1 - t) + esc['cintura'] * t
+    z0 = 1.12 if 'quadril' in esc else 1.05
+    t = max(0.0, min(1.0, (z - z0) / (1.3 - z0)))  # 0 na cintura, 1 no peito
     return esc['cintura'] * (1 - t) + esc['peito'] * t
 
 obj.shape_key_add(name='Basis', from_mix=False)
@@ -190,6 +217,23 @@ for nome, esc in CORPOS.items():
                 g = math.exp(-((p.z - 1.1) / 0.13) ** 2)
                 d.y -= 0.085 * g * frente * lado * wt
                 d.x += math.copysign(0.025 * g * wt * (1 - frente * 0.5), p.x)
+        if nome == 'feminino':
+            wt = sum(w for n, w in pv[i].items() if n in EIXO_TRONCO or n.startswith('thigh')) / tot
+            wb = sum(w for n, w in pv[i].items() if n.startswith(BRACO)) / tot
+            frente = max(0.0, min(1.0, (-(p.y) - 0.01) / 0.07))
+            tras = max(0.0, min(1.0, (p.y - 0.0) / 0.07))
+            # busto: dois volumes à frente do peito
+            for sx in (-1, 1):
+                g = math.exp(-(((p.x - sx * 0.088) / 0.062) ** 2 + ((p.z - 1.335) / 0.058) ** 2))
+                d.y -= 0.052 * g * frente * wt
+                d.z += 0.008 * g * frente * wt
+            # quadril mais largo e glúteos
+            gq = math.exp(-((p.z - 0.94) / 0.1) ** 2)
+            d.x += math.copysign(0.032 * gq * wt * max(0.0, min(1.0, abs(p.x) / 0.12)), p.x)
+            d.y += 0.028 * math.exp(-((p.z - 0.9) / 0.08) ** 2) * tras * wt
+            # ombros mais estreitos: leva o alto do tronco e os braços um pouco para dentro
+            go = max(0.0, min(1.0, (p.z - 1.36) / 0.1)) * max(0.0, min(1.0, (abs(p.x) - 0.06) / 0.1))
+            d.x -= math.copysign(0.024 * max(go, wb), p.x)
         # a cabeça não muda (rosto, cabelo e chapéu servem em qualquer corpo)
         d *= max(0.0, min(1.0, (1.64 - p.z) / 0.07))
         sk.data[i].co = v.co + M3i @ d

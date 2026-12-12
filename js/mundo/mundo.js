@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { ilhas, raioDaCosta, alturaIlha } from './terreno.js';
 import { Lote, rng } from './lote.js';
 import { criarMar, criarCeu } from './mar.js';
-import { criarTerrenoIlha, construirDoca, placaDoIlha, etiqueta } from './construtor.js';
+import { criarTerrenoIlha, construirDoca, placaDoIlha } from './construtor.js';
 import { TEMAS } from './temas.js';
 import { construirCidade, temaCidade } from './cidade.js';
 import { Barco, carregarModelos } from './barco.js';
@@ -50,9 +50,7 @@ export function criarMundo(cena, camera, toast, renderer) {
       const b = new Barco(bx, bz, Math.atan2(doca.ux, doca.uz) + 0.1, il.nivel > 15 ? 'pinnace' : 'pirata');
       g.add(b.malha); ctx.barcos.push(b);
       ctx.interativos.push({ barco: b, get x() { return b.x; }, get z() { return b.z; }, raio: b.cfg.comp * 0.5 + 3 });
-      // placa flutuante do chefe na arena
-      const tag = etiqueta(`Chefe: ${il.chefe}`, '#ff8a8a'); tag.scale.multiplyScalar(1.55);
-      tag.position.set(il.x, Y(0, 0) + 5, il.z); g.add(tag);
+      // o chefe fica na arena do centro (js/inimigos.js)
     }
     L.construir(g);
     cena.add(g);

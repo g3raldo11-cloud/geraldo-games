@@ -82,9 +82,9 @@ export function construirCidade(il, grupo, L, ctx) {
   const folha = new THREE.Mesh(new THREE.ConeGeometry(0.7, 1.8, 5), material('#2ecc71')); folha.position.set(0, 24.4, -50); grupo.add(folha);
 
   const aviso = (txt) => () => ctx.toast(txt);
-  npc(ctx, grupo, -39.5, 0, H, { chapeu: 'tricornio', corChapeu: '#1a1a1a', corCamisa: '#2b2b44', corCalca: '#111', cabelo: 'curto', corCabelo: '#d9d9d9', rosto: 'serio', tomPele: '#c68642' }, 'Atendente do Codebreaker', -PI / 2, () => ctx.abrirCodebreaker ? ctx.abrirCodebreaker() : ctx.toast('O Codebreaker abre na Etapa 4.'));
-  npc(ctx, grupo, 0, -41.5, H, { chapeu: 'bandana', corChapeu: '#2ecc71', corCamisa: '#ff9f1a', corCalca: '#6d4c2f', cabelo: 'cacheado', corCabelo: '#4a2c17', rosto: 'feliz', tomPele: '#8d5524' }, 'Vendedor de Frutas', 0, aviso('A loja de frutas abre na Etapa 5.'));
-  npc(ctx, grupo, 0, 41.5, H, { chapeu: 'nenhum', corCamisa: '#8a1c1c', corCalca: '#333', cabelo: 'careca', corpo: 'forte', rosto: 'bravo', tomPele: '#e0ac69' }, 'Ferreiro', PI, aviso('A loja de armas abre na Etapa 6.'));
+  npc(ctx, grupo, -39.5, 0, H, { chapeu: 'tricornio', corChapeu: '#1a1a1a', corCamisa: '#2b2b44', corCalca: '#111', cabelo: 'curto', corCabelo: '#d9d9d9', rosto: 'serio', tomPele: '#c68642' }, 'Atendente do Codebreaker', -PI / 2, () => ctx.abrirLoja ? ctx.abrirLoja('codebreaker') : ctx.toast('O Codebreaker está fechado.'));
+  npc(ctx, grupo, 0, -41.5, H, { chapeu: 'bandana', corChapeu: '#2ecc71', corCamisa: '#ff9f1a', corCalca: '#6d4c2f', cabelo: 'cacheado', corCabelo: '#4a2c17', rosto: 'feliz', tomPele: '#8d5524' }, 'Vendedor de Frutas', 0, () => ctx.abrirLoja ? ctx.abrirLoja('frutas') : ctx.toast('A loja de frutas está fechada.'));
+  npc(ctx, grupo, 0, 41.5, H, { chapeu: 'nenhum', corCamisa: '#8a1c1c', corCalca: '#333', cabelo: 'careca', corpo: 'forte', rosto: 'bravo', tomPele: '#e0ac69' }, 'Ferreiro', PI, () => ctx.abrirLoja ? ctx.abrirLoja('armas') : ctx.toast('A loja de armas está fechada.'));
 
   // ---- Praça: fonte ----
   L.cil('#cfc7b4', 0, H, 0, 5.4, 1.1); L.cil('#6ec6ff', 0, H + 1.1, 0, 4.8, 0.15); L.cil('#cfc7b4', 0, H, 0, 0.9, 3.4); L.esf('#9fe0ff', 0, H + 3.6, 0, 1.2);

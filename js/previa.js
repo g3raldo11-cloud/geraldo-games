@@ -85,7 +85,9 @@ export function criarPrevia(canvas) {
     if (!rodando) return;
     requestAnimationFrame(quadro);
     const t = (performance.now() - inicio) / 1000;
+    const dt = Math.min(0.05, t - (quadro.tAnt ?? t)); quadro.tAnt = t;
     if (!arrastando) giro += 0.004;
+    if (atual && atual.atualizar) atual.atualizar(dt, t, 0); // capa, fogo
     pivo.rotation.y = giro;
     if (atual) {
       // Respiração e balanço leve dos braços

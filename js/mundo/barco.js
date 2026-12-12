@@ -12,9 +12,10 @@ import { TIPOS_BARCO } from '../../config/barcos.js';
 
 // ---------- Carregamento dos modelos (uma vez; depois só clona) ----------
 const cacheModelos = {};
+export let modelosProntos = null; // promessa: os navios 3D já carregaram
 export function carregarModelos() {
   const loader = new GLTFLoader();
-  return Promise.all(Object.entries(TIPOS_BARCO).map(([id, t]) => new Promise((ok) => {
+  return modelosProntos = Promise.all(Object.entries(TIPOS_BARCO).map(([id, t]) => new Promise((ok) => {
     loader.load(`assets/barcos/${t.arquivo}`, (gltf) => {
       const o = gltf.scene;
       o.traverse((m) => {

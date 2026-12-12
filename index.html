@@ -16,20 +16,91 @@
 
   <!-- HUD do jogo -->
   <div id="hud" hidden>
-    <div id="hud-local"></div>
+    <div id="hud-numeros"></div>
+    <div id="hud-baloes"></div>
+    <div id="hud-jogador">
+      <div class="hj-topo"><span id="hj-nome"></span><span id="hj-nivel">Nv. 1</span></div>
+      <div class="barra vida" title="Vida"><div id="hj-vida"></div><span id="hj-vida-txt"></span></div>
+      <div class="barra xp" title="Experiência"><div id="hj-xp"></div><span id="hj-xp-txt"></span></div>
+      <div id="hj-berries">฿ 0</div>
+      <div id="hj-estados"></div>
+    </div>
+    <div id="hud-topo">
+      <div id="hud-local"></div>
+      <div id="hud-chefe" hidden>
+        <div id="hc-nome"></div>
+        <div class="barra chefe"><div id="hc-vida"></div><span id="hc-vida-txt"></span></div>
+      </div>
+    </div>
     <canvas id="minimapa" width="180" height="180"></canvas>
-    <div id="mira" hidden>+</div>
+    <div id="mira">+</div>
     <div id="hud-prompt" hidden></div>
-    <div id="hud-toast" hidden></div>
-    <div id="hud-ajuda">
-      <b>WASD</b> andar · <b>Shift</b> correr · <b>Espaço</b> pular · <b>E</b> interagir · <b>V</b> câmera · <b>Esc</b> pausa
+    <div id="hud-avisos">
+      <div id="hud-afundando" hidden>🫧 Você está afundando! Quem comeu fruta não sabe nadar. Volte para a terra ou suba num barco!</div>
+      <div id="hud-toast" hidden></div>
+    </div>
+    <div id="hud-conquista" hidden></div>
+    <div id="hud-poderes"></div>
+    <div id="hud-ajuda"><b>Esc</b> pausa e controles · <b>I</b> inventário · <b>K</b> conquistas</div>
+    <div id="hud-morte" hidden>
+      <h2>Você foi derrotado!</h2>
+      <p id="hm-contagem"></p>
     </div>
   </div>
+
+  <!-- Controles de toque (celular/tablet) -->
+  <div id="toque" hidden>
+    <div class="zona-esq"></div>
+    <div class="zona-dir"></div>
+    <div class="joy-base" hidden><div class="joy-pino"></div></div>
+    <button class="bt-toque bt-pular" aria-label="Pular">⤒</button>
+    <div class="toque-topo">
+      <button class="bt-toque bt-pausa" aria-label="Pausar">☰</button>
+      <button class="bt-toque bt-inv" aria-label="Inventário">🎒</button>
+      <button class="bt-toque bt-conq" aria-label="Conquistas">🏆</button>
+      <button class="bt-toque bt-cam" aria-label="Câmera">📷</button>
+    </div>
+  </div>
+
+  <!-- Painéis do jogo: Codebreaker, lojas, inventário e conquistas -->
+  <div id="painel-jogo" hidden>
+    <div class="painel jogo-painel" role="dialog" aria-modal="true" aria-labelledby="pj-titulo">
+      <button class="fechar" id="pj-fechar" aria-label="Fechar">✕</button>
+      <h2 id="pj-titulo"></h2>
+      <div id="pj-corpo"></div>
+    </div>
+  </div>
+
   <div id="pausa" hidden>
-    <div class="painel pequeno">
+    <div class="painel pequeno pausa-painel">
       <h2 id="pausa-titulo">Jogo pausado</h2>
-      <p class="nota-pausa">Clique em Jogar para travar o mouse e controlar a câmera.</p>
+      <p class="nota-pausa so-pc">Clique em Jogar para travar o mouse e controlar a câmera.</p>
       <button class="btn" id="pausa-continuar">▶ Continuar</button>
+      <details class="controles">
+        <summary>🎮 Controles</summary>
+        <table class="so-pc">
+          <tr><td><kbd>W A S D</kbd></td><td>andar (<kbd>Shift</kbd> corre)</td></tr>
+          <tr><td><kbd>Espaço</kbd></td><td>pular · voando: subir (<kbd>Ctrl</kbd> desce)</td></tr>
+          <tr><td>Mouse</td><td>olhar e mirar</td></tr>
+          <tr><td>Clique</td><td>atacar (segure para continuar)</td></tr>
+          <tr><td><kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd></td><td>poderes da fruta</td></tr>
+          <tr><td><kbd>Q</kbd></td><td>poder da skin ou do corpo</td></tr>
+          <tr><td><kbd>T</kbd></td><td>provocar (skin b3nny44)</td></tr>
+          <tr><td><kbd>E</kbd></td><td>falar, lojas e barcos</td></tr>
+          <tr><td><kbd>H</kbd></td><td>chamar ou guardar o cavalo</td></tr>
+          <tr><td><kbd>I</kbd> · <kbd>K</kbd></td><td>inventário · conquistas</td></tr>
+          <tr><td><kbd>V</kbd></td><td>trocar a câmera</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>pausa</td></tr>
+        </table>
+        <table class="so-toque">
+          <tr><td>Esquerda</td><td>arraste para andar (até a borda corre)</td></tr>
+          <tr><td>Direita</td><td>arraste para olhar e mirar</td></tr>
+          <tr><td>⤒</td><td>pular · voando: subir</td></tr>
+          <tr><td>Botão grande</td><td>atacar (segure)</td></tr>
+          <tr><td>Z X C Q</td><td>poderes (toque no botão)</td></tr>
+          <tr><td>🎒 🏆 📷 ☰</td><td>inventário, conquistas, câmera e pausa</td></tr>
+        </table>
+      </details>
       <button class="btn pequeno" id="pausa-menu">Sair para o menu</button>
     </div>
   </div>

@@ -49,7 +49,7 @@ const ABAS = [
   { id: 'corpo', nome: 'Corpo', foco: 'corpo', grupos: [
     { chave: 'tomPele', titulo: 'Tom de pele', tipo: 'cores', opcoes: TONS_PELE, livre: false },
     { chave: 'corpo', titulo: 'Tipo de corpo', tipo: 'lista',
-      // o corpo bloqueado só aparece depois de resgatado (Geraldo44)
+      // o corpo bloqueado só aparece depois de resgatado no Codebreaker
       opcoes: () => CORPOS.filter((c) => !c.bloqueado || save.desbloqueios.corpos.includes(c.id)) },
   ]},
   { id: 'cabelo', nome: 'Cabelo', foco: 'rosto', grupos: [
@@ -174,7 +174,8 @@ function sair() {
   setTimeout(() => irPara('obrigado'), 250);
 }
 
-// ---------- Escolha do modo (a parte online chega na Etapa 3) ----------
+// ---------- Escolha do modo (o modo online ainda não existe) ----------
+const SEM_ONLINE = 'O modo online ainda não está disponível. Por enquanto, jogue sozinho!';
 function aviso(texto) {
   const el = document.getElementById('aviso-modo');
   el.textContent = texto;
@@ -198,7 +199,7 @@ const acoes = {
       irPara('menu');
     });
   },
-  'criar-sala': () => aviso('As salas multiplayer chegam na Etapa 3.'),
+  'criar-sala': () => aviso(SEM_ONLINE),
   'entrar-sala': () => {
     const box = document.getElementById('entrar-sala-box');
     box.hidden = !box.hidden;
@@ -206,7 +207,7 @@ const acoes = {
   },
   'confirmar-entrar': () => {
     if (!document.getElementById('codigo-sala').value.trim()) return aviso('Digite o código da sala.');
-    aviso('As salas multiplayer chegam na Etapa 3.');
+    aviso(SEM_ONLINE);
   },
 };
 document.addEventListener('click', (e) => {

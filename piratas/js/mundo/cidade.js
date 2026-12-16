@@ -45,7 +45,10 @@ function loja(grupo, x, z, rot, y, { nome, cor, telhado, largura = 22, prof = 16
   balcao.position.set(0, 0.55, prof / 2 + 4); g.add(balcao);
   grupo.add(g);
   const girado = Math.abs(Math.sin(rot)) > 0.5;
-  colCaixa(x, z, girado ? prof : largura, girado ? largura : prof);
+  colCaixa(x, z, girado ? prof : largura, girado ? largura : prof, y + altura, 6);
+  // o balcão também é sólido (dá para pular em cima)
+  const db = prof / 2 + 4, bx = x + Math.sin(rot) * db, bz = z + Math.cos(rot) * db;
+  colCaixa(bx, bz, girado ? 2 : 9, girado ? 9 : 2, y + 1.1);
   return g;
 }
 
@@ -55,7 +58,7 @@ function npc(ctx, grupo, x, z, y, ap, nome, rotacao, aoInteragir) {
   corpo.rotation.y = rotacao;
   grupo.add(corpo);
   const tag = etiqueta(nome, '#ffe9a0'); tag.position.set(x, y + 2.5, z); grupo.add(tag);
-  colCirc(x, z, 0.7);
+  colCirc(x, z, 0.7, y + 2);
   const n = { x, z, y, rot0: rotacao, corpo, partes };
   ctx.atualizadores.push((t, jog) => {
     const d = Math.hypot(jog.x - x, jog.z - z);
@@ -65,7 +68,7 @@ function npc(ctx, grupo, x, z, y, ap, nome, rotacao, aoInteragir) {
     partes.bracoE.rotation.x = Math.sin(t * 1.5 + x) * 0.05; partes.bracoD.rotation.x = -Math.sin(t * 1.5 + x) * 0.05;
     corpo.position.y = y + Math.sin(t * 2 + x) * 0.01;
   });
-  ctx.interativos.push({ x, z, raio: 4.5, texto: `Falar com ${nome}`, acao: aoInteragir });
+  ctx.interativos.push({ x, z, raio: 6, texto: `Falar com ${nome}`, acao: aoInteragir }); // alcança por cima do balcão
   return n;
 }
 
@@ -88,9 +91,28 @@ export function construirCidade(il, grupo, L, ctx) {
 
   // ---- Praça: fonte ----
   L.cil('#cfc7b4', 0, H, 0, 5.4, 1.1); L.cil('#6ec6ff', 0, H + 1.1, 0, 4.8, 0.15); L.cil('#cfc7b4', 0, H, 0, 0.9, 3.4); L.esf('#9fe0ff', 0, H + 3.6, 0, 1.2);
-  colCirc(0, 0, 5.6);
+  colCirc(0, 0, 5.6, H + 1.1); colCirc(0, 0, 1, H + 4.8); // borda da fonte (dá para subir) e a coluna
   // estátua/bandeira pirata na praça
   L.cil('#3b2412', 0, H, 14, 0.2, 10); L.caixa('#111', 1.4, H + 7, 14, 2.6, 1.8, 0.1); L.esf('#fff', 1.4, H + 7.9, 14.06, 0.4);
+  colCirc(0, 14, 0.3, H + 10);
+
+  // bancos de praça virados para a fonte e floreiras nas diagonais
+  for (const g of [30, 60, 120, 150, 210, 240, 300, 330]) {
+    const a = g * PI / 180, x = Math.cos(a) * 15.5, z = Math.sin(a) * 15.5;
+    const ry = Math.atan2(-Math.cos(a), -Math.sin(a)), cs = Math.cos(ry), sn = Math.sin(ry);
+    const W = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
+    for (const lx of [-0.85, 0.85]) { const [px, pz] = W(lx, 0); L.caixa('#2e2e2e', px, H, pz, 0.12, 0.45, 0.55, ry); }
+    L.caixa('#9a6232', x, H + 0.45, z, 2.1, 0.1, 0.6, ry);
+    const [bx, bz] = W(0, -0.28); L.caixa('#8a5a2e', bx, H + 0.6, bz, 2.1, 0.45, 0.08, ry);
+    colCirc(x, z, 0.95, H + 1.05);
+  }
+  for (const g of [45, 135, 225, 315]) {
+    const a = g * PI / 180, x = Math.cos(a) * 21, z = Math.sin(a) * 21;
+    L.cil('#a59a88', x, H, z, 1.3, 0.8); L.cil('#4a3020', x, H + 0.8, z, 1.15, 0.06);
+    L.copa('#3f8f45', x, H + 1.45, z, 1.0, 0.75);
+    for (let k = 0; k < 6; k++) { const b = k * 1.05; L.esf(['#ff7ab5', '#ffe14d', '#ffffff'][k % 3], x + Math.cos(b) * 0.95, H + 1.1, z + Math.sin(b) * 0.95, 0.22); }
+    colCirc(x, z, 1.35, H + 0.8);
+  }
 
   // ---- Casas coloridas espalhadas ----
   const ocupados = [[-50, 0, 18], [0, -50, 18], [0, 50, 18], [0, 0, 24], [60, 0, 22], [0, 14, 4]];
@@ -107,12 +129,12 @@ export function construirCidade(il, grupo, L, ctx) {
   for (let i = 0; i < 40; i++) {
     const a = R() * PI * 2, r = 26 + R() * 82, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(x) < 7 || Math.abs(z) < 7 || ocupados.some(([ox, oz, or]) => Math.hypot(x - ox, z - oz) < or + 2)) continue;
-    arvore(L, x, Y(x, z), z, 0.8 + R() * 0.4); colCirc(x, z, 0.6);
+    arvore(L, x, Y(x, z), z, 0.8 + R() * 0.4);
   }
   for (let k = -3; k <= 3; k++) { // postes nas ruas
     for (const [x, z] of [[k * 15, 6], [k * 15, -6], [6, k * 15], [-6, k * 15]]) {
       if (Math.hypot(x, z) < 24 || Math.hypot(x, z) > 100 || (Math.abs(x) < 3 && Math.abs(z) < 3)) continue;
-      L.cil('#333', x, H, z, 0.12, 4.4); L.esf('#ffe9a0', x, H + 4.6, z, 0.42, true);
+      L.cil('#333', x, H, z, 0.12, 4.4); L.esf('#ffe9a0', x, H + 4.6, z, 0.42, true); colCirc(x, z, 0.22, H + 5);
     }
   }
 
@@ -121,15 +143,26 @@ export function construirCidade(il, grupo, L, ctx) {
   for (let i = 0; i < 6; i++) { // caixotes e barris
     const x = 92 + R() * 8, z = -12 + R() * 24;
     if (Math.abs(z) < 6) continue;
-    L.caixa('#a8743a', x, H, z, 1.8, 1.8, 1.8, R()); colCaixa(x, z, 2, 2);
-    L.cil('#8a5a2e', x + 2.2, H, z + 0.4, 0.8, 1.5); 
+    L.caixa('#a8743a', x, H, z, 1.8, 1.8, 1.8, R()); colCaixa(x, z, 2, 2, H + 1.8);
+    L.cil('#8a5a2e', x + 2.2, H, z + 0.4, 0.8, 1.5); colCirc(x + 2.2, z + 0.4, 0.85, H + 1.5);
   }
   L.cil('#f5f5f5', 96, H - 1, -28, 3.6, 24); L.cil('#c0392b', 96, H + 8, -28, 3.7, 4); L.cil('#c0392b', 96, H + 16, -28, 3.7, 4);
   L.cil('#fff3b0', 96, H + 23, -28, 2.6, 3, true); L.cone('#c0392b', 96, H + 26, -28, 3.4, 3.2);
-  colCirc(96, -28, 3.8);
+  colCirc(96, -28, 3.8, H + 25, 4); // farol (com o telhado em cone)
+  // canhões do forte apontando para o mar, com pilhas de balas
+  for (const z of [-18, 18]) {
+    const x = 87;
+    L.caixa('#5b3a1e', x, H + 0.25, z, 1.8, 0.55, 1.1);
+    for (const lz of [-0.62, 0.62]) for (const lx of [-0.5, 0.55]) L.add('cilindro', '#2a1d12', x + lx, H + 0.35, z + lz, 0.35, 0.16, 0.35, 0, false, PI / 2, 0);
+    L.add('cilindro', '#2b2b2b', x - 0.7, H + 1.0, z, 0.3, 2.4, 0.3, 0, false, 0, -PI / 2);
+    L.add('cilindro', '#1e1e1e', x + 1.55, H + 1.0, z, 0.36, 0.22, 0.36, 0, false, 0, -PI / 2);
+    L.esf('#2b2b2b', x - 1.1, H + 1.0, z, 0.36);
+    colCaixa(x + 0.2, z, 2.8, 1.5, H + 1.35);
+    for (const [bx, by, bz] of [[0, 0.2, 0], [0.42, 0.2, 0], [0.21, 0.2, 0.36], [0.21, 0.52, 0.12]]) L.esf('#1f1f1f', x - 0.6 + bx, H + by, z + (z > 0 ? -1.9 : 1.9) + bz, 0.2);
+  }
   const placaPorto = placa(['PORTO', 'Barcos: tecle E para pilotar'], 7, 2.4, { fundo: '#4a2c17' });
   placaPorto.position.set(100, H + 3.6, 6.5); placaPorto.rotation.y = PI / 2; grupo.add(placaPorto);
-  L.cil('#4a2c17', 100, H, 6.5, 0.16, 3.4);
+  L.cil('#4a2c17', 100, H, 6.5, 0.16, 3.4); colCirc(100, 6.5, 0.25, H + 4.8);
 
   return {
     spawn: { x: 12, z: 14, y: H },

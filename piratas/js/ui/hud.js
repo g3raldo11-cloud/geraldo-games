@@ -146,6 +146,7 @@ function listaSlots() {
   const sk = S.save.equipado.skin && SKINS[S.save.equipado.skin];
   if (sk?.emote) out.push({ k: 't', tecla: 'T', nome: 'Provocar', icone: '😏' });
   if (S.save.equipado.veiculo === 'cavalo' && S.save.itens.veiculos.includes('cavalo')) out.push({ k: 'h', tecla: 'H', nome: j.montado ? 'Guardar' : 'Cavalo', icone: '🐎' });
+  if (S.save.desbloqueios?.teleporte) out.push({ k: 'm', tecla: 'M', nome: 'Teleporte', icone: '🌀' });
   return out;
 }
 

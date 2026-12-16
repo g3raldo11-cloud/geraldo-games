@@ -14,6 +14,7 @@ export const CONQUISTAS = [
   { id: 'primeiro', nome: 'O Primeiro', icone: '🥇', desc: 'Resgatou a skin O Primeiro.', secreta: true },
   { id: 'fogo', nome: 'Pegando Fogo', icone: '🔥', desc: 'Resgatou a skin Homem em Chamas.', secreta: true },
   { id: 'aquiainda', nome: 'Ainda Tô Aqui', icone: '🧸', desc: 'Ganhou a mochila da boneca.', secreta: true },
+  { id: 'teleporte', nome: 'Aqui, Ali e Acolá', icone: '🌀', desc: 'Liberou o teleporte.', secreta: true },
   { id: 'barrigada', nome: 'Barrigada Suprema', icone: '🫃', desc: 'Liberou o corpo meio gordo.', secreta: true },
   // --- Jogo ---
   { id: 'vitoria', nome: 'Primeira Vitória', icone: '⚔️', desc: 'Derrote seu primeiro inimigo.' },

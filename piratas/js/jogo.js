@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { construirPersonagem, descartar, modeloPronto, modeloCarregado } from './personagem.js';
 import { criarMundo } from './mundo/mundo.js';
-import { alturaChao, alturaTerreno, resolverColisao, zonaSegura, ilhaEm, ilhas, MUNDO } from './mundo/terreno.js';
+import { alturaChao, resolverColisao, pisoEm, dentroDeObstaculo, zonaSegura, ilhaEm, ilhas, MUNDO, dadosDoca } from './mundo/terreno.js';
 import { waveY } from './mundo/mar.js';
 import { S, ouvir, salvar, fruta, arma, multDano, aparenciaEfetiva, poderQ, poderR, conquistar } from './nucleo.js';
 import { JOGADOR } from '../config/progressao.js';
@@ -23,6 +23,7 @@ import { iniciarHud, atualizarHud, toast, falar, telaMorte, limparHud, faixa, pa
 import { abrirPainel, fecharPainel } from './ui/paineis.js';
 import { iniciarToque } from './toque.js';
 import { iniciarQualidade, atualizarQualidade } from './qualidade.js';
+import { iniciarPos, ajustarPos, ligarPos, desenharCena } from './pos.js';
 
 const $ = (id) => document.getElementById(id);
 const PI = Math.PI;
@@ -32,7 +33,7 @@ const TEMPO_RENASCER = 3;
 // (teleguiado + mira com antecipação ajudam a acertar navios em movimento)
 const CANHAO = { nome: 'Canhão', tipo: 'projetil', forma: 'bola', cor: '#3a3a3a', tam: 0.75, vel: 60, dano: 40, alcance: 95, explode: 3.2, teleguiado: 2.5, anim: 'lancar' };
 const FALAS_PROVOCAR = ['Vem, vem!', 'É só isso?', 'GOAT!', '44!', 'Tá com medo?'];
-const TECLAS = { KeyZ: 'z', KeyX: 'x', KeyC: 'c', KeyQ: 'q', KeyR: 'r', KeyT: 't', KeyH: 'h', KeyE: 'e', KeyV: 'v', KeyI: 'i', KeyK: 'k' };
+const TECLAS = { KeyZ: 'z', KeyX: 'x', KeyC: 'c', KeyQ: 'q', KeyR: 'r', KeyT: 't', KeyH: 'h', KeyE: 'e', KeyV: 'v', KeyI: 'i', KeyK: 'k', KeyM: 'm' };
 
 let criado = false;
 
@@ -67,6 +68,7 @@ function criar() {
   S.toast = toast;
   S.faixa = faixa;           // nome da ULT grande na tela
   S.pausaVideo = pausaVideo; // "Pausar o Vídeo" do Rip Duck
+  S.teleportar = teleportar; // mapa da tecla M (depois do código do teleporte)
   carregarTurma().catch(() => {}); // modelos da turma (chefes e skins) já começam a baixar
   iniciarEfeitos(cena, camera);
 
@@ -81,12 +83,14 @@ function criar() {
 
   const toqueAtivo = iniciarToque({ olhar, pausar: () => pausar(true), abrir, camera: trocarCamera, interagir });
   iniciarHud(usarTecla);
-  iniciarQualidade(renderer, cena, toqueAtivo);
+  iniciarPos(renderer, cena, camera); // brilho (bloom) — o mundo já tem névoa
+  iniciarQualidade(renderer, cena, toqueAtivo, (n) => { ligarPos(n.pos); ajustarPos(); });
 
   const ajustar = () => {
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
+    ajustarPos();
   };
   window.addEventListener('resize', ajustar); ajustar();
 
@@ -155,7 +159,7 @@ function aoTeclar(e) {
   if (!S.rodando) return;
   const campo = e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName);
   if (S.painel) {
-    const mesmo = (e.code === 'KeyI' && S.painel === 'inventario') || (e.code === 'KeyK' && S.painel === 'conquistas');
+    const mesmo = (e.code === 'KeyI' && S.painel === 'inventario') || (e.code === 'KeyK' && S.painel === 'conquistas') || (e.code === 'KeyM' && S.painel === 'mapa');
     if (e.code === 'Escape' || (!campo && mesmo)) { e.preventDefault(); fecharPainel(); }
     return;
   }
@@ -194,7 +198,43 @@ function usarTecla(k, apertou) {
     case 'v': trocarCamera(); break;
     case 'i': abrir('inventario'); break;
     case 'k': abrir('conquistas'); break;
+    case 'm': abrir('mapa'); break;
   }
+}
+
+// ---------- Teleporte (código secreto + mapa da tecla M) ----------
+// idIlha: chega no porto da ilha (na cidade, no ponto de partida)
+function teleportar(x, z, idIlha) {
+  const j = S.jog;
+  if (!j.vivo) return false;
+  if (travado(j) || j.queda || j.estados.agarrado) { toast('Agora não dá para se teleportar!'); return false; }
+  const il = idIlha ? ilhas.find((i) => i.id === idIlha) : null;
+  if (il?.id === 'cidade') { x = S.mundo.spawn.x; z = S.mundo.spawn.z; }
+  else if (il) { const d = dadosDoca(il); x = il.x + d.ux * (d.r0 - 7); z = il.z + d.uz * (d.r0 - 7); }
+  const L = Math.hypot(x, z), max = MUNDO.raio * 0.97; // dentro do mundo
+  if (L > max) { x *= max / L; z *= max / L; }
+  // no mar, quem comeu fruta afunda: vai para a terra mais perto
+  if (alturaChao(x, z) < 0.4 && S.save.fruta) {
+    let perto = ilhas[0], dm = Infinity;
+    for (const i of ilhas) { const d = Math.hypot(x - i.x, z - i.z) - i.raio; if (d < dm) { dm = d; perto = i; } }
+    const dx = perto.x - x, dz = perto.z - z, D = Math.hypot(dx, dz) || 1;
+    for (let s = 0; s <= D; s += 1) {
+      const px = x + (dx / D) * s, pz = z + (dz / D) * s;
+      if (alturaChao(px, pz) > 0.8) { x = px + (dx / D) * 4; z = pz + (dz / D) * 4; break; }
+    }
+    toast('Lá é mar, e quem comeu fruta afunda: você foi para a terra mais perto.');
+  }
+  [x, z] = resolverColisao(x, z, 0.6); // nunca dentro de um prédio
+  if (j.barco) { j.barco.piloto = false; j.barco = null; }
+  if (j.montado) desmontar();
+  fx.esfera(new V3(j.x, j.y + 1, j.z), 0.4, 2.6, '#b388ff', 0.45, 0.7);
+  Object.assign(j, { x, z, vy: 0, kx: 0, ky: 0, kz: 0, investida: null, puloPoder: null, nadando: false, afundando: false, noChao: false });
+  j.y = Math.max(alturaChao(x, z), 0) + 0.6;
+  fx.esfera(new V3(x, j.y + 1, z), 0.4, 2.8, '#b388ff', 0.55, 0.75);
+  fx.anel(new V3(x, j.y + 0.1, z), 0.5, 4.5, '#b388ff', 0.6);
+  const aqui = ilhaEm(x, z);
+  toast(`🌀 Teleportado${aqui ? ` para ${aqui.nome}` : ' para o mar aberto'}!`);
+  return true;
 }
 
 // ---------- Pausa / saída ----------
@@ -478,7 +518,7 @@ function quadro(agora) {
   atualizarHud(passo);
   S.tHud -= dt; if (S.tHud <= 0) { S.tHud = 0.15; atualizarLocal(); }
   S.tMapa -= dt; if (S.tMapa <= 0) { S.tMapa = 0.1; desenharMapa(); }
-  S.renderer.render(S.cena, S.camera);
+  desenharCena(S.camera, dt);
 }
 
 const tecla = (...c) => c.some((k) => S.teclas.has(k));
@@ -546,11 +586,13 @@ function atualizarJogador(dt) {
   if (j.investida) atualizarInvestida(j, dt);
   let nx = j.x + dx * vel * dt + j.kx * dt, nz = j.z + dz * vel * dt + j.kz * dt;
   if (j.ky > 0) { j.vy = Math.max(j.vy, j.ky); j.ky = 0; j.noChao = false; }
-  const alto = voando && j.y - Math.max(alturaTerreno(nx, nz), 0) > 6;
-  if (!alto) [nx, nz] = resolverColisao(nx, nz, 0.45);
+  // paredes e objetos são sólidos; o que for baixo (até `passo`) dá para subir,
+  // e voando ou pulando dá para passar por cima e pousar em telhados
+  const passo = voando ? 0.3 : 0.6;
+  [nx, nz] = resolverColisao(nx, nz, 0.45, j.y, passo);
   const lim = Math.hypot(nx, nz);
   if (lim > MUNDO.raio) { nx *= MUNDO.raio / lim; nz *= MUNDO.raio / lim; }
-  const gyN = alturaChao(nx, nz);
+  const gyN = Math.max(alturaChao(nx, nz), pisoEm(nx, nz, j.y, passo));
   const degrau = voando ? 99 : j.afundando ? 2.6 : j.nadando ? 2.2 : buda ? 2.5 : j.montado ? 1.2 : 0.8;
   if (gyN - j.y > degrau && gyN > -0.3) { nx = j.x; nz = j.z; j.investida = null; }
   if (j.montado && gyN < -0.3) { nx = j.x; nz = j.z; } // o cavalo não entra no mar
@@ -566,7 +608,7 @@ function atualizarJogador(dt) {
 
   // altura: voo, terra firme ou mar
   if (j.noChao || j.nadando) j.pulou2 = false; // o pulo duplo volta quando pisa
-  const gy = alturaChao(j.x, j.z), agua = waveY(j.x, j.z, t);
+  const gy = Math.max(alturaChao(j.x, j.z), pisoEm(j.x, j.z, j.y, passo)), agua = waveY(j.x, j.z, t);
   const pular = tecla('Space') && livre;
   if (voando) {
     const piso = Math.max(gy, agua + 0.3);
@@ -693,7 +735,13 @@ function posicionarCamera() {
     else if (f?.tipo === 'fenix') { alt = 2.2; dist = 8; }
     else if (j.montado) { alt = 2.7; dist = 5.8; }
     _alvoCam.set(j.x, j.y + alt, j.z);
-    cam.position.copy(_alvoCam).addScaledVector(_d, -dist);
+    // a câmera não entra em paredes: chega mais perto do personagem
+    let livre = dist;
+    for (let s = 0.6; s <= dist; s += 0.3) {
+      if (dentroDeObstaculo(_alvoCam.x - _d.x * s, _alvoCam.y - _d.y * s, _alvoCam.z - _d.z * s, 0.7)) { livre = Math.max(0.6, s - 0.4); break; }
+    }
+    S.distCam = livre < (S.distCam ?? dist) ? livre : (S.distCam ?? dist) + (livre - (S.distCam ?? dist)) * 0.12;
+    cam.position.copy(_alvoCam).addScaledVector(_d, -S.distCam);
     const gy = alturaChao(cam.position.x, cam.position.z);
     cam.position.y = Math.max(cam.position.y, gy + 0.7, waveY(cam.position.x, cam.position.z, S.t) + 0.6);
     cam.lookAt(_alvoCam);

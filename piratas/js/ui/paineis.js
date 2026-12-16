@@ -1,9 +1,10 @@
 // ============================================================
 // Painéis que abrem por cima do jogo (o jogo fica pausado):
-// Codebreaker, Loja de Frutas, Loja de Armas, Inventário (I)
-// e Conquistas (K).
+// Codebreaker, Loja de Frutas, Loja de Armas, Inventário (I),
+// Conquistas (K) e Mapa (M, com teleporte depois do código).
 // ============================================================
-import { S, emitir, salvar, gastarBerries, conquistar, fruta as frutaAtual } from '../nucleo.js';
+import { S, emitir, salvar, gastarBerries, ganharBerries, conquistar, fruta as frutaAtual } from '../nucleo.js';
+import { ilhas, MUNDO } from '../mundo/terreno.js';
 import { FRUTAS, RARIDADES } from '../../config/frutas.js';
 import { ARMAS } from '../../config/armas.js';
 import { SKINS, ACESSORIOS, VEICULOS, PODER_CORPO } from '../../config/skins.js';
@@ -22,6 +23,7 @@ const TITULOS = {
   armas: '⚒️ Loja de Armas',
   inventario: '🎒 Inventário',
   conquistas: '🏆 Conquistas',
+  mapa: '🗺️ Mapa',
 };
 const ABAS_INV = [['skins', 'Skins'], ['acessorios', 'Acessórios'], ['armas', 'Armas'], ['veiculo', 'Veículo'], ['fruta', 'Fruta']];
 
@@ -64,8 +66,9 @@ function desenhar() {
   $('pj-titulo').textContent = TITULOS[S.painel] || '';
   const corpo = $('pj-corpo');
   const rolagem = corpo.scrollTop;
-  corpo.innerHTML = ({ codebreaker: htmlCodebreaker, frutas: htmlFrutas, armas: htmlArmas, inventario: htmlInventario, conquistas: htmlConquistas }[S.painel] || (() => ''))();
+  corpo.innerHTML = ({ codebreaker: htmlCodebreaker, frutas: htmlFrutas, armas: htmlArmas, inventario: htmlInventario, conquistas: htmlConquistas, mapa: htmlMapa }[S.painel] || (() => ''))();
   corpo.scrollTop = rolagem;
+  if (S.painel === 'mapa') desenharMapaGrande();
 }
 
 // ---------- Codebreaker ----------
@@ -101,8 +104,9 @@ async function resgatar() {
   try { hash = await sha256(norm); } finally { resgatando = false; }
   const c = CODIGOS.find((x) => x.hash === hash);
   if (!c) { mensagemCb('Código inválido', 'erro'); return; }
-  if (S.save.codigos.includes(hash)) { mensagemCb('Você já resgatou esse código', 'aviso'); return; }
-  S.save.codigos.push(hash);
+  const jaUsou = S.save.codigos.includes(hash);
+  if (jaUsou && !c.repetivel) { mensagemCb('Você já resgatou esse código', 'aviso'); return; }
+  if (!jaUsou) S.save.codigos.push(hash);
   const { nome, dica } = darPremio(c.premio);
   salvar(true);
   if (c.conquista) conquistar(c.conquista);
@@ -124,8 +128,60 @@ function darPremio(p) {
       const poder = PODER_CORPO[p.id];
       return { nome: `Corpo ${nome.toLowerCase()}`, dica: `Escolha esse corpo na customização (menu inicial)${poder ? ` para usar a ${poder.nome} na tecla Q` : ''}.` };
     }
+    case 'berries': ganharBerries(p.valor); return { nome: `฿ ${fmt(p.valor)}`, dica: 'Esse código dá para usar de novo quando quiser.' };
+    case 'teleporte': S.save.desbloqueios.teleporte = true; return { nome: 'Teleporte', dica: 'Aperte M para abrir o mapa e clique onde quiser ir.' };
   }
   return { nome: '???', dica: '' };
+}
+
+// ---------- Mapa (tecla M) e teleporte ----------
+const CORES_ILHA = { cidade: '#f0dca0', perdizes: '#6fae58', corinthians: '#9a9a9a', cabare: '#8a3fb0', magma: '#d0501a', virtual: '#1aa8d8', viltrumita: '#9a8fa8', dokidoki: '#ff8fbd', princesas: '#8fd68a' };
+const LADO_MAPA = MUNDO.raio * 2.1; // metros que o mapa mostra de um lado ao outro
+const temTeleporte = () => !!S.save.desbloqueios.teleporte;
+
+function htmlMapa() {
+  const tp = temTeleporte();
+  let h = `<p class="pj-sub">${tp
+    ? '🌀 <b>Teleporte liberado!</b> Clique em qualquer lugar do mapa, ou numa ilha da lista, para ir até lá.'
+    : 'O mundo inteiro: a Cidade Portuária e as 8 ilhas. Dizem que um código secreto do Codebreaker deixa você se teleportar clicando no mapa...'}</p>`;
+  h += `<div class="tp-wrap"><canvas id="tp-mapa" width="640" height="640"${tp ? ' class="tp-ativo"' : ''}></canvas></div>`;
+  if (tp) h += `<div class="tp-lista">${ilhas.map((il) => `<button class="btn pequeno" data-tp="${il.id}">${il.id === 'cidade' ? '⚓' : '🏝️'} ${esc(il.nome)}${il.nivel ? ` · Nv. ${il.nivel}` : ''}</button>`).join('')}</div>`;
+  return h;
+}
+
+function desenharMapaGrande() {
+  const cv = $('tp-mapa');
+  if (!cv) return;
+  const x = cv.getContext('2d'), T = cv.width, E = T / LADO_MAPA, P = (v) => T / 2 + v * E;
+  const mar = x.createRadialGradient(T / 2, T / 2, T * 0.05, T / 2, T / 2, T * 0.7);
+  mar.addColorStop(0, '#2b8acb'); mar.addColorStop(1, '#123f66');
+  x.fillStyle = mar; x.fillRect(0, 0, T, T);
+  x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = 1.5; x.setLineDash([8, 8]);
+  x.beginPath(); x.arc(T / 2, T / 2, MUNDO.raio * E, 0, Math.PI * 2); x.stroke(); x.setLineDash([]);
+  for (const il of ilhas) {
+    x.fillStyle = 'rgba(255,255,255,.18)'; x.beginPath(); x.arc(P(il.x), P(il.z), il.raio * E * 1.12, 0, Math.PI * 2); x.fill(); // espuma
+    x.fillStyle = '#e6d199'; x.beginPath(); x.arc(P(il.x), P(il.z), il.raio * E * 0.98, 0, Math.PI * 2); x.fill();   // praia
+    x.fillStyle = CORES_ILHA[il.tema] || '#c8b070'; x.beginPath(); x.arc(P(il.x), P(il.z), il.raio * E * 0.82, 0, Math.PI * 2); x.fill();
+  }
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+  for (const il of ilhas) {
+    const nome = il.id === 'cidade' ? `⚓ ${il.nome}` : il.nome;
+    x.font = 'bold 14px sans-serif'; x.lineWidth = 4; x.strokeStyle = 'rgba(0,0,0,.7)'; x.fillStyle = '#fff';
+    x.strokeText(nome, P(il.x), P(il.z) - 7); x.fillText(nome, P(il.x), P(il.z) - 7);
+    if (il.nivel) { x.font = 'bold 11px sans-serif'; x.fillStyle = '#ffe14d'; x.strokeText(`Nv. ${il.nivel}`, P(il.x), P(il.z) + 9); x.fillText(`Nv. ${il.nivel}`, P(il.x), P(il.z) + 9); }
+  }
+  // você (a seta aponta para onde a câmera olha)
+  const j = S.jog, ang = Math.atan2(Math.cos(S.yaw), Math.sin(S.yaw));
+  x.save(); x.translate(P(j.x), P(j.z)); x.rotate(ang);
+  x.fillStyle = '#ffe14d'; x.strokeStyle = '#000'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(12, 0); x.lineTo(-8, -8); x.lineTo(-4, 0); x.lineTo(-8, 8); x.closePath(); x.fill(); x.stroke();
+  x.restore();
+}
+
+// teleporta e fecha o mapa (idIlha: chega no porto da ilha)
+function irPara(x, z, idIlha) {
+  if (!temTeleporte()) return;
+  if (S.teleportar?.(x, z, idIlha)) fecharPainel();
 }
 
 // ---------- Loja de frutas ----------
@@ -308,6 +364,12 @@ function htmlConquistas() {
 
 // ---------- Cliques dentro dos painéis ----------
 function aoClicar(e) {
+  // clique no mapa: vai para aquele ponto
+  if (e.target.id === 'tp-mapa' && S.painel === 'mapa') {
+    const r = e.target.getBoundingClientRect();
+    irPara(((e.clientX - r.left) / r.width - 0.5) * LADO_MAPA, ((e.clientY - r.top) / r.height - 0.5) * LADO_MAPA);
+    return;
+  }
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
   const d = b.dataset;
@@ -317,4 +379,5 @@ function aoClicar(e) {
   else if (d.arma) comprarArma(d.arma);
   else if (d.equipar) equipar(d.equipar, d.id);
   else if (d.aba) { abaInv = d.aba; desenhar(); }
+  else if (d.tp) { const il = ilhas.find((i) => i.id === d.tp); if (il) irPara(il.x, il.z, il.id); }
 }

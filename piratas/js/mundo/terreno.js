@@ -11,17 +11,30 @@ const BORDA = 0.78;           // até aqui (fração do raio) a ilha é plana
 const LARG = 0.37;            // largura da descida até o fundo
 const RAD = Math.PI / 180;
 
+// Vulcão da Ilha do Magma (posição relativa ao centro da ilha).
+export const VULCAO = { x: 0, z: -52, r: 36, h: 42, topo: 27, cratera: 7, fundo: 5 };
+
 export const ilhas = [];
 ilhas.push({ ...CIDADE, colinas: 0 });
 for (const c of ILHAS) {
   ilhas.push({
-    altura: 2.5, colinas: c.tema === 'perdizes' ? 2.6 : 0, ...c,
+    altura: 2.5, colinas: c.tema === 'perdizes' ? 2.6 : 0, vulcao: c.tema === 'magma' ? VULCAO : null, ...c,
     x: Math.cos(c.angulo * RAD) * c.distancia,
     z: Math.sin(c.angulo * RAD) * c.distancia,
   });
 }
 
 const suave = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+
+// Vulcão feito do próprio chão (dá para subir a encosta): perfil côncavo
+// (suave no pé, íngreme perto do topo), topo cortado e cratera no meio.
+function alturaVulcao(v, lx, lz) {
+  const d = Math.hypot(lx - v.x, lz - v.z);
+  if (d >= v.r) return 0;
+  let h = Math.min(v.topo, v.h * Math.pow(1 - d / v.r, 1.5));
+  if (d < v.cratera) h -= v.fundo * suave(1 - d / v.cratera);
+  return h;
+}
 
 // Ruído suave (-1..1) para dar relevo natural ao chão.
 function ruido(x, z) {
@@ -38,6 +51,7 @@ export function alturaIlha(il, x, z) {
     const w = suave((BORDA - t) / 0.25);
     h += w * il.colinas * (Math.sin(lx * 0.045) * Math.cos(lz * 0.038) + 0.5 * Math.sin(lz * 0.09 + 1));
   }
+  if (il.vulcao) h += alturaVulcao(il.vulcao, lx, lz);
   // relevo natural (mais suave na cidade, onde há ruas)
   h += suave((BORDA - t) / 0.15) * (il.id === 'cidade' ? 0.18 : 0.55) * ruido(lx, lz);
   if (t > BORDA) h = h + (FUNDO - h) * suave((t - BORDA) / LARG);
@@ -70,14 +84,92 @@ export function alturaChao(x, z) {
 }
 
 // ---------- Colisões (caixas alinhadas aos eixos e círculos) ----------
-const colisores = [];
-export function colCaixa(x, z, w, d) { colisores.push({ t: 0, x, z, hx: w / 2, hz: d / 2 }); }
-export function colCirc(x, z, r) { colisores.push({ t: 1, x, z, r }); }
+// Cada obstáculo tem um TOPO (altura y do alto dele). Quem está abaixo do
+// topo é empurrado para fora; quem está acima passa por cima e pode ficar
+// em pé lá (telhados, caixotes, balcões...). Os obstáculos ficam numa grade,
+// então a busca continua rápida mesmo com milhares deles no mundo.
+export const colisores = [];
+const CEL = 12, grade = new Map();
+const chaveCel = (cx, cz) => (cx + 2048) * 4096 + (cz + 2048);
+function guardar(c, x0, z0, x1, z1) {
+  colisores.push(c);
+  for (let cx = Math.floor(x0 / CEL); cx <= Math.floor(x1 / CEL); cx++) {
+    for (let cz = Math.floor(z0 / CEL); cz <= Math.floor(z1 / CEL); cz++) {
+      const k = chaveCel(cx, cz);
+      let l = grade.get(k);
+      if (!l) grade.set(k, (l = []));
+      l.push(c);
+    }
+  }
+  return c;
+}
+// topo = altura do alto (Infinity = alto demais para passar por cima).
+// telhado = altura extra de um telhado em pirâmide (caixa) ou em cone (círculo).
+export function colCaixa(x, z, w, d, topo = Infinity, telhado = 0) {
+  return guardar({ t: 0, x, z, hx: w / 2, hz: d / 2, topo, tel: telhado, m: 0 }, x - w / 2, z - d / 2, x + w / 2, z + d / 2);
+}
+export function colCirc(x, z, r, topo = Infinity, telhado = 0) {
+  return guardar({ t: 1, x, z, r, topo, tel: telhado, m: 0 }, x - r, z - r, x + r, z + r);
+}
+
+// Altura do alto do obstáculo no ponto (x,z): o telhado sobe até o meio.
+function topoEm(c, x, z) {
+  if (!c.tel) return c.topo;
+  const u = c.t === 0
+    ? Math.max(Math.abs(x - c.x) / (c.hx + 0.5), Math.abs(z - c.z) / (c.hz + 0.5))
+    : Math.hypot(x - c.x, z - c.z) / c.r;
+  return c.topo + c.tel * Math.max(0, 1 - u);
+}
+
+// Obstáculos perto do ponto (sem repetir quem está em mais de uma célula).
+let marca = 0;
+const perto = [];
+function candidatos(x, z, raio) {
+  marca++; perto.length = 0;
+  const x0 = Math.floor((x - raio) / CEL), x1 = Math.floor((x + raio) / CEL);
+  const z0 = Math.floor((z - raio) / CEL), z1 = Math.floor((z + raio) / CEL);
+  for (let cx = x0; cx <= x1; cx++) {
+    for (let cz = z0; cz <= z1; cz++) {
+      const l = grade.get(chaveCel(cx, cz));
+      if (!l) continue;
+      for (const c of l) if (c.m !== marca) { c.m = marca; perto.push(c); }
+    }
+  }
+  return perto;
+}
+
+// Chão em cima de obstáculos: o topo mais alto debaixo do ponto (x,z) que
+// esteja no máximo `degrau` acima dos pés (y). -Infinity se não houver.
+export function pisoEm(x, z, y, degrau = 0.6) {
+  let h = -Infinity;
+  for (const c of candidatos(x, z, 0)) {
+    if (c.topo === Infinity) continue;
+    if (c.t === 0 ? Math.abs(x - c.x) > c.hx || Math.abs(z - c.z) > c.hz : Math.hypot(x - c.x, z - c.z) > c.r) continue;
+    const tp = topoEm(c, x, z);
+    if (tp <= y + degrau && tp > h) h = tp;
+  }
+  return h;
+}
+
+// Algum obstáculo ocupa o ponto (x,y,z)? (para a câmera não entrar em paredes)
+// minimo = ignora os finos (postes, troncos) para a câmera não ficar pulando.
+export function dentroDeObstaculo(x, y, z, minimo = 0) {
+  for (const c of candidatos(x, z, 0)) {
+    if ((c.t === 0 ? Math.min(c.hx, c.hz) : c.r) < minimo) continue;
+    if (c.t === 0 ? Math.abs(x - c.x) > c.hx || Math.abs(z - c.z) > c.hz : Math.hypot(x - c.x, z - c.z) > c.r) continue;
+    if (y < topoEm(c, x, z)) return true;
+  }
+  return false;
+}
 
 // Empurra o ponto (x,z) para fora de qualquer obstáculo. Devolve [x,z].
-export function resolverColisao(x, z, raio) {
+// y = altura dos pés (opcional): obstáculos com topo até y+degrau não
+// empurram (dá para subir neles ou passar por cima voando).
+export function resolverColisao(x, z, raio, y = -Infinity, degrau = 0) {
+  const pe = y + degrau;
   for (let it = 0; it < 2; it++) {
-    for (const c of colisores) {
+    for (const c of candidatos(x, z, raio + 0.5)) {
+      if (pe >= topoEm(c, x, z)) continue;
       if (c.t === 0) {
         if (Math.abs(x - c.x) > c.hx + raio || Math.abs(z - c.z) > c.hz + raio) continue;
         const px = Math.max(c.x - c.hx, Math.min(x, c.x + c.hx));

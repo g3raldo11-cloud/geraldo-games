@@ -34,7 +34,25 @@ const GEOS = {
   rocha: () => blob(2, 0.3, 4.0),
 };
 const cacheGeo = {};
-let matBase, matNeon, matPredio;
+let matBase, matNeon, matPredio, kNeon = 1;
+
+// Brilho do neon/lava/lâmpadas (o pós-processamento passa de 1 para brilhar).
+export function intensidadeNeon(k) { kNeon = k; if (matNeon) matNeon.color.setScalar(k); }
+
+// Neon, lava e lâmpadas: alfa acima de 1 marca "isto é luz" para o brilho do
+// pós-processamento (some com a névoa ao longe).
+function criarMatNeon() {
+  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(kNeon, kNeon, kNeon) });
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#include <fog_fragment>
+      #ifdef USE_FOG
+        gl_FragColor.a = 2.0 - fogFactor;
+      #else
+        gl_FragColor.a = 2.0;
+      #endif`);
+  };
+  return m;
+}
 
 // Material com fachada de prédio (janelas, reboco, telhado) feita no shader
 function criarMatPredio() {
@@ -95,7 +113,7 @@ export class Lote {
 
   construir(pai) {
     matBase ||= new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88, metalness: 0 });
-    matNeon ||= new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    matNeon ||= criarMatNeon();
     matPredio ||= criarMatPredio();
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
     const p = new THREE.Vector3(), s = new THREE.Vector3(), cor = new THREE.Color();

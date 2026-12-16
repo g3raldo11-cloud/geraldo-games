@@ -118,6 +118,8 @@ export function criarCeu(cena, renderer) {
   const u = sky.material.uniforms;
   u.turbidity.value = 2.2; u.rayleigh.value = 2.4; u.mieCoefficient.value = 0.003; u.mieDirectionalG.value = 0.8;
   u.sunPosition.value.copy(SOL);
+  // o disco do sol ganha a marca de luz (alfa > 1) e brilha com o pós-processamento
+  sky.material.fragmentShader = sky.material.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'gl_FragColor = vec4( texColor, 1.0 + sundisc );');
   cena.add(sky);
   // iluminação por imagem a partir do céu (reflexos nos navios, vidros, pele...)
   const pm = new THREE.PMREMGenerator(renderer);
@@ -134,7 +136,12 @@ export function criarCeu(cena, renderer) {
   sol.shadow.mapSize.set(2048, 2048);
   const c = sol.shadow.camera; c.left = -70; c.right = 70; c.top = 70; c.bottom = -70; c.near = 10; c.far = 400;
   sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.06;
+  sol.shadow.radius = 3; // bordas da sombra suaves
   cena.add(sol, sol.target);
+  // eixos da "câmera" do sol: a sombra anda de texel em texel e não tremula
+  const eixoX = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SOL).normalize();
+  const eixoY = new THREE.Vector3().crossVectors(SOL, eixoX).normalize();
+  const texel = (c.right - c.left) / sol.shadow.mapSize.x;
 
   // Nuvens volumétricas simples (esferas achatadas macias)
   const nuvens = new THREE.Group();
@@ -157,9 +164,13 @@ export function criarCeu(cena, renderer) {
     atualizar(t, jog, camera) {
       sky.position.copy(camera.position);
       nuvens.position.x = Math.sin(t * 0.01) * 80;
-      // a luz do sol e a sombra seguem o jogador
-      sol.position.set(jog.x + SOL.x * 160, Math.max(jog.y, 0) + SOL.y * 160, jog.z + SOL.z * 160);
-      sol.target.position.set(jog.x, jog.y, jog.z);
+      // a luz do sol e a sombra seguem o jogador (presas à grade de texels)
+      const px = jog.x, py = Math.max(jog.y, 0), pz = jog.z;
+      const a = px * eixoX.x + py * eixoX.y + pz * eixoX.z, b = px * eixoY.x + py * eixoY.y + pz * eixoY.z;
+      const da = a - Math.round(a / texel) * texel, db = b - Math.round(b / texel) * texel;
+      const tx = px - eixoX.x * da - eixoY.x * db, ty = py - eixoX.y * da - eixoY.y * db, tz = pz - eixoX.z * da - eixoY.z * db;
+      sol.position.set(tx + SOL.x * 160, ty + SOL.y * 160, tz + SOL.z * 160);
+      sol.target.position.set(tx, ty, tz);
     },
   };
 }

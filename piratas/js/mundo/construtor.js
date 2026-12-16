@@ -4,7 +4,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { material } from '../personagem.js';
-import { alturaIlha, FUNDO, adicionarPlataforma, dadosDoca, colCaixa } from './terreno.js';
+import { alturaIlha, FUNDO, adicionarPlataforma, dadosDoca, colCaixa, colCirc } from './terreno.js';
 
 const hash = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
 
@@ -43,7 +43,13 @@ export function criarTerrenoIlha(il, tema) {
     let hex = tema.pintar && tema.pintar(lx, lz, y);
     if (!hex) hex = y < 0.55 ? tema.areia : tema.chao;
     c.set(hex);
-    if (!tema.pintar || !tema.pintar(lx, lz, y)) { // encostas íngremes viram rocha
+    const pintado = tema.pintar && tema.pintar(lx, lz, y);
+    if (!pintado && y > 0.6) { // manchas grandes: grama mais clara/escura, mais seca/verde
+      const m1 = Math.sin(lx * 0.031 + Math.cos(lz * 0.027) * 2.1) * Math.cos(lz * 0.036 - lx * 0.012);
+      const m2 = Math.sin(lx * 0.09 + lz * 0.07 + Math.sin(lz * 0.05) * 1.3);
+      c.offsetHSL(m1 * 0.012, m2 * 0.05, m1 * 0.05 + m2 * 0.02);
+    }
+    if (!pintado) { // encostas íngremes viram rocha
       const inc = 1 - n.getY(i);
       if (y > 0.4 && inc > 0.07) c.lerp(rocha, Math.min(1, (inc - 0.07) * 6));
       if (y > 0.4 && y < 1.1) c.lerp(new THREE.Color(tema.areia), (1.1 - y) * 0.5); // faixa de praia
@@ -145,6 +151,7 @@ export function construirDoca(il, grupo, L, comprimento = 36) {
     for (const lado of [-1, 1]) {
       const px = cx + d.ux * s - d.uz * lado * (larg / 2 - 0.3), pz = cz + d.uz * s + d.ux * lado * (larg / 2 - 0.3);
       L.cil('#4a2c17', px, -3, pz, 0.28, y + 3.9);
+      colCirc(px, pz, 0.3, y + 0.9); // estaca (passa da altura do píer)
       if (s % 10 !== 0) continue;
       L.cil('#fff3b0', px, y + 0.7, pz, 0.12, 0.25, true); // lanterna
       L.cil('#3b2412', px, y, pz, 0.1, 0.7);
@@ -157,7 +164,8 @@ export function construirDoca(il, grupo, L, comprimento = 36) {
 export function placaDoIlha(il, doca, grupo, L) {
   const px = il.x + doca.ux * (doca.r0 - 4) - doca.uz * 7, pz = il.z + doca.uz * (doca.r0 - 4) + doca.ux * 7;
   const y = Math.max(alturaIlha(il, px, pz), 1);
-  L.cil('#4a2c17', px - 1.6 * -doca.uz * 0 - 0, y, pz, 0.15, 3.2);
+  L.cil('#4a2c17', px, y, pz, 0.15, 3.2);
+  colCirc(px, pz, 0.25, y + 4.2);
   const p = placa([il.nome, `Nível recomendado: ${il.nivel}`], 4.6, 1.8, { fundo: '#4a2c17' });
   p.position.set(px, y + 3.3, pz);
   p.rotation.y = Math.atan2(doca.ux, doca.uz); // vira para quem chega do mar
@@ -184,11 +192,13 @@ export function janelas(L, x, z, w, h, d, y0, cor = '#bfe6ff', neon = false) {
   }
 }
 
-// Prédio simples com colisão. y0 = altura da base.
+// Prédio simples com colisão (dá para pousar no telhado). y0 = altura da base.
+// Devolve o obstáculo (para ajustar o topo se algo for posto em cima).
 export function predio(L, x, z, w, d, h, cor, y0, telhado = null) {
   L.predio(cor, x, y0 - 4, z, w, h + 4, d);
-  if (telhado) L.piramide(telhado, x, y0 + h, z, w + 1, Math.min(w, d) * 0.45, d + 1);
-  colCaixa(x, z, w, d);
+  const alt = Math.min(w, d) * 0.45;
+  if (telhado) L.piramide(telhado, x, y0 + h, z, w + 1, alt, d + 1);
+  return colCaixa(x, z, w, d, y0 + h, telhado ? alt : 0);
 }
 
 export function arvore(L, x, y, z, esc = 1, copa = '#3f8f45', tronco = '#5b4130') {
@@ -198,4 +208,5 @@ export function arvore(L, x, y, z, esc = 1, copa = '#3f8f45', tronco = '#5b4130'
   L.copa(c2, x, y + 4.6 * esc, z, 2.3 * esc, 0.9);
   L.copa(copa, x + 1.1 * esc, y + 3.6 * esc, z - 0.6 * esc, 1.5 * esc, 0.9);
   L.copa('#4aa254', x - 0.9 * esc, y + 5.3 * esc, z + 0.5 * esc, 1.4 * esc, 0.9);
+  colCirc(x, z, 0.45 * esc, y + 3.4 * esc); // tronco
 }

@@ -77,6 +77,7 @@ export function iniciarToque(acoes) {
   botao('.bt-pausa', () => { if (ativo()) acoes.pausar(); });
   botao('.bt-inv', () => { if (ativo()) acoes.abrir('inventario'); });
   botao('.bt-conq', () => { if (ativo()) acoes.abrir('conquistas'); });
+  botao('.bt-mapa', () => { if (ativo()) acoes.abrir('mapa'); });
   botao('.bt-cam', () => { if (ativo()) acoes.camera(); });
   document.getElementById('hud-prompt').addEventListener('pointerdown', (e) => { e.preventDefault(); if (ativo()) acoes.interagir(); });
   return true;

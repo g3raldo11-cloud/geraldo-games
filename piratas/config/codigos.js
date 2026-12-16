@@ -13,7 +13,10 @@
 //   acessorio → id de um acessório de config/skins.js
 //   veiculo   → id de um veículo de config/skins.js
 //   corpo     → id de um corpo bloqueado de config/personagem.js
+//   berries   → "valor" em Berries
+//   teleporte → libera o teleporte no mapa (tecla M)
 // "conquista" é o id da conquista (config/conquistas.js).
+// "repetivel": o código pode ser usado de novo quantas vezes quiser.
 // ============================================================
 
 export const CODIGOS = [
@@ -26,6 +29,8 @@ export const CODIGOS = [
   { hash: '19b0d41ab6c32a071652c04ff652024a72a344bf3ee1f64fe929712bc17e9730', premio: { tipo: 'skin', id: 'chamas' }, conquista: 'fogo' },
   { hash: '41aa6cc66f0bb1bbc901f80e66978e9c320c3af717dd55e04cf9e1e7c33ada5a', premio: { tipo: 'acessorio', id: 'mochila' }, conquista: 'aquiainda' },
   { hash: 'e236e3e270eaeab2476e16a7afb746dcb819ceaa9aa4a445c6c39fd6e9649ecd', premio: { tipo: 'corpo', id: 'gordo' }, conquista: 'barrigada' },
+  { hash: '8d2ac8b58ead9744d77286de9b0bcb7a894f238c3149fc9f3b1e3caff36330fe', premio: { tipo: 'berries', valor: 1000000 }, repetivel: true },
+  { hash: 'e99f7ff1ebb40a91320378dcc36e550a66f22ed468fe7fcacc0604938460488f', premio: { tipo: 'teleporte' }, conquista: 'teleporte' },
 ];
 
 // Mesmo jeito de normalizar usado para gerar os hashes acima.

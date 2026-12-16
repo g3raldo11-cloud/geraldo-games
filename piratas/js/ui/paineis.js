@@ -223,13 +223,13 @@ function htmlInventario() {
       const s = SKINS[id];
       if (!s) continue;
       const poderes = [
-        s.poder ? `⭐ Especial (Q): <b>${esc(s.poder.nome)}</b>` : '',
+        s.poder ? `⭐ ${s.ult ? 'Especial' : 'Poder'} (Q): <b>${esc(s.poder.nome)}</b>` : '',
         s.ult ? `🌟 ULT (R): <b>${esc(s.ult.nome)}</b>` : '',
         s.puloDuplo ? '🦸 Pulo duplo' : '',
         s.emote ? '😏 Provocar (T)' : '',
       ].filter(Boolean).join(' · ');
       const info = `<small>${esc(s.desc)}</small><small>${poderes || 'Sem poder'}</small>`;
-      h += item(s.turma ? '⭐' : '🎭', esc(s.nome), info, eq.skin === id, botao('skin', id, eq.skin === id));
+      h += item(s.chefe ? '👑' : '🎭', esc(s.nome), info, eq.skin === id, botao('skin', id, eq.skin === id)); // 👑 = veio de um chefe
     }
     h += '</div>';
     if (!sv.itens.skins.length) h += '<p class="vazio">Você ainda não tem skins. Derrote o <b>chefe de cada ilha</b> para ganhar a skin dele (com especial no Q e ULT no R), ou resgate códigos no <b>Codebreaker</b> da Cidade Portuária!</p>';

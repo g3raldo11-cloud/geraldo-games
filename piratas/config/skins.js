@@ -1,6 +1,7 @@
 // ============================================================
-// Skins, acessórios e veículos (fácil de editar). As skins da turma vêm
-// de derrotar o chefe de cada ilha; as outras, dos códigos do Codebreaker.
+// Skins, acessórios e veículos (fácil de editar). As skins com "chefe"
+// vêm de derrotar o chefe de cada ilha; as outras, dos códigos do
+// Codebreaker (as dos códigos têm os poderes de sempre, sem ULT).
 // Elas NÃO aparecem na customização: depois de ganhas ficam no
 // Inventário (tecla I) e podem ser equipadas a qualquer hora.
 //
@@ -19,7 +20,7 @@ export const SKINS = {
   // chefe: id do chefe da ilha que dá esta skin quando é derrotado.
   // poder (Q) = especial do Super Treta; ult (R) = ULT do Super Treta.
   // poderBuff: o Q vira este poder durante a ULT de buff (Modo Bennet).
-  b3nny44: {
+  bennet: {
     nome: 'B3NNY 44', turma: 'benny', chefe: 'bennet',
     desc: 'Magrinho e ligeiro. Na ULT vira o BENNET: um monstro de músculos que bate mais e não se abala com golpe fraco. Aperte T para provocar.',
     emote: true,
@@ -34,7 +35,7 @@ export const SKINS = {
     poderBuff: { nome: 'Gancho do Bennet', tipo: 'soco', anim: 'gancho', durAnim: 0.6, atrasoGolpe: 0.25, alcance: 3.6, largura: 2.4, dano: 130, empurrao: 12, elevar: 16, cor: '#ffd21f', textoAcerto: 'GANCHO!', recarga: 3 },
     ult: { nome: 'Modo Bennet', tipo: 'buff', ult: true, dur: 12, mDano: 1.5, mVel: 0.9, armadura: true, modelo: true, anim: 'flex', durAnim: 1, cor: '#ffd21f', onda: { raio: 6.5, dano: 60, empurrao: 18, elevar: 9, fx: 'bennet', atraso: 0.3 }, recarga: 40 },
   },
-  rainha: {
+  stef: {
     nome: 'Stef', turma: 'stef', chefe: 'stef',
     desc: 'Manda no servidor. O Mutar tira os poderes do adversário por 5 segundos. Na ULT, desce o martelo do ban.',
     aparencia: {
@@ -79,7 +80,7 @@ export const SKINS = {
     // todo mundo em volta fica parado (os chefes, menos tempo)
     ult: { nome: 'Pausar o Vídeo', tipo: 'pausa', ult: true, dur: 4, raio: 40, anim: 'apontar', durAnim: 0.7, cor: '#ffffff', recarga: 45 },
   },
-  omnimark: {
+  omni: {
     nome: 'Omni Mark', turma: 'omni', chefe: 'omnimark', puloDuplo: true,
     desc: 'Herói de capa com poder de viltrumita: voa (pulo duplo), avança voando com o punho na frente e, na ULT, agarra o adversário, sobe até o céu e crava ele no chão.',
     aparencia: {
@@ -112,7 +113,43 @@ export const SKINS = {
     ult: { nome: 'Rage Total', tipo: 'buff', ult: true, dur: 10, mDano: 1.35, mVel: 1.3, armadura: true, brilho: '#ff3b1f', anim: 'poder', durAnim: 0.9, cor: '#ff3b1f', onda: { raio: 6.5, dano: 80, empurrao: 20, elevar: 10, fx: 'rage', atraso: 0.3 }, recarga: 40 },
   },
 
-  // ---------- Outras skins (códigos do Codebreaker) ----------
+  // ---------- Skins dos códigos do Codebreaker ----------
+  // Os poderes são os de sempre (só tecla Q, sem ULT). O visual é o
+  // modelo de verdade da turma; "aparencia" é a reserva.
+  b3nny44: {
+    nome: 'b3nny44', turma: 'benny',
+    desc: 'Provocador nato. Aperte T para provocar.',
+    emote: true,
+    aparencia: {
+      corpo: 'normal', tomPele: '#6b4226', cabelo: 'cacheado', corCabelo: '#151515',
+      corCamisa: '#151515', estampa: { texto: '44', cor: '#ffd24a', costas: '44' },
+      corCalca: '#3b4a6b', corSapato: '#f5f5f5', chapeu: 'nenhum', rosto: 'piscada',
+      barba: 'cavanhaque', fone: { cor: '#f2f2f2', detalhe: '#c0392b' },
+    },
+    poder: { nome: 'Rajada de Socos', tipo: 'soco', multi: 12, intervalo: 0.065, alcance: 3.2, largura: 1.7, dano: 10, anim: 'rajada', recarga: 9 },
+  },
+  rainha: {
+    nome: 'Rainha do BAN', turma: 'stef',
+    desc: 'Cabelo impecável e o temido BAN.',
+    aparencia: {
+      corpo: 'feminino', tomPele: '#f1c27d', cabelo: 'mechas', corCabelo: '#5a2e1a',
+      corCamisa: '#b03a8c', corCalca: '#1a1a1a', corSapato: '#f5f5f5', chapeu: 'nenhum',
+      rosto: 'feliz', cilios: true, batom: '#b0304a',
+    },
+    // BAN: o inimigo fica paralisado por 10 segundos com "BANIDO" em cima
+    poder: { nome: 'BAN', tipo: 'projetil', forma: 'ban', cor: '#ff3b3b', dano: 5, vel: 42, teleguiado: 8, alcance: 45, efeito: { ban: 10 }, semResistencia: true, anim: 'lancar', recarga: 30 },
+  },
+  omnimark: {
+    nome: 'Omni-Mark', turma: 'omni',
+    desc: 'Variante do Invencível, com capa e emblema.',
+    aparencia: {
+      corpo: 'forte', tomPele: '#e0ac69', cabelo: 'curto', corCabelo: '#151515',
+      corCamisa: '#1d2b5a', mangaLonga: true, luvas: '#d4a017', corCalca: '#1d2b5a',
+      corSapato: '#d4a017', estampa: { texto: 'M', cor: '#d4a017', emblema: true },
+      capa: '#8b1a1a', chapeu: 'nenhum', rosto: 'serio',
+    },
+    poder: { nome: 'Invencível', tipo: 'estado', estado: 'invencivel', dur: 20, cor: '#ffd24a', recarga: 60 },
+  },
   primeiro: {
     nome: 'O Primeiro',
     desc: 'Cabelo cacheado, óculos e camisa azul.',

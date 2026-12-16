@@ -10,7 +10,7 @@ export const CONQUISTAS = [
   { id: 'pato', nome: 'O Pato Era o GOAT', icone: '🦆', desc: 'Ganhou o pato de óculos.', secreta: true },
   { id: 'banido', nome: 'BANIDO!', icone: '🔨', desc: 'Resgatou a skin Rainha do BAN.', secreta: true },
   { id: 'estrada', nome: 'Pé na Estrada', icone: '🐎', desc: 'Ganhou um cavalo.', secreta: true },
-  { id: 'invencivel', nome: 'Invencível', icone: '🛡️', desc: 'Resgatou a skin Omni Mark.', secreta: true },
+  { id: 'invencivel', nome: 'Invencível', icone: '🛡️', desc: 'Resgatou a skin Omni-Mark.', secreta: true },
   { id: 'primeiro', nome: 'O Primeiro', icone: '🥇', desc: 'Resgatou a skin O Primeiro.', secreta: true },
   { id: 'fogo', nome: 'Pegando Fogo', icone: '🔥', desc: 'Resgatou a skin Homem em Chamas.', secreta: true },
   { id: 'aquiainda', nome: 'Ainda Tô Aqui', icone: '🧸', desc: 'Ganhou a mochila da boneca.', secreta: true },

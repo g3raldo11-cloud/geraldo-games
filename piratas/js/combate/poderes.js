@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { S } from '../nucleo.js';
 import { alturaChao, resolverColisao } from '../mundo/terreno.js';
 import { fx, GEO, matFx, removerObj, temporario } from './efeitos.js';
-import { causarDano, noRaio, naLinha, noCone, atingivel, colocarEstado, aplicarEfeitos, travado } from './combate.js';
+import { causarDano, noRaio, naLinha, noCone, atingivel, colocarEstado, aplicarEfeitos, travado, limparEstadosRuins } from './combate.js';
 
 const PI = Math.PI;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -62,7 +62,7 @@ function acertar(e, p, c, extra = {}) {
   const d = causarDano(e, (extra.dano ?? p.dano ?? 0) * c.mult, {
     de: c.quem, tipo, efeito: extra.efeito ?? p.efeito, roubo: p.roubo, mult: c.mult, semResistencia: p.semResistencia,
     empurrao: extra.semEmpurrao ? 0 : (extra.empurrao ?? p.empurrao), elevar: extra.semEmpurrao ? 0 : (extra.elevar ?? p.elevar), dir: extra.dir,
-    projetil: extra.projetil, ult: p.ult,
+    projetil: extra.projetil, ult: p.ult, ignoraDefesa: p.ignoraDefesa,
   });
   if (d > 0 && !extra.semExtras) {
     if (p.textoAcerto) fx.texto(V(e.x, e.y + e.altura + 1.0, e.z), p.textoAcerto, p.corTexto || p.cor || '#ffffff', 1.3);
@@ -146,10 +146,45 @@ export function usarPoder(p, quem, mira, fonte = 'fruta') {
   if (p.ult) S.faixa?.(p.nome, p.cor || '#ffd21f', quem); // nome da ULT bem grande na tela
   if (p.grito) fx.texto(V(quem.x, quem.y + quem.altura + 0.9, quem.z), p.grito, p.cor || '#ffffff', 1.4);
   if (p.fala) S.falar?.(quem, p.fala);
-  f(p, c);
-  if (p.extra) TIPOS[p.extra.tipo]?.({ ...p.extra }, c);
+  // solta o poder (e o "extra" junto); "depois" é outro golpe um pouco mais tarde
+  const soltar = (cc) => {
+    f(p, cc);
+    if (p.extra) TIPOS[p.extra.tipo]?.({ ...p.extra }, cc);
+    const dp = p.depois;
+    if (dp) agendar(dp.espera ?? 0.8, () => { if (quem.vivo && !travado(quem)) TIPOS[dp.tipo]?.({ ...dp }, cc); });
+  };
+  if (p.preparo) { // carrega antes de soltar (a mira continua andando enquanto carrega)
+    carregar(quem, p);
+    agendar(p.preparo, () => {
+      if (!quem.vivo || travado(quem)) return;
+      const c2 = contexto(quem, mira, fonte);
+      if (quem.tipo === 'jogador' && !SEM_GIRAR.includes(p.tipo)) quem.rot = Math.atan2(c2.dirH.x, c2.dirH.z);
+      soltar(c2);
+    });
+  } else soltar(c);
   return true;
 }
+
+// bola de energia que cresce na frente das mãos (ou em cima da cabeça) enquanto o golpe carrega
+function carregar(q, p) {
+  const cor = p.cor || '#ffffff', tam = p.tamCarga || 1.2, dur = p.preparo;
+  acao(q, p.animCarga || 'conjurar', dur + 0.15);
+  // bola grande (Imperador das Chamas): casca sem brilho somado, senão a tela fica toda branca
+  const grande = tam >= 2;
+  const m = new THREE.Mesh(GEO.esfera, matFx(cor, grande ? 0.8 : 0.85, !grande));
+  const miolo = new THREE.Mesh(GEO.esfera, matFx(grande ? '#ffc04a' : '#ffffff', grande ? 0.5 : 0.9)); miolo.scale.setScalar(grande ? 0.7 : 0.55); m.add(miolo);
+  const raio = (k) => Math.max(0.05, tam * (0.15 + 0.85 * k));
+  const ponto = (k) => (p.cargaAlto // em cima da cabeça, sem encostar nela
+    ? _c.set(q.x, q.y + q.altura + 0.4 + raio(k), q.z)
+    : _c.set(q.x + Math.sin(q.rot || 0) * 0.9, q.y + q.altura * 0.62, q.z + Math.cos(q.rot || 0) * 0.9));
+  temporario(m, dur, (k) => { m.position.copy(ponto(k)); m.scale.setScalar(raio(k)); });
+  const ctr = ponto(0.5).clone();
+  for (let i = 0; i < 26; i++) { // energia sendo sugada para a bola
+    const d = V(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize().multiplyScalar(2.5 + Math.random() * 1.5);
+    fx.brilho(ctr.clone().add(d), cor, 1, { vel: d.clone().multiplyScalar(-1.6), vida: 0.6, tam: [0.35, 0.05] });
+  }
+}
+const _c = V();
 
 const TIPOS = {
   projetil(p, c) {
@@ -194,9 +229,9 @@ const TIPOS = {
       const dir = p.esticar ? c.dir : c.dirH;
       let lista;
       if (p.emVolta) lista = noRaio(c.time, q.x, q.y + 1, q.z, pp.alcance || 3).map((e) => ({ e, t: 0 }));
-      else { const hits = naLinha(c.time, o, dir, pp.alcance || 3, pp.largura || 1.5); lista = p.esticar ? hits.slice(0, 1) : hits; }
+      else { const hits = naLinha(c.time, o, dir, pp.alcance || 3, pp.largura || 1.5); lista = p.esticar && !p.atravessa ? hits.slice(0, 1) : hits; }
       let ponta = o.clone().addScaledVector(dir, pp.alcance || 3);
-      if (lista.length && !p.emVolta) ponta = o.clone().addScaledVector(dir, lista[0].t);
+      if (lista.length && !p.emVolta && !p.atravessa) ponta = o.clone().addScaledVector(dir, lista[0].t); // atravessa: o punho vai até o fim
       if (p.esticar) bracoEsticado(c, o, ponta, p);
       for (const { e } of lista) {
         acertar(e, pp, c, { dir: p.emVolta ? { x: e.x - q.x, z: e.z - q.z } : c.dirH });
@@ -270,6 +305,18 @@ const TIPOS = {
     else if (p.fx === 'corte') {
       fx.feixe(o, fim, p.cor, 0.12, 0.25);
       for (let t = 2; t < o.distanceTo(fim); t += 3) fx.corte(o.clone().addScaledVector(c.dir, t), Math.atan2(c.dirH.x, c.dirH.z), p.largura, p.cor, 0.8);
+    } else if (p.fx === 'rachar') { // o próprio ar racha (Gura Gura)
+      const L = o.distanceTo(fim), lg = p.largura || 3;
+      fx.feixe(o, fim, p.cor, lg * 0.22, 0.4);
+      for (let k = 0; k < 2; k++) {
+        let a = o.clone();
+        for (let t = 3; t <= L; t += 3) {
+          const b = o.clone().addScaledVector(c.dir, t).add(V((Math.random() - 0.5) * lg, (Math.random() - 0.5) * lg * 0.6, (Math.random() - 0.5) * lg));
+          fx.feixe(a, b, '#ffffff', 0.07, 0.55); a = b;
+        }
+      }
+      fx.esfera(o.clone().addScaledVector(c.dir, 1.2), 0.3, 2.6, '#ffffff', 0.35, 0.6);
+      fx.tremer(0.6, 0.5);
     } else fx.feixe(o, fim, p.cor, (p.largura || 1.2) * 0.35, 0.3);
     if (p.roubo) for (const { e } of hits) for (let i = 0; i < 6; i++) fx.brilho(V(e.x, e.y + 1, e.z), p.cor, 1, { vel: o.clone().sub(V(e.x, e.y + 1, e.z)).multiplyScalar(2), vida: 0.5, tam: [0.4, 0.1] });
   },
@@ -294,6 +341,7 @@ const TIPOS = {
 
   investida(p, c) {
     const dur = (p.dist || 10) / (p.vel || 30);
+    if (p.escudo && !(c.quem.estados.barreira?.t > dur + 0.25)) colocarEstado(c.quem, 'barreira', dur + 0.25, { forcar: true }); // Trator de Barreira
     c.quem.investida = { dir: c.dirH.clone(), vel: p.vel || 30, resta: p.dist || 10, p, c, atingidos: new Set() };
     if (c.quem.animarAcao) c.quem.animarAcao(p.anim || 'investida', dur + 0.1);
     else acao(c.quem, p.anim || 'investida', dur + 0.15);
@@ -326,6 +374,10 @@ const TIPOS = {
   },
 
   estado(p, c) {
+    if (p.limpar) { // Juventude: tira os efeitos ruins
+      limparEstadosRuins(c.quem);
+      fx.texto(V(c.quem.x, c.quem.y + c.quem.altura + 0.6, c.quem.z), 'RENOVADO!', p.cor || '#9af0a8', 1.2);
+    }
     colocarEstado(c.quem, p.estado, p.dur || 5, { valor: p.valor, forcar: true });
     if (p.estado === 'intangivel') c.quem.corIntangivel = p.cor;
     acao(c.quem, 'conjurar', 0.6);
@@ -374,6 +426,8 @@ const TIPOS = {
   // Modo Bennet / Rage Total: onda de choque e depois mais dano, armadura e outra velocidade
   buff(p, c) {
     const q = c.quem;
+    const outro = q.estados.buff; // outro buff ativo (ex.: Modo Bennet) acaba direito antes
+    if (outro && outro.nome !== p.nome) { delete q.estados.buff; outro.aoFim?.(q, 'buff'); }
     acao(q, p.anim || 'flex', p.durAnim || 0.9);
     q.provocando = Math.max(q.provocando || 0, (p.durAnim || 0.9) * 0.8);
     const o = p.onda;
@@ -394,7 +448,7 @@ const TIPOS = {
       fx.esfera(V(q.x, q.y + q.altura * 0.5, q.z), 0.5, q.altura * 1.3, p.cor || '#ffd21f', 0.45, 0.6);
     });
     colocarEstado(q, 'buff', p.dur || 10, {
-      forcar: true, dano: p.mDano || 1.5, vel: p.mVel || 1, armadura: !!p.armadura, cor: p.cor || '#ffd21f', nome: p.nome,
+      forcar: true, dano: p.mDano || 1.5, vel: p.mVel || 1, defesa: p.mDefesa || 0, armadura: !!p.armadura, cor: p.cor || '#ffd21f', nome: p.nome, fonte: c.fonte,
       aoFim: (e) => {
         const ch2 = e.char;
         if (p.modelo && ch2?.trocarModelo?.(false) && e.alturaBase) e.altura = e.alturaBase;
@@ -496,7 +550,9 @@ function explodir(pos, raio, p, c, jaAtingidos = [], semFx = false) {
     if (jaAtingidos.includes(e)) continue;
     acertar(e, p, c, { dir: { x: e.x - pos.x, z: e.z - pos.z }, dano: (p.dano || 0) * 0.75 });
   }
-  if (!semFx) fx.explosao(pos, raio, p.cor || '#ff8a1a');
+  if (semFx) return;
+  if (p.fxExplode) fxArea(p.fxExplode, pos, raio, p.cor || '#ff8a1a', c, []); // ex.: o baiacu vira nuvem de veneno
+  else fx.explosao(pos, raio, p.cor || '#ff8a1a');
 }
 
 // ---------- Projéteis ----------
@@ -531,6 +587,7 @@ function atualizarProjeteis(dt) {
     m.position.copy(pr.pos);
     _d.copy(pr.pos).add(pr.vel); m.lookAt(_d);
     if (m.userData.gira) m.children[0].rotation.z += dt * m.userData.gira;
+    if (m.userData.asas) { const b = Math.sin(pr.t * (m.userData.bate || 16)) * 0.55; m.userData.asas[0].rotation.z = -b; m.userData.asas[1].rotation.z = b; } // faisão, morcegos
     if (m.userData.giraY) m.rotation.y += pr.t * m.userData.giraY; // chinelo girando
     if (m.userData.giraTudo) m.rotation.set(pr.t * m.userData.giraTudo, pr.t * m.userData.giraTudo * 1.5, 0);
     if (m.userData.cresce) { m.scale.setScalar(1 + pr.t * m.userData.cresce); m.children.forEach((o) => { o.material.opacity = Math.max(0.15, 0.9 - pr.t * 0.9); }); }
@@ -578,11 +635,13 @@ function rastro(pr, dt) {
   pr.acc = (pr.acc || 0) + dt * (f === 'bala' ? 0 : 60);
   while (pr.acc >= 1) {
     pr.acc -= 1;
-    if (['bola', 'punho', 'lava', 'meteoro', 'garra', 'pata'].includes(f)) fx.brilho(pr.pos, cor, 1, { espalhar: tam * 0.3, vel: pr.vel.clone().multiplyScalar(-0.08), velEsp: 0.6, vida: 0.35, tam: [tam * 1.1, 0.05], cor2: f === 'meteoro' || f === 'lava' ? '#ff2a00' : cor, alfa: 0.8 });
-    else if (['lanca', 'cristal', 'estrela', 'ban', 'onda'].includes(f)) { if (Math.random() < 0.5) fx.brilho(pr.pos, cor, 1, { espalhar: tam * 0.3, vida: 0.3, tam: [tam * 0.5, 0.02] }); }
-    else if (['mudo', 'celular', 'claquete', 'balao', 'balaoG', 'chinelo', 'mog', 'pacote'].includes(f)) { if (Math.random() < 0.35) fx.brilho(pr.pos, cor, 1, { espalhar: tam * 0.4, velEsp: 0.6, vida: 0.35, tam: [tam * 0.55, 0.05] }); }
+    if (['bola', 'punho', 'lava', 'meteoro', 'garra', 'pata', 'cao'].includes(f)) fx.brilho(pr.pos, cor, 1, { espalhar: tam * 0.3, vel: pr.vel.clone().multiplyScalar(-0.08), velEsp: 0.6, vida: 0.35, tam: [tam * 1.1, 0.05], cor2: f === 'meteoro' || f === 'lava' || f === 'cao' ? '#ff2a00' : cor, alfa: 0.8 });
+    else if (['lanca', 'cristal', 'estrela', 'ban', 'onda', 'passaro'].includes(f)) { if (Math.random() < 0.5) fx.brilho(pr.pos, cor, 1, { espalhar: tam * 0.3, vida: 0.3, tam: [tam * 0.5, 0.02] }); }
+    else if (['mudo', 'celular', 'claquete', 'balao', 'balaoG', 'chinelo', 'mog', 'pacote', 'morcego', 'baiacu'].includes(f)) { if (Math.random() < 0.35) fx.brilho(pr.pos, cor, 1, { espalhar: tam * 0.4, velEsp: 0.6, vida: 0.35, tam: [tam * 0.55, 0.05] }); }
   }
-  if (f === 'meteoro' && Math.random() < 0.4) fx.fumaca(pr.pos, '#3a3030', 1, tam * 1.2, 0.8);
+  if ((f === 'meteoro' || f === 'cao') && Math.random() < 0.4) fx.fumaca(pr.pos, '#3a3030', 1, tam * 1.2, 0.8);
+  if (f === 'passaro' && Math.random() < 0.5) fx.fumaca(pr.pos, '#e8f8ff', 1, tam * 0.7, 0.6); // névoa de gelo
+  if (f === 'morcego' && Math.random() < 0.15) fx.fumaca(pr.pos, '#1a1024', 1, tam * 0.5, 0.5);
 }
 
 // ---------- Zonas (áreas que duram) ----------
@@ -723,6 +782,7 @@ export function atualizarInvestida(e, dt) {
   const c = V(e.x, e.y + e.altura * 0.5, e.z), cor = iv.p.cor || '#ffffff';
   const tipo = iv.p.fx;
   if (tipo === 'luz' || tipo === 'eletrico' || tipo === 'neon') fx.brilho(c, cor, 3, { espalhar: e.raio, espalharY: 1.5, vida: 0.35, tam: [0.6, 0.05] });
+  else if (tipo === 'fumaca') fx.fumaca(c, cor, 2, 1.4, 0.7); // Lançador de Fumaça
   else if (Math.random() < 0.5) fx.fumaca(V(e.x, e.y + 0.2, e.z), '#b0a090', 1, 0.8, 0.6);
   if (tipo === 'eletrico' && Math.random() < 0.3) fx.feixe(c, c.clone().add(V((Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3)), cor, 0.06, 0.12);
   if (iv.resta <= 0.001) e.investida = null;
@@ -742,15 +802,18 @@ export function aoAterrissar(e) {
 }
 
 // ---------- Visuais ----------
+// grossura: braço gigante (Punho Gigante); corBraco e metal: braço de sucata (Jiki)
 function bracoEsticado(c, o, ponta, p) {
-  const cor = c.quem.tomPele || p.cor || '#f1c27d';
+  const cor = p.corBraco || c.quem.tomPele || p.cor || '#f1c27d', gr = p.grossura || 1;
   const g = new THREE.Group(); g.position.copy(o); g.lookAt(ponta);
-  const mat = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.6 });
-  const braco = new THREE.Mesh(GEO.tubo, mat); braco.scale.set(0.09, 0.09, 1);
-  const punho = new THREE.Mesh(GEO.esfera, mat); punho.scale.set(0.16, 0.15, 0.18);
+  const mat = new THREE.MeshStandardMaterial({ color: cor, roughness: p.metal ? 0.35 : 0.6, metalness: p.metal ? 0.85 : 0 });
+  const braco = new THREE.Mesh(GEO.tubo, mat); braco.scale.set(0.09 * gr, 0.09 * gr, 1);
+  const punho = new THREE.Mesh(GEO.esfera, mat); punho.scale.set(0.16 * gr, 0.15 * gr, 0.18 * gr);
+  braco.castShadow = punho.castShadow = gr > 1.5;
   g.add(braco, punho);
   const L = o.distanceTo(ponta);
-  temporario(g, 0.32, (k) => {
+  if (gr > 1.5) fx.anel(V(c.quem.x, c.quem.y, c.quem.z), 0.4, 2.5 + gr * 0.4, p.cor || '#ffffff', 0.4);
+  temporario(g, p.durBraco || 0.32, (k) => {
     const e = k < 0.3 ? k / 0.3 : k < 0.45 ? 1 : 1 - (k - 0.45) / 0.55;
     braco.scale.z = Math.max(0.01, L * e); punho.position.z = L * e;
   });
@@ -836,6 +899,23 @@ function fxArea(nome, pos, raio, cor, c, alvos) {
     case 'martelo': // impacto do martelo do ban
       fx.anel(pos, 0.5, raio * 1.3, '#ff3b3b', 0.5); fx.anel(pos, 0.3, raio * 0.8, '#ffffff', 0.4);
       fx.fumaca(p1, '#b0a090', 20, 2, 1); fx.faiscas(p1, '#ffd27a', 30, 9); fx.tremer(0.65, 0.45); break;
+    case 'veneno': // nuvem de veneno roxa e verde (Demônio de Veneno)
+      fx.anel(pos, 0.5, raio, '#7ac943', 0.6); fx.esfera(p1, 0.5, raio * 0.75, cor, 0.55, 0.45);
+      for (let i = 0; i < 26; i++) { const a = Math.random() * PI * 2, d = Math.random() * raio; fx.fumaca(V(pos.x + Math.cos(a) * d, pos.y + 0.4, pos.z + Math.sin(a) * d), i % 2 ? '#7a2fa0' : '#5a9a30', 1, 1.6, 1.4, { vel: [0, 1.6, 0] }); }
+      fx.brilho(p1, '#c77dff', 30, { espalhar: raio * 0.5, velEsp: 3, vel: [0, 2, 0], vida: 0.8, tam: [0.35, 0.05] }); break;
+    case 'espelho': // cacos de espelho saindo do chão (Prisão de Espelhos)
+      fx.espinhos(pos, raio, '#cfefff', 12, 2.6); fx.anel(pos, 0.5, raio, cor, 0.5);
+      fx.brilho(p1, '#ffffff', 40, { espalhar: raio * 0.5, espalharY: 1.5, velEsp: 6, vida: 0.6, tam: [0.4, 0.05] }); break;
+    case 'erupcao': // o chão vira vulcão (Grande Erupção)
+      fx.explosao(p1, raio * 0.6, cor); fx.pilar(pos, raio * 0.35, 16, '#ff7a1a', 0.8, 0.7); fx.anel(pos, 0.5, raio, '#ff3d00', 0.6);
+      fx.brilho(p1, '#ffb040', 50, { espalhar: raio * 0.3, velEsp: 6, vel: [0, 14, 0], gravidade: 22, vida: 1.1, tam: [0.6, 0.15], cor2: '#ff2a00' });
+      fx.fumaca(p1, '#2a2220', 18, 2.6, 1.8, { vel: [0, 4, 0] }); fx.tremer(0.6, 0.5); break;
+    case 'pilar': // coluna de energia (Pilar de Fogo, Takt)
+      fx.pilar(pos, raio * 0.6, 14, cor, 0.7, 0.65); fx.anel(pos, 0.5, raio, cor, 0.5);
+      fx.brilho(p1, cor, 30, { espalhar: raio * 0.4, vel: [0, 9, 0], velEsp: 2, vida: 0.7, tam: [0.5, 0.05] }); break;
+    case 'corte': // cortes na frente (Espada de Luz)
+      for (let i = 0; i < 2; i++) fx.corte(p1.clone().addScaledVector(c.dirH, raio * 0.45), Math.atan2(c.dirH.x, c.dirH.z), raio, cor, (i - 0.5) * 0.9);
+      fx.brilho(p1.clone().addScaledVector(c.dirH, raio * 0.5), cor, 12, { espalhar: raio * 0.3, velEsp: 4, vida: 0.35, tam: [0.4, 0.05] }); break;
     default: // onda
       fx.anel(pos, 0.5, raio, cor, 0.5); fx.anel(pos, 0.3, raio * 0.7, '#ffffff', 0.4);
       fx.fumaca(p1, '#b0a090', 6, 1.2, 0.8);
@@ -887,6 +967,22 @@ function visualZona(p, pos) {
       for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(GEO.esfera, mat); m.scale.set(0.18, 0.18, 0.35); m.userData.a = (i / 10) * PI * 2; m.userData.h = 0.5 + (i % 3) * 0.6; g.add(m); }
       break;
     }
+    case 'areia': { // areia movediça girando (Redemoinho de Areia)
+      const d = new THREE.Mesh(GEO.disco, new THREE.MeshBasicMaterial({ color: '#c8a060', transparent: true, opacity: 0.8, depthWrite: false })); d.scale.setScalar(r); d.position.y = 0.08; g.add(d);
+      for (let i = 0; i < 3; i++) { const a = new THREE.Mesh(GEO.arco, new THREE.MeshBasicMaterial({ color: '#8a6a3a', transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false })); a.scale.setScalar(r * (0.35 + i * 0.25)); a.rotation.y = i * 2.1; a.position.y = 0.1; g.add(a); }
+      const buraco = new THREE.Mesh(GEO.disco, new THREE.MeshBasicMaterial({ color: '#3a2a18' })); buraco.scale.setScalar(r * 0.16); buraco.position.y = 0.11; g.add(buraco);
+      break;
+    }
+    case 'escuridao': { // o chão vira escuridão (Mundo das Trevas)
+      const d = new THREE.Mesh(GEO.disco, new THREE.MeshBasicMaterial({ color: '#07000c', transparent: true, opacity: 0.88, depthWrite: false })); d.scale.setScalar(r); d.position.y = 0.08; g.add(d);
+      const d2 = new THREE.Mesh(GEO.disco, matFx(cor, 0.35)); d2.scale.setScalar(r * 0.7); d2.position.y = 0.1; g.add(d2);
+      break;
+    }
+    case 'rosquinha': { // anéis de mochi que prendem (Rosquinhas de Mochi)
+      const mat = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.55 });
+      for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.32, 10, 40), mat); t.rotation.x = PI / 2; t.position.y = 0.45 + i * 0.75; t.castShadow = true; t.userData.h = t.position.y; g.add(t); }
+      break;
+    }
     default: {
       const d = new THREE.Mesh(GEO.disco, matFx(cor, 0.25, true, THREE.DoubleSide)); d.scale.setScalar(r); d.position.y = 0.1; g.add(d);
     }
@@ -897,7 +993,7 @@ function visualZona(p, pos) {
   return {
     atualizar(dt, pos, t) {
       g.position.copy(pos);
-      g.rotation.y += dt * (p.fx === 'tornado' ? 6 : p.fx === 'buraco' ? 3 : 0.4);
+      g.rotation.y += dt * (p.fx === 'tornado' ? 6 : p.fx === 'buraco' ? 3 : p.fx === 'areia' ? 2.2 : 0.4);
       const chance = (n) => Math.random() < n * dt;
       if (p.fx === 'pedacos') g.children.forEach((m, i) => { if (m.userData.a === undefined) return; const a = m.userData.a + t * 5; m.position.set(Math.cos(a) * r * 0.7, m.userData.h, Math.sin(a) * r * 0.7); m.lookAt(0, m.userData.h, 0); });
       if (p.fx === 'nuvem' && chance(30)) { const a = Math.random() * PI * 2, d = Math.random() * r; fx.fumaca(_p.set(pos.x + Math.cos(a) * d, pos.y + 0.6, pos.z + Math.sin(a) * d), cor, 1, 2.2, 1.6, { vel: [0, 0.3, 0] }); }
@@ -907,9 +1003,12 @@ function visualZona(p, pos) {
       if (p.fx === 'gravidade' && chance(20)) fx.brilho(_p.set(pos.x + (Math.random() - 0.5) * r * 1.6, pos.y + 8, pos.z + (Math.random() - 0.5) * r * 1.6), cor, 1, { vel: [0, -14, 0], vida: 0.5, tam: [0.3, 0.1] });
       if (p.fx === 'bracos' && chance(1.6)) fx.bracos(pos, r, cor, 4);
       if (p.fx === 'room') g.children[1].rotation.y -= dt * 0.6;
+      if (p.fx === 'areia' && chance(24)) { const a = Math.random() * PI * 2, d = r * (0.4 + Math.random() * 0.6); fx.fumaca(_p.set(pos.x + Math.cos(a) * d, pos.y + 0.3, pos.z + Math.sin(a) * d), cor, 1, 1.2, 0.9, { vel: [-Math.cos(a) * d * 0.9 - Math.sin(a) * 4, 0.6, -Math.sin(a) * d * 0.9 + Math.cos(a) * 4] }); }
+      if (p.fx === 'escuridao' && chance(36)) { const a = Math.random() * PI * 2, d = Math.random() * r; fx.fumaca(_p.set(pos.x + Math.cos(a) * d, pos.y + 0.2, pos.z + Math.sin(a) * d), '#14041f', 1, 1.6, 1.2, { vel: [0, 2.2, 0] }); if (Math.random() < 0.3) fx.brilho(_p, cor, 1, { vel: [0, 3, 0], vida: 0.6, tam: [0.3, 0.02] }); }
+      if (p.fx === 'rosquinha') g.children.forEach((m, i) => { if (m.userData.h !== undefined) { m.position.y = m.userData.h + Math.sin(t * 3 + i) * 0.08; m.scale.setScalar(Math.min(1, t / 0.25)); } });
     },
     fim() {
-      if (p.fx === 'room' || p.fx === 'gaiola' || p.fx === 'muros') fx.esfera(V(pos.x, pos.y + 1, pos.z), r * 0.9, r * 1.05, cor, 0.3, 0.3);
+      if (p.fx === 'room' || p.fx === 'gaiola' || p.fx === 'muros' || p.fx === 'rosquinha') fx.esfera(V(pos.x, pos.y + 1, pos.z), r * 0.9, r * 1.05, cor, 0.3, 0.3);
       removerObj(g);
     },
   };
@@ -975,6 +1074,13 @@ const balao = (txt) => (x) => { // balão de fala com o palavrão escrito
   x.fillStyle = '#d61f1f'; x.fillText(txt, 128, 56);
 };
 
+// formas dos projéteis novos: guardadas e reaproveitadas (não são descartadas)
+const _geoP = {};
+function geoP(nome, criar) {
+  if (!_geoP[nome]) { _geoP[nome] = criar(); _geoP[nome].userData.compartilhada = true; }
+  return _geoP[nome];
+}
+
 function malhaProjetil(forma, cor, tam, c) {
   const g = new THREE.Group();
   const std = (cc, emi = 0.5, o = {}) => new THREE.MeshStandardMaterial({ color: cc, emissive: cc, emissiveIntensity: emi, roughness: 0.4, ...o });
@@ -1021,6 +1127,58 @@ function malhaProjetil(forma, cor, tam, c) {
       add(GEO.caixa, new THREE.MeshBasicMaterial({ color: '#39ff88', wireframe: true }), 0, 0, 0, 0.4 * tam * 2, 0.4 * tam * 2, 0.4 * tam * 2);
       add(GEO.caixa, new THREE.MeshStandardMaterial({ color: '#a855f7', emissive: '#5b21b6', emissiveIntensity: 1.1 }), 0, 0, 0, 0.22 * tam * 2, 0.22 * tam * 2, 0.22 * tam * 2);
       g.userData.giraTudo = 12; break;
+    }
+    // ----- frutas (habilidades V e F) -----
+    case 'passaro': { // faisão de gelo (bico para +Z, asas batendo)
+      const m = std(cor, 0.7, { transparent: true, opacity: 0.88 });
+      add(GEO.esfera, m, 0, 0, 0, 0.32 * tam, 0.3 * tam, 0.6 * tam);
+      add(GEO.esfera, m, 0, 0.18 * tam, 0.45 * tam, 0.2 * tam, 0.2 * tam, 0.24 * tam);
+      add(geoP('bico', () => new THREE.ConeGeometry(0.12, 0.45, 6).rotateX(PI / 2)), m, 0, 0.16 * tam, 0.75 * tam, tam, tam, tam);
+      for (let i = -1; i <= 1; i++) add(geoP('pena', () => new THREE.ConeGeometry(0.08, 0.9, 4).rotateX(-PI / 2)), m, i * 0.12 * tam, 0, -0.78 * tam, tam, tam, tam).rotation.y = i * 0.25;
+      g.userData.asas = [-1, 1].map((l) => {
+        const piv = new THREE.Group(); piv.position.set(l * 0.25 * tam, 0.05 * tam, 0); g.add(piv);
+        const asa = new THREE.Mesh(geoP('asa' + l, () => new THREE.ConeGeometry(0.35, 1.4, 4).rotateZ(-l * PI / 2)), m);
+        asa.scale.set(tam, tam * 0.25, tam); asa.position.x = l * 0.7 * tam; piv.add(asa); return piv;
+      });
+      break;
+    }
+    case 'morcego': { // morcego de sombra
+      const m = new THREE.MeshStandardMaterial({ color: '#1a1024', emissive: cor, emissiveIntensity: 0.6, roughness: 0.6, side: THREE.DoubleSide });
+      add(GEO.esfera, m, 0, 0, 0, 0.16 * tam, 0.14 * tam, 0.22 * tam);
+      for (const l of [-1, 1]) add(GEO.cone, m, l * 0.08 * tam, 0.1 * tam, 0.08 * tam, 0.05 * tam, 0.16 * tam, 0.05 * tam);
+      for (const l of [-1, 1]) add(GEO.esfera, new THREE.MeshBasicMaterial({ color: '#ff3b5c' }), l * 0.06 * tam, 0.04 * tam, 0.2 * tam, 0.03 * tam, 0.03 * tam, 0.02 * tam);
+      g.userData.asas = [-1, 1].map((l) => {
+        const piv = new THREE.Group(); piv.position.x = l * 0.12 * tam; g.add(piv);
+        const asa = new THREE.Mesh(geoP('morc' + l, () => {
+          const f = new THREE.Shape(); f.moveTo(0, 0.12); f.lineTo(0.55, 0.2); f.lineTo(0.45, 0.02); f.lineTo(0.32, -0.08); f.lineTo(0.2, 0); f.lineTo(0.08, -0.1); f.lineTo(0, -0.08);
+          const geo = new THREE.ShapeGeometry(f).rotateX(PI / 2); if (l < 0) geo.scale(-1, 1, 1); return geo;
+        }), m);
+        asa.scale.setScalar(tam); piv.add(asa); return piv;
+      });
+      g.userData.bate = 26; break;
+    }
+    case 'cao': { // cabeça de cão de magma (Cão de Magma)
+      const m = new THREE.MeshStandardMaterial({ color: '#3a1208', emissive: cor, emissiveIntensity: 1.1, roughness: 0.7 });
+      const brasa = std('#ffb040', 1.6);
+      add(GEO.esfera, m, 0, 0, 0, 0.55 * tam, 0.5 * tam, 0.6 * tam);
+      add(GEO.caixa, m, 0, -0.08 * tam, 0.55 * tam, 0.45 * tam, 0.3 * tam, 0.6 * tam);
+      add(GEO.caixa, brasa, 0, -0.26 * tam, 0.6 * tam, 0.4 * tam, 0.08 * tam, 0.5 * tam);
+      add(GEO.esfera, new THREE.MeshBasicMaterial({ color: '#1a0805' }), 0, 0.02 * tam, 0.86 * tam, 0.09 * tam, 0.07 * tam, 0.05 * tam);
+      for (const l of [-1, 1]) {
+        add(GEO.cone, m, l * 0.3 * tam, 0.38 * tam, -0.1 * tam, 0.16 * tam, 0.42 * tam, 0.16 * tam).rotation.z = -l * 0.3;
+        add(GEO.esfera, brasa, l * 0.22 * tam, 0.16 * tam, 0.46 * tam, 0.08 * tam, 0.06 * tam, 0.05 * tam);
+      }
+      break;
+    }
+    case 'baiacu': { // baiacu de veneno, cheio de espinhos (Baiacu Tóxico)
+      const m = new THREE.MeshStandardMaterial({ color: cor, emissive: cor, emissiveIntensity: 0.6, roughness: 0.4, transparent: true, opacity: 0.92 });
+      add(GEO.esfera, m, 0, 0, 0, 0.5 * tam, 0.45 * tam, 0.5 * tam);
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * PI * 2, el = ((i % 3) - 1) * 0.6, d = V(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el));
+        add(GEO.cone, m, d.x * 0.42 * tam, d.y * 0.38 * tam, d.z * 0.42 * tam, 0.07 * tam, 0.3 * tam, 0.07 * tam).quaternion.setFromUnitVectors(V(0, 1, 0), d);
+      }
+      for (const l of [-1, 1]) add(GEO.esfera, new THREE.MeshBasicMaterial({ color: '#ffffff' }), l * 0.2 * tam, 0.15 * tam, 0.42 * tam, 0.09 * tam, 0.09 * tam, 0.06 * tam);
+      break;
     }
     default: // bola de energia
       add(GEO.esfera, matFx(cor, 0.85), 0, 0, 0, 0.5 * tam, 0.5 * tam, 0.5 * tam);

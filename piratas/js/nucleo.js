@@ -50,7 +50,7 @@ export function aparenciaEfetiva(save = S.save) {
 // Poder da tecla Q: da skin equipada ou do corpo (meio gordo → Barrigada)
 export function poderQ() {
   const sk = S.save.equipado.skin && SKINS[S.save.equipado.skin];
-  if (sk) return (sk.poderBuff && S.jog?.estados?.buff ? sk.poderBuff : sk.poder) || null; // no Modo Bennet o Q vira o gancho
+  if (sk) return (sk.poderBuff && S.jog?.estados?.buff && S.jog.estados.buff.fonte !== 'fruta' ? sk.poderBuff : sk.poder) || null; // no Modo Bennet o Q vira o gancho (buff de fruta não conta)
   return PODER_CORPO[S.save.aparencia.corpo] || null;
 }
 // ULT da tecla R (só as skins da turma têm)

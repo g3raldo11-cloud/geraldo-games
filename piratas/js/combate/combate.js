@@ -113,6 +113,13 @@ export function encerrarEstados(e) {
   e.estados = {}; e.contra = null; e.oculto = false;
   for (const nome in es) es[nome].aoFim?.(e, nome);
 }
+// Tira os efeitos ruins (lento, preso, queimando, veneno...) de quem usou o poder
+export function limparEstadosRuins(e) {
+  for (const nome of [...CONTROLE, 'queimar', 'veneno', 'semFruta']) {
+    const s = e.estados[nome];
+    if (s) { delete e.estados[nome]; s.aoFim?.(e, nome); }
+  }
+}
 export function curar(e, n) {
   if (!e.vivo || n <= 0) return;
   const antes = e.vida;
@@ -122,7 +129,7 @@ export function curar(e, n) {
 
 // ---------- Dano ----------
 // info: { de (quem atacou), tipo ('soco','espada','tiro','fruta','fogo'...), dir {x,z},
-//         empurrao, elevar, efeito, roubo, mult, semResistencia, refletivel }
+//         empurrao, elevar, efeito, roubo, mult, semResistencia, refletivel, ignoraDefesa }
 export function causarDano(alvo, dano, info = {}) {
   if (!alvo || !alvo.vivo || alvo.inativo) return 0;
   const es = alvo.estados, de = info.de;
@@ -154,7 +161,8 @@ export function causarDano(alvo, dano, info = {}) {
   if (de?.estados?.mini) d *= 0.7;                     // mogado: pequeno e fraco
   if (de?.estados?.buff?.dano) d *= de.estados.buff.dano; // Modo Bennet / Rage Total
   if (de?.adapta) d *= 1 + 0.2 * de.adapta;              // Rip Duck adaptado
-  if (alvo.defesa) d *= 1 - alvo.defesa;
+  if (alvo.defesa && !info.ignoraDefesa) d *= 1 - alvo.defesa; // a Faca Gama ignora a defesa
+  if (es.buff?.defesa) d *= 1 - es.buff.defesa;                  // Armadura de Biscoito, Corpo Dourado...
   d = Math.max(1, Math.round(d));
   alvo.vida -= d; alvo.ultimoDano = S.t;
   if (!info.semNumero) {

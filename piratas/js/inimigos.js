@@ -5,9 +5,9 @@
 // As ilhas só "acordam" quando o jogador chega perto (desempenho).
 // ============================================================
 import * as THREE from 'three';
-import { S, emitir, ganharBerries, ganharXP, conquistar, salvar } from './nucleo.js';
+import { S, emitir, ganharBerries, ganharXP, conquistar, salvar, aparenciaEfetiva } from './nucleo.js';
 import { construirPersonagem, descartar } from './personagem.js';
-import { criarPato, criarCavalo, criarSoldadoBiscoito, criarNuvemViva, criarBandeira } from './modelos.js';
+import { criarPato, criarCavalo, criarSoldadoBiscoito, criarNuvemViva, criarSolVivo, criarBandeira } from './modelos.js';
 import { animar, giroAcao } from './animacao.js';
 import { carregarTurma, turmaPronta, temTurma, construirTurma } from './turma.js';
 import { SKINS } from '../config/skins.js';
@@ -484,6 +484,20 @@ function animarCavaloChefe(e, dt, t) {
 }
 
 // ---------- Aliados invocados ----------
+// pinta o clone: mistura a cor e deixa meio transparente (flores, sombra, espelho)
+function tingir(obj, cor, escuro) {
+  const c = new THREE.Color(cor);
+  obj.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of [].concat(o.material)) {
+      if (m.color) m.color.lerp(c, escuro ? 0.85 : 0.45);
+      if (m.emissive) { m.emissive.copy(c); m.emissiveIntensity = escuro ? 0.12 : 0.3; }
+      m.transparent = true; m.opacity = escuro ? 0.92 : 0.8; m.needsUpdate = true;
+    }
+  });
+}
+const BRINQUEDO = { tomPele: '#ffd9b0', corCamisa: '#c0392b', corCalca: '#1e3a8a', cabelo: 'curto', corCabelo: '#1a1a1a', rosto: 'serio', chapeu: 'cartola', corChapeu: '#1a1a1a', corSapato: '#1a1a1a' };
+
 export function invocarAliados(p, c) {
   const n = p.qtd || 1, q = c.quem, mult = c.mult;
   for (let i = 0; i < n; i++) {
@@ -492,8 +506,17 @@ export function invocarAliados(p, c) {
     if (p.modelo === 'zumbi') {
       char = construirPersonagem(aparencia({ tomPele: '#86a37a', corCamisa: '#4a4a3a', corCalca: '#3a342a', cabelo: 'careca', rosto: 'bravo', chapeu: 'nenhum', corSapato: '#2a2420' }));
       modelo = char.grupo; altura = 1.8;
+    } else if (p.modelo === 'clone') { // cópia de quem invocou (Hana, Kage, Mira)
+      char = construirPersonagem(q === S.jog ? aparenciaEfetiva() : aparencia({}));
+      if (p.tinta) tingir(char.grupo, p.tinta, p.escuro);
+      modelo = char.grupo; altura = 1.8;
+    } else if (p.modelo === 'brinquedo') { // soldadinho de brinquedo (Hobi)
+      char = construirPersonagem(aparencia(BRINQUEDO));
+      modelo = char.grupo; altura = 1.8;
     } else if (p.modelo === 'nuvem') { modelo = criarNuvemViva(); voa = true; altura = 2.8; }
+    else if (p.modelo === 'sol') { modelo = criarSolVivo(); voa = true; altura = 3; }
     else modelo = criarSoldadoBiscoito();
+    if (char) modelo.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     const esc = p.escala || 1;
     modelo.scale.setScalar(esc);
     S.cena.add(modelo);
@@ -523,16 +546,20 @@ function atualizarAliado(al, dt, i) {
   const j = S.jog;
   const alvo = maisProximo('jogador', j.x, j.z, 26);
   let vel = 0;
-  const alcance = al.modeloTipo === 'nuvem' ? 16 : 2.2 * (al.escala || 1);
+  const alcance = al.voa ? 16 : 2.2 * (al.escala || 1);
   if (alvo && podeMover(al)) {
     const d = dist(al, alvo);
     if (d > alcance) vel = moverAliado(al, alvo.x, alvo.z, 6.5, dt);
     else al.rot = Math.atan2(alvo.x - al.x, alvo.z - al.z);
     if (d <= alcance + 0.5 && al.recarga <= 0) {
-      al.recarga = al.modeloTipo === 'nuvem' ? 1.4 : 1.0;
+      al.recarga = al.voa ? 1.4 : 1.0;
       if (al.modeloTipo === 'nuvem') {
         const o = V(al.x, al.y + al.altura * 0.8, al.z), p = V(alvo.x, alvo.y + alvo.altura * 0.5, alvo.z);
         fx.feixe(o, p, '#ffe14d', 0.1, 0.18); causarDano(alvo, al.danoBase, { de: j, tipo: 'poder', efeito: { paralisar: 0.3 } });
+      } else if (al.modeloTipo === 'sol') { // Prometeu: rajada de fogo que queima
+        const o = V(al.x, al.y + al.altura * 0.8, al.z), p = V(alvo.x, alvo.y + alvo.altura * 0.5, alvo.z);
+        fx.feixe(o, p, '#ff7a1a', 0.22, 0.25); fx.explosao(p, 1.6, '#ff7a1a');
+        causarDano(alvo, al.danoBase, { de: j, tipo: 'poder', efeito: { queimar: [3, al.danoBase * 0.2] } });
       } else {
         acao(al, 'soco', 0.4, { lado: 'E' });
         agendar(0.15, () => { if (al.vivo && alvo.vivo && dist(al, alvo) < alcance + 1) causarDano(alvo, al.danoBase, { de: j, tipo: 'soco', empurrao: 3 }); });
@@ -553,9 +580,11 @@ function atualizarAliado(al, dt, i) {
   if (al.char) {
     al.st.acao = al.acao;
     animar(al.char, al.st, S.t, dt);
-    if (!al.acao) { al.char.partes.bracoE.rotation.x = al.char.partes.bracoD.rotation.x = -1.4; } // braços de zumbi
-  } else if (al.modeloTipo === 'nuvem') {
-    g.userData.corpo.position.y = 2.2 + Math.sin(S.t * 2 + i) * 0.2;
+    if (!al.acao && al.modeloTipo === 'zumbi') { al.char.partes.bracoE.rotation.x = al.char.partes.bracoD.rotation.x = -1.4; } // braços de zumbi
+  } else if (al.voa) { // nuvem e sol flutuam
+    g.userData.corpo.position.y = (al.modeloTipo === 'sol' ? 2.4 : 2.2) + Math.sin(S.t * 2 + i) * 0.2;
+    if (g.userData.raios) g.userData.raios.rotation.z += dt * 1.5;
+    if (al.modeloTipo === 'sol' && Math.random() < dt * 12) fx.brilho(V(al.x, al.y + 2.4, al.z), '#ffb040', 1, { espalhar: 0.6, vel: [0, 2.5, 0], vida: 0.5, tam: [0.5, 0.05], cor2: '#ff2a00' });
   } else { // biscoito: balança ao andar
     al.st.fase += al.st.vel * dt * 2;
     g.rotation.z = Math.sin(al.st.fase) * 0.12 * Math.min(1, al.st.vel / 3);

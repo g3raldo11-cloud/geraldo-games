@@ -256,6 +256,29 @@ export function criarNuvemViva() {
   return raiz;
 }
 
+// ---------- Sol vivo (Prometeu, da Soru Soru) ----------
+export function criarSolVivo() {
+  const g = new THREE.Group();
+  const fogo = new THREE.MeshStandardMaterial({ color: '#ffb020', emissive: '#ff7a00', emissiveIntensity: 1.5, roughness: 0.5 });
+  const chama = new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#ff5a00', emissiveIntensity: 1.8, roughness: 0.5, transparent: true, opacity: 0.9 });
+  peca(g, new THREE.SphereGeometry(0.6, 22, 16), fogo, 0, 0, 0, false);
+  const raios = new THREE.Group(); g.add(raios);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * PI * 2;
+    const c = peca(raios, new THREE.ConeGeometry(0.15, 0.55, 6), chama, Math.cos(a) * 0.68, Math.sin(a) * 0.68, -0.05, false);
+    c.rotation.z = a - PI / 2;
+  }
+  for (const l of [-1, 1]) {
+    peca(g, new THREE.SphereGeometry(0.09, 10, 8), mat('#2a1208'), l * 0.2, 0.1, 0.53, false);
+    peca(g, new THREE.SphereGeometry(0.035, 8, 6), mat('#ffffff'), l * 0.18, 0.13, 0.61, false);
+  }
+  peca(g, new THREE.TorusGeometry(0.16, 0.03, 6, 14, PI), mat('#2a1208'), 0, -0.12, 0.54, false).rotation.z = PI;
+  g.position.y = 2.4;
+  const raiz = new THREE.Group(); raiz.add(g);
+  raiz.userData.corpo = g; raiz.userData.raios = raios;
+  return raiz;
+}
+
 // ---------- Fênix azul (transformação) ----------
 export function criarFenix() {
   const g = new THREE.Group();

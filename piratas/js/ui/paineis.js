@@ -188,7 +188,7 @@ function irPara(x, z, idIlha) {
 function htmlFrutas() {
   const atual = frutaAtual(), sv = S.save;
   let h = `<div class="pj-topo"><span>Seus Berries: <b>฿ ${fmt(sv.berries)}</b></span><span>Sua fruta: <b>${atual ? esc(atual.nome) : 'nenhuma'}</b></span></div>
-    <p class="pj-aviso">⚠️ Só dá para ter <b>1 fruta</b> por vez, e quem come fruta <b>não sabe mais nadar</b>. Os poderes ficam nas teclas <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd>.</p>`;
+    <p class="pj-aviso">⚠️ Só dá para ter <b>1 fruta</b> por vez, e quem come fruta <b>não sabe mais nadar</b>. Cada fruta tem <b>5 poderes</b>, nas teclas <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>V</kbd> <kbd>F</kbd>.</p>`;
   if (msgLoja) h += `<p class="pj-msg">${esc(msgLoja)}</p>`;
   for (const [rar, info] of Object.entries(RARIDADES)) {
     const lista = FRUTAS.filter((f) => f.raridade === rar);
@@ -205,7 +205,7 @@ function htmlFrutas() {
       h += `<div class="carta" style="--cor:${f.cor}">
         <div class="carta-topo"><span class="bola"></span><div><b>${esc(f.nome)}</b><small>${esc(f.apelido)} · <span style="color:${info.cor};font-weight:800">${info.nome}</span></small></div></div>
         <p>${esc(f.desc)}</p>
-        <ul>${f.poderes.map((p, i) => `<li><kbd>${'ZXC'[i]}</kbd> ${esc(p.nome)} <small>(${p.recarga}s)</small></li>`).join('')}</ul>
+        <ul>${f.poderes.map((p, i) => `<li><kbd>${'ZXCVF'[i]}</kbd> ${esc(p.nome)} <small>(${p.recarga}s)</small></li>`).join('')}</ul>
         <div class="carta-acao">${acao}</div>
       </div>`;
     }
@@ -332,7 +332,7 @@ function htmlInventario() {
       h += `<div class="carta fruta-inv" style="--cor:${f.cor}">
         <div class="carta-topo"><span class="bola"></span><div><b>${esc(f.nome)}</b><small>${esc(f.apelido)} · <span style="color:${r.cor};font-weight:800">${r.nome}</span></small></div></div>
         <p>${esc(f.desc)}</p>
-        <ul>${f.poderes.map((p, i) => `<li><kbd>${'ZXC'[i]}</kbd> <b>${esc(p.nome)}</b> <small>(recarga ${p.recarga}s)</small></li>`).join('')}</ul>
+        <ul>${f.poderes.map((p, i) => `<li><kbd>${'ZXCVF'[i]}</kbd> <b>${esc(p.nome)}</b> <small>(recarga ${p.recarga}s)</small></li>`).join('')}</ul>
         ${f.passivo?.imuneEspada ? '<p>🛡️ Passivo: imune a dano de espada.</p>' : ''}
         <p class="pj-nota">🫧 Lembre-se: quem come fruta afunda no mar.</p>
       </div>`;

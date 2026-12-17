@@ -138,7 +138,7 @@ function listaSlots() {
   else c = a ? { nome: a.nome, icone: a.icone } : { nome: 'Socos', icone: '👊' };
   out.push({ k: 'clique', tecla: S.toque ? '' : 'Clique', ...c });
   const fr = fruta();
-  if (fr) fr.poderes.forEach((p, i) => out.push({ k: 'zxc'[i], tecla: 'ZXC'[i], nome: p.nome, icone: ICONE_TIPO[p.tipo] || '✨', cor: fr.cor }));
+  if (fr) fr.poderes.forEach((p, i) => out.push({ k: 'zxcvf'[i], tecla: 'ZXCVF'[i], nome: p.nome, icone: p.icone || ICONE_TIPO[p.tipo] || '✨', cor: fr.cor }));
   const q = poderQ();
   if (q) out.push({ k: 'q', tecla: 'Q', nome: q.nome, icone: ICONE_TIPO[q.tipo] || '⭐', cor: q.cor });
   const r = poderR(); // ULT da skin da turma
@@ -209,7 +209,7 @@ export function atualizarHud(dt) {
       s.cd.style.height = `${Math.min(100, (resta / max) * 100)}%`;
       s.txt.textContent = resta > 0.3 && max > 0.9 ? (resta < 10 ? resta.toFixed(1) : Math.ceil(resta)) : '';
     }
-    const bloq = ('zxc'.includes(k) && semFruta) || ('zxcqr'.includes(k) && mudo) || (k === 'h' && !!j.barco);
+    const bloq = ('zxcvf'.includes(k) && semFruta) || ('zxcvfqr'.includes(k) && mudo) || (k === 'h' && !!j.barco);
     if (bloq !== s.bloq) { s.bloq = bloq; s.d.classList.toggle('bloq', bloq); }
   }
   // chefe

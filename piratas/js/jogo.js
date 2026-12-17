@@ -33,7 +33,8 @@ const TEMPO_RENASCER = 3;
 // (teleguiado + mira com antecipação ajudam a acertar navios em movimento)
 const CANHAO = { nome: 'Canhão', tipo: 'projetil', forma: 'bola', cor: '#3a3a3a', tam: 0.75, vel: 60, dano: 40, alcance: 95, explode: 3.2, teleguiado: 2.5, anim: 'lancar' };
 const FALAS_PROVOCAR = ['Vem, vem!', 'É só isso?', 'GOAT!', '44!', 'Tá com medo?'];
-const TECLAS = { KeyZ: 'z', KeyX: 'x', KeyC: 'c', KeyQ: 'q', KeyR: 'r', KeyT: 't', KeyH: 'h', KeyE: 'e', KeyV: 'v', KeyI: 'i', KeyK: 'k', KeyM: 'm' };
+// poderes da fruta: Z X C V F · câmera: P · voando, Ctrl ou G desce
+const TECLAS = { KeyZ: 'z', KeyX: 'x', KeyC: 'c', KeyV: 'v', KeyF: 'f', KeyQ: 'q', KeyR: 'r', KeyT: 't', KeyH: 'h', KeyE: 'e', KeyP: 'p', KeyI: 'i', KeyK: 'k', KeyM: 'm' };
 
 let criado = false;
 
@@ -128,7 +129,7 @@ function criar() {
     else if (slot === 'veiculo') { if (S.save.equipado.veiculo !== 'cavalo') desmontar(); }
     else reconstruirPersonagem();
   });
-  ouvir('fruta', () => { if (S.jog.forma) acabarForma(true); aplicarFruta(); for (const k of 'zxc') S.recargas[k] = 0; });
+  ouvir('fruta', () => { if (S.jog.forma) acabarForma(true); aplicarFruta(); for (const k of 'zxcvf') S.recargas[k] = 0; });
   ouvir('nivel', (n) => {
     const j = S.jog;
     j.vidaMax = JOGADOR.vidaMax(n); j.vida = j.vidaMax;
@@ -189,13 +190,13 @@ function usarTecla(k, apertou) {
   if (k === 'clique') { S.atacando = apertou && S.rodando && !S.pausado && !S.painel; if (S.atacando) atacarClique(); return; }
   if (!apertou || S.pausado || S.painel) return;
   switch (k) {
-    case 'z': case 'x': case 'c': usarFruta('zxc'.indexOf(k)); break;
+    case 'z': case 'x': case 'c': case 'v': case 'f': usarFruta('zxcvf'.indexOf(k)); break;
     case 'q': usarQ(); break;
     case 'r': usarR(); break;
     case 't': provocar(); break;
     case 'h': if (S.jog.vivo) alternarCavalo(); break;
     case 'e': interagir(); break;
-    case 'v': trocarCamera(); break;
+    case 'p': trocarCamera(); break;
     case 'i': abrir('inventario'); break;
     case 'k': abrir('conquistas'); break;
     case 'm': abrir('mapa'); break;
@@ -385,9 +386,8 @@ function usarFruta(i) {
   if (j.estados.semFruta) { toast('Seus poderes estão bloqueados!'); return; }
   if (j.estados.mudo) { toast('Você está MUTADO: sem poderes por alguns segundos!'); return; }
   if (j.estados.brinquedo) return;
-  const k = 'zxc'[i];
-  if ((S.recargas[k] || 0) > 0) return;
-  const p = f.poderes[i];
+  const k = 'zxcvf'[i], p = f.poderes[i];
+  if (!p || (S.recargas[k] || 0) > 0) return;
   if (j.montado) desmontar();
   usarPoder(p, j, S.mira, 'fruta');
   S.recargas[k] = S.recargasMax[k] = p.recarga || 5;
@@ -615,7 +615,7 @@ function atualizarJogador(dt) {
     const teto = j.estados.voo ? piso + (j.estados.voo.valor || 6) : piso + 90;
     let vy = 0;
     if (pular) vy += 9;
-    if (tecla('ControlLeft', 'ControlRight', 'KeyF') && livre) vy -= 9;
+    if (tecla('ControlLeft', 'ControlRight', 'KeyG') && livre) vy -= 9;
     // anda para onde a câmera olha (com uma folga para voar reto)
     if (f > 0.3 && livre && Math.abs(S.pitch) > 0.22) vy += Math.sin(S.pitch - Math.sign(S.pitch) * 0.22) * vel * 1.2;
     j.y = Math.min(teto, Math.max(piso, j.y + vy * dt));

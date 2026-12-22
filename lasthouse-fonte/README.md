@@ -1,0 +1,90 @@
+# LAST HOUSE ONLINE
+
+Jogo de terror em primeira pessoa, no navegador. Uma live. Uma noite. Das 21:30 às 6:00.
+
+Você é o Pablo (o streamer **B3NNY**). Ele faz live a madrugada inteira, conversando com o chat,
+enquanto coisas estranhas aparecem pela casa. O chat vê tudo pela webcam e avisa, mas nem todo
+mundo no chat fala a verdade.
+
+> **Aviso:** o jogo tem sustos repentinos, luzes piscando, sons altos e distorcidos e fala de saúde
+> mental (alucinações, tratamento com psicóloga e remédio). No jogo, o tratamento ajuda o Pablo.
+> A tela inicial tem a opção **Reduzir flashes e luzes piscando**, legendas e volume. O som passa por
+> um limitador para não machucar o ouvido.
+>
+> Se você estiver passando por um momento difícil, converse com alguém: **CVV, ligue 188** (grátis, 24 horas) ou **cvv.org.br**.
+
+## Onde jogar
+
+- Site: <https://g3raldo11-cloud.github.io/geraldo-games/lasthouse/>
+- No Claude: o artefato "LAST HOUSE ONLINE" (o chat com IA funciona sem configurar nada).
+
+## Controles
+
+| Tecla | O que faz |
+|---|---|
+| Mouse | olha |
+| Clique | interage (portas, interruptores, objetos, telas do PC) |
+| WASD | anda (de pé) |
+| Shift | corre |
+| E | vira a cadeira para o PC |
+| Q | toma o remédio (está na mesa do PC) |
+| Enter (no PC) | escreve no chat |
+| M | liga o microfone |
+| Botão direito | aproxima / sai do PC |
+| Esc | pausa |
+
+## O que acontece na noite
+
+- **Bennet**: aparece na janela, no canto do quarto ou atrás da cadeira. O chat avisa onde.
+- **Neex**: o entregador de pizza que bate na porta. Dá para acalmar ou fugir.
+- **Geraldo**: esconde-esconde pela casa; ele se esconde dentro e atrás dos móveis.
+- **Stef**: conversa no chat, faz perguntas e depois vem jogar minijogos no PC.
+- **Cavalo**: a cabeça sai da privada; empurre de volta apertando as teclas certas, e não atenda a ligação dele.
+- **Dollzita** (semissecreta): só aparece para quem abre o **ROBLOXO** no PC. Você tem 15 segundos para sair do labirinto.
+- **Rip Duck** (secreto): mora no **CLIPES DA LIVE**, a rede social do PC. Converse com ele.
+
+## Finais
+
+São três: **normal**, **verdadeiro** e **secreto**. A tela final mostra quantos você já descobriu
+(fica salvo no navegador).
+
+## Modo teste
+
+Marque **Modo teste** na tela inicial:
+
+- **1** Bennet · **2** Neex · **3** Geraldo · **4** Stef · **5** Cavalo · **6** Dollzita · **7** Rip Duck
+- **Shift + número** pula direto para a parte perigosa
+- **8** vai para as 6:00 (**Shift+8**: final verdadeiro)
+- **T** adianta 30 minutos · **0** relógio 10× mais rápido
+
+Uma hora do jogo dura 2 minutos de verdade.
+
+## Chat com IA
+
+O chat da live pode responder qualquer assunto usando o Claude, da Anthropic. Sem IA, o chat usa
+mais de 300 respostas prontas.
+
+- **No Claude:** não precisa configurar nada.
+- **No site:** a chave da API fica numa função de servidor (Cloudflare Worker), nunca no código do site.
+  Veja [servidor/README.md](servidor/README.md).
+
+## Como rodar e gerar o site
+
+Precisa do Node 20 ou mais novo.
+
+```bash
+cd lasthouse-fonte
+npm install
+npm run dev
+```
+
+O `npm run build` gera o site na pasta `../lasthouse`.
+
+## Créditos
+
+- Móveis e objetos 3D: Poly Haven (CC0). Texturas: ambientCG (CC0).
+- Personagens: Blender com MPFB / MakeHuman (CC0). Moletom do Pablo: "elvs_hooded_sweat_jacket1", de Elvaerwyn (CC-BY).
+- O Bennet foi modelado a partir do desenho do criador do jogo. A cabeça do Cavalo e o clipe do Rip Duck são arquivos do criador do jogo.
+- ROBLOXO e Dollzita foram feitos para este jogo. O ROBLOXO é uma paródia inventada, sem marca nem som de nenhum jogo de verdade.
+- Vozes: Piper TTS (voz pt_BR "faber"). Sons e música: sintetizados pelo próprio jogo.
+- Feito com Three.js, TypeScript e Vite.

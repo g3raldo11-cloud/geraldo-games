@@ -42,6 +42,8 @@ const CREDITOS = `
 Moletom do Pablo: “elvs_hooded_sweat_jacket1”, de Elvaerwyn (comunidade MakeHuman, CC-BY).
 O Bennet foi modelado a partir do desenho do criador do jogo.</p>
 <p><b>Vozes:</b> geradas com o Piper TTS (voz pt_BR “faber”).</p>
+<p><b>Cabeça do Cavalo e clipe do Rip Duck:</b> arquivos enviados pelo criador do jogo (a cabeça foi cortada e ajustada no Blender).</p>
+<p><b>ROBLOXO e Dollzita:</b> feitos para este jogo. O ROBLOXO é uma paródia inventada, sem marca nem som de nenhum jogo de verdade.</p>
 <p><b>Sons e música:</b> sintetizados pelo próprio jogo.</p>
 <p><b>Feito com</b> Three.js, TypeScript e Vite.</p>
 <p>Se você estiver passando por um momento difícil, converse com alguém: <b>CVV — ligue 188</b> (grátis, 24 horas) ou <b>cvv.org.br</b>.</p>`;

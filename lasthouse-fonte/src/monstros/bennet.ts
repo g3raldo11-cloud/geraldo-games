@@ -199,6 +199,16 @@ export class Bennet {
     this.ancora = new THREE.Vector3(CADEIRA_POS.x + 0.36, 1.36, CADEIRA_POS.z + 0.24);
   }
 
+  // luz no rosto dele (nos finais)
+  realcar(v: number): void { this.luzAlvo = v; }
+
+  // final normal: na gravação, debruçado ao lado da cabeça do Pablo, com o rosto iluminado pela tela
+  mostrarNaGravacao(): void {
+    this.mostrarAtras();
+    this.ancora = new THREE.Vector3(CADEIRA_POS.x + 0.5, 1.32, CADEIRA_POS.z + 0.2);
+    this.luzAlvo = 1.8;
+  }
+
   // jumpscare: a cara dele colada na câmera, a "dist" metros
   mostrarSusto(camera: THREE.Camera, dist: number): void {
     const f = camera.getWorldDirection(this.vTmp);

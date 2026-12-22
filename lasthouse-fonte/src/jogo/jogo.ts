@@ -39,10 +39,14 @@ import type { Robloxo } from '../pc/robloxo';
 import type { DollzitaCabeca } from '../monstros/dollzita';
 import { EventoStef } from '../eventos/stef';
 import { painel, el } from '../ui/hud';
+import { CenaFinal } from './finais';
 import { Aleatorio, anguloDif, clamp, formatarHora, lerp, suave, amortecer } from '../util';
 
 // A noite: relógio, remédio, o diretor dos sustos (um ataque mortal por vez, com respiro),
 // as falas do Pablo, o amanhecer e a derrota.
+
+// falas que ainda tocam depois que a noite acabou (nos finais)
+const FALAS_DO_FIM = new Set(['p_amanheceu', 'p_gravacao', 'p_ja_fui', 'p_encerrar']);
 
 export const FALAS: Record<string, string> = {
   p_abertura: 'e aí, chat. boa noite. mais uma live até amanhecer.',
@@ -188,6 +192,7 @@ export class Jogo {
   private proxFalaSolta = 45;
   private ultimaFalaComigo = -999;
   private ditas = new Set<string>();
+  final!: CenaFinal;
   private horaAnunciada = 21;
   // som ambiente
   private musica: Som | null = null;
@@ -260,6 +265,8 @@ export class Jogo {
     p.neex.chao = p.mundo.chao;
     p.neex.enxerga = (a, b) => p.mundo.enxerga(a, b);
     // o Cavalo vem primeiro: no QTE e com o celular tocando, as teclas são dele
+    this.final = new CenaFinal(this);
+    this.p.cena.add(this.final.pizza);
     this.eventos = [new EventoCavalo(this), new EventoDollzita(this), new EventoRipDuck(this), new EventoNeex(this), new EventoGeraldo(this), new EventoStef(this)];
     pc.aoAbrir = (oque) => this.abriuNoPC(oque);
     p.chat.contexto = () => ({ hora: formatarHora(this.minuto), evento: this.descreverEvento(), stef: p.chat.stefAtiva, aliado: p.chat.aliadoRipDuck });
@@ -302,6 +309,7 @@ export class Jogo {
     this.aguentou = 0;
     this.horaAnunciada = 21;
     this.ditas.clear();
+    this.final.reiniciar();
     this.filaFalas = [];
     this.falando?.parar(0.1);
     this.falando = null;
@@ -430,6 +438,15 @@ export class Jogo {
       const ev = this.eventos.find((e) => e.nome === porTecla[k]);
       if (ev) { ev.forcar(shift); hud.aviso(`Modo teste: ${ev.nome}${shift ? ' (parte perigosa)' : ''}`, 1.5); }
     } else if (k === 't') { this.minuto = Math.min(FIM_MIN, this.minuto + 30); hud.aviso('Modo teste: +30 minutos', 1.5); }
+    else if (k === '8') {
+      // pula para 5:59 (Shift: com o Neex calmo e a Dollzita vencida, para ver o final verdadeiro)
+      if (shift) { this.historia.neexCalmo = true; this.historia.dollzitaVencida = true; }
+      for (const ev of this.eventos) ev.encerrar();
+      if (this.ataqueAtivo) this.ataqueAtivo = null;
+      this.p.bennet.sumir();
+      this.minuto = FIM_MIN - 0.6;
+      hud.aviso(`Modo teste: indo para as 6:00 (${shift ? 'final verdadeiro' : 'final normal'})`, 2);
+    }
     else if (k === '0') { this.velocidade = this.velocidade === 1 ? 10 : 1; hud.aviso(`Modo teste: relógio ${this.velocidade}×`, 1.5); }
   }
 
@@ -471,7 +488,7 @@ export class Jogo {
   // ---------- falas do Pablo ----------
   falar(id: string, prio = false, atraso = 0): void {
     if (atraso > 0) { window.setTimeout(() => this.falar(id, prio), atraso * 1000); return; }
-    if (this.fim !== 'nao' && id !== 'p_amanheceu') return;
+    if (this.fim !== 'nao' && !FALAS_DO_FIM.has(id)) return;
     if (prio) { this.filaFalas = this.filaFalas.filter((f) => f.prio); this.filaFalas.unshift({ id, prio }); if (this.falando) this.falando.parar(0.15); this.falando = null; }
     else if (this.filaFalas.length < 2) this.filaFalas.push({ id, prio });
   }
@@ -972,7 +989,7 @@ export class Jogo {
     painel('derrota', true);
   }
 
-  private estatisticas(): string {
+  estatisticas(): string {
     return `Chegou até: <b>${formatarHora(this.minuto)}</b><br>Visitas do Bennet que você aguentou: <b>${this.aguentou}</b> de ${this.visitas}<br>Remédio tomado: <b>${this.doses}</b> ${this.doses === 1 ? 'vez' : 'vezes'}`;
   }
 
@@ -997,12 +1014,8 @@ export class Jogo {
     this.p.explosao.atualizar(dt);
     if (this.tFim > 5.5 && !this.ditas.has('painel_fim')) {
       this.ditas.add('painel_fim');
-      el('fim-titulo').textContent = 'FINAL SECRETO';
-      el('fim-texto').textContent = `${formatarHora(this.minuto)}. O PC explodiu e a live caiu no meio da madrugada. O ripduck_clips não aceita crítica. Ninguém viu o resto da noite.`;
-      el('fim-stats').innerHTML = this.estatisticas();
-      this.rodando = false;
-      document.exitPointerLock();
-      painel('fim', true);
+      this.final.mostrarPainel('FINAL SECRETO', 'O PC explodiu e a live caiu no meio da madrugada. O ripduck_clips não aceita crítica. Ninguém viu o resto da noite.',
+        'Quando o ripduck_clips perguntar se você gostou, pense bem na resposta.');
     }
   }
 
@@ -1025,26 +1038,13 @@ export class Jogo {
     this.p.pc.uniforms.falha.value = 0;
     hud.hora('06:00');
     this.filaFalas = [];
-    this.falar('p_amanheceu', true, 2.5);
-    chat.tensao = 'calmo';
-    chat.grupo('amanheceu', 8, 0.5, 10);
-    chat.fixo('certo', 'acabou. vc conseguiu. vai descansar.', 3);
-    chat.fixo('fa', '...amanhã ele volta', 7);
+    void chat;
+    this.final.comecar(this.historia.neexCalmo && this.historia.dollzitaVencida ? 'verdadeiro' : 'normal');
   }
 
   private atualizarAmanhecer(dt: number): void {
-    const { luzes } = this.p;
     this.tFim += dt;
-    luzes.amanhecer = suave(0, 9, this.tFim);
-    if (this.tFim > 13 && !this.ditas.has('painel_fim')) {
-      this.ditas.add('painel_fim');
-      el('fim-titulo').textContent = '6:00';
-      el('fim-texto').textContent = '6:00. O sol nasceu e a live acabou. Você aguentou a noite inteira, e o chat viu tudo.';
-      el('fim-stats').innerHTML = this.estatisticas();
-      this.rodando = false;
-      document.exitPointerLock();
-      painel('fim', true);
-    }
+    this.final.atualizar(dt);
   }
 
   // ---------- quadro ----------
@@ -1162,7 +1162,7 @@ export class Jogo {
     hud.atualizar(dt);
     P.chatHud.atualizar(dt, this.rodando && this.fim === 'nao' && jogador.modo !== 'pc', chat.espectadores, pc.aoVivo);
     if (opcoes.modoTeste) {
-      hud.teste(`${formatarHora(this.minuto)}  relógio ${this.velocidade}×  ataque: ${this.ataqueAtivo ?? '-'}\nBennet: ${bennet.fase}${bennet.fase === 'ausente' ? `  próxima em ${Math.max(0, Math.round(this.proxVisita - this.t))} s` : ''}\n${this.eventos.map((e) => e.estado()).join('\n')}\nremédio: ${this.medicado() ? 'ativo' : 'não'}  modo: ${jogador.modo}  lugar: ${zonaJog}\n1 Bennet · 2-7 outros (shift = perigo) · T +30min · 0 rápido`);
+      hud.teste(`${formatarHora(this.minuto)}  relógio ${this.velocidade}×  ataque: ${this.ataqueAtivo ?? '-'}\nBennet: ${bennet.fase}${bennet.fase === 'ausente' ? `  próxima em ${Math.max(0, Math.round(this.proxVisita - this.t))} s` : ''}\n${this.eventos.map((e) => e.estado()).join('\n')}\nremédio: ${this.medicado() ? 'ativo' : 'não'}  modo: ${jogador.modo}  lugar: ${zonaJog}\n1 Bennet · 2-7 outros (shift = perigo) · 8 fim (shift = verdadeiro) · T +30min · 0 rápido`);
     } else hud.teste(null);
     void CADEIRA_POS;
   }

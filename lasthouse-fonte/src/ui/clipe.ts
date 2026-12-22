@@ -21,7 +21,7 @@ export class TelaClipe {
       this.video.appendChild(s);
     }
     this.video.loop = true;
-    this.video.preload = 'auto';
+    this.video.preload = 'none'; // só baixa quando o ripduck_clips promete o clipe
     this.video.playsInline = true;
     const topo = document.createElement('div');
     topo.className = 'clipe-topo';
@@ -34,7 +34,13 @@ export class TelaClipe {
     document.getElementById('hud')!.appendChild(this.raiz);
   }
 
+  // começa a baixar o vídeo (chamado quando ele promete mandar o clipe)
+  preparar(): void {
+    if (this.video.preload !== 'auto') { this.video.preload = 'auto'; this.video.load(); }
+  }
+
   abrir(segundos: number): void {
+    this.preparar();
     this.ativo = true;
     this.restante = segundos;
     this.raiz.classList.remove('escondido');

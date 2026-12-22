@@ -152,6 +152,7 @@ export class Computador {
   private tempo = 0;
   minuto = 21 * 60 + 30;
   tituloLive = 'MADRUGADA ATÉ AS 6 | conversando com vcs 💬';
+  rotuloLive: string | null = null; // troca o "AO VIVO" (ex.: "▶ GRAVAÇÃO")
   tituloAlerta = false;
   aoVivo = true;
   digitando = false;
@@ -478,10 +479,10 @@ export class Computador {
     c.fillRect(0, 30, W, H - 70);
     // cabeçalho
     const pisca = Math.floor(this.tempo * 2) % 2 === 0;
-    c.fillStyle = this.aoVivo ? '#e03131' : '#495057';
+    c.fillStyle = this.rotuloLive ? '#1971c2' : this.aoVivo ? '#e03131' : '#495057';
     c.beginPath(); c.roundRect(16, 42, 104, 30, 6); c.fill();
-    c.fillStyle = '#fff'; c.font = `bold 18px ${UI}`;
-    c.fillText(this.aoVivo ? (pisca ? '● AO VIVO' : '   AO VIVO') : 'OFFLINE', 26, 64);
+    c.fillStyle = '#fff'; c.font = `bold ${this.rotuloLive ? 15 : 18}px ${UI}`;
+    c.fillText(this.rotuloLive ?? (this.aoVivo ? (pisca ? '● AO VIVO' : '   AO VIVO') : 'OFFLINE'), 26, 63);
     c.font = this.tituloAlerta ? 'bold 21px "Courier New", monospace' : `19px ${UI}`;
     c.fillStyle = this.tituloAlerta ? '#ff4d4d' : '#eef1f6';
     c.fillText(this.tituloLive, 134, 64);

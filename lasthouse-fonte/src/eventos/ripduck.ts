@@ -80,6 +80,7 @@ export class EventoRipDuck implements Evento {
           this.fase = 'esperando';
           this.alvoMinuto = j.minuto + MINUTOS_ESPERA;
           this.pato('vou mandar a qualquer hora', 1.8);
+          j.p.clipe.preparar();
           j.p.chat.postar(j.p.chat.qualquerNick(), 'vc pediu clipe pro ripduck?? KKKKK', 'normal', 6);
         } else if (nao) {
           this.fase = 'nada';
@@ -259,6 +260,7 @@ export class EventoRipDuck implements Evento {
     if (jogador.modo !== 'pc') { if (jogador.modo !== 'sentado') jogador.sentar(); jogador.entrarNoPC(); }
     this.fase = 'notificou';
     this.novoClipe = true;
+    j.p.clipe.preparar();
     pc.abrir('clipes');
     if (shift) this.assistir();
     else {

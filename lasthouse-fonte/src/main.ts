@@ -8,6 +8,7 @@ import { montarFora, enfeitarFloresta, alturaTerreno } from './mundo/fora';
 import { montarCasa, zonaDe } from './mundo/casa';
 import { Navegacao } from './jogo/navegacao';
 import { Neex } from './monstros/neex';
+import { Geraldo } from './monstros/geraldo';
 import { Poeira } from './mundo/poeira';
 import { Humano } from './personagens/humano';
 import { Pablo } from './jogo/pablo';
@@ -103,21 +104,25 @@ async function principal(): Promise<void> {
   cena.add(jogador.camera);
 
   textoCarga.textContent = 'chamando o Pablo...';
-  const [hPablo, hBennet, hNeex] = await Promise.all([
+  const [hPablo, hBennet, hNeex, hGeraldo] = await Promise.all([
     Humano.carregar('personagens/pablo.glb', { camada: 1 }),
     Humano.carregar('personagens/bennet.glb', { camada: 0, rugosidadePele: 0.62 }),
     Humano.carregar('personagens/neex.glb', { camada: 0 }),
+    Humano.carregar('personagens/geraldo.glb', { camada: 0 }),
   ]);
   // olhos do Bennet: buracos pretos, sem brilho
   const olhoPreto = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.9, metalness: 0 });
   hBennet.raiz.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.name.startsWith('olhos')) (o as THREE.Mesh).material = olhoPreto; });
-  cena.add(hPablo.raiz, hBennet.raiz, hNeex.raiz);
+  cena.add(hPablo.raiz, hBennet.raiz, hNeex.raiz, hGeraldo.raiz);
 
   const audio = new MotorAudio();
   const pablo = new Pablo(hPablo);
   const bennet = new Bennet(hBennet, audio);
   const neex = new Neex(hNeex, audio);
   neex.adicionarLuz(cena);
+  const geraldo = new Geraldo(hGeraldo, audio);
+  geraldo.adicionarLuz(cena);
+  mundo.circulos.push(geraldo.colisor);
   const chat = new Chat();
   const webcam = new Webcam(preset);
   const pc = new Computador(chat, webcam.rt.texture, new THREE.Vector2(preset.webcamW, preset.webcamH));
@@ -157,7 +162,7 @@ async function principal(): Promise<void> {
   hud.reduzirFlashes = opcoes.reduzirFlashes;
   hud.legendasLigadas = opcoes.legendas;
 
-  const jogo = new Jogo({ rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, voz, opcoes, casa, mundo, nav, neex, lanterna });
+  const jogo = new Jogo({ rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, voz, opcoes, casa, mundo, nav, neex, geraldo, lanterna });
   voz.aoFinal = (t) => { if (jogo.rodando && jogo.fim === 'nao') chat.jogadorEscreveu(t, true); };
   voz.aoMudar = () => { if (voz.estado === 'ouvindo') querMic = true; atualizarMic(); };
   // primeiro quadro (compila os shaders antes do jogador começar)
@@ -266,7 +271,7 @@ async function principal(): Promise<void> {
   };
   quadro();
   // para testes automáticos
-  (window as unknown as Record<string, unknown>).__lho = { teste, jogo, jogador, bennet, pablo, pc, chat, audio, hud, quarto, luzes, rend, cena, webcam, casa, mundo, neex, nav, fora, lanterna };
+  (window as unknown as Record<string, unknown>).__lho = { teste, jogo, jogador, bennet, pablo, pc, chat, audio, hud, quarto, luzes, rend, cena, webcam, casa, mundo, neex, geraldo, nav, fora, lanterna };
 }
 
 principal().catch((e: unknown) => {

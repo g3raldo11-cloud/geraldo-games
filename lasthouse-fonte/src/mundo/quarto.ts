@@ -46,7 +46,7 @@ function caixaArred(w: number, h: number, d: number, r: number, mat: THREE.Mater
 }
 
 // Pano com dobras (cortina, coberta)
-function pano(w: number, h: number, dobras: number, amp: number, mat: THREE.Material, seg = 48): THREE.Mesh {
+export function pano(w: number, h: number, dobras: number, amp: number, mat: THREE.Material, seg = 48): THREE.Mesh {
   const g = new THREE.PlaneGeometry(w, h, seg, 8);
   const p = g.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {

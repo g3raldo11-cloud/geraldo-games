@@ -183,6 +183,12 @@ export const R: Record<string, string[]> = {
   neex_caca: ['CORRE', 'PELA FRENTE, SAI PELA FRENTE', 'ELE ENTROU', 'corre pro mato', 'NÃO PARA', 'ele tá atrás de vc', 'a porta dos fundos voou',
     'SAI DE CASA', 'shift shift shift'],
   neex_floresta: ['cadê vc??', 'só vejo neblina', 'a luz da janela, vai pela luz', 'volta pra casa', 'tá muito escuro', 'não vejo nada na cam', 'ele sumiu?'],
+  geraldo: ['que respiração é essa', 'tô ouvindo alguém respirando', 'tem alguém dentro da casa??', 'põe o fone b3nny', 'segue o som',
+    'tá ficando mais forte', 'olha embaixo das coisas', 'abre o guarda-roupa', 'parece alguém cansado', 'isso não é o vento',
+    'é uma pessoa respirando mano', 'some daí b3nny', 'acha ele rápido', 'meu fone tá tremendo', 'é do lado esquerdo? direito?'],
+  geraldo_achou: ['ACHOU', 'ele disse demorou??', 'quem é esse cara', 'ele sumiu', 'tadinho dele', 'ninguém foi procurar ele...',
+    'ele tava esperando desde aquela live', 'achou!!!', 'que medo, ele só sumiu', 'demorou mesmo kkkk', 'arrepiei'],
+  geraldo_perdeu: ['b3nny???', 'ATRÁS DE VC', 'a respiração parou', 'não vira', 'ele achou vc'],
   neex_casa: ['VOLTOU', 'tá em casa', 'tranca tudo', 'que noite...', 'respira mano', 'vc correu mt', 'meu coração não aguenta'],
 };
 
@@ -200,6 +206,8 @@ export const F = {
     levantou: ['volta pra cadeira, ele quer ela.', 'não deixa a cadeira vazia muito tempo.'],
     neex: ['3 batidas devagar = o entregador. ninguém pediu pizza.', 'é o entregador. abre e responde com calma e respeito.',
       'se não abrir, ele volta. abre e fala direito com ele.'],
+    geraldo: ['tem alguém respirando dentro da casa. põe fone e segue o som.', 'é o cara do esconde-esconde. acha ele antes de 20 s.',
+      'segue a respiração. quanto mais forte, mais perto. olha embaixo e atrás das coisas.'],
     neex_caca: ['sai pela porta da FRENTE e aguenta 30 s no mato.', 'corre pro mato. depois volta seguindo a luz da janela.'],
   },
   troll: {

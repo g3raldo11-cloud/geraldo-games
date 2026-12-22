@@ -22,9 +22,11 @@ import type { Casa } from '../mundo/casa';
 import { animarCasa, zonaDe } from '../mundo/casa';
 import type { Mundo } from '../mundo/colisao';
 import type { Neex } from '../monstros/neex';
+import type { Geraldo } from '../monstros/geraldo';
 import type { Navegacao } from './navegacao';
 import type { Evento } from '../eventos/evento';
 import { EventoNeex } from '../eventos/neex';
+import { EventoGeraldo } from '../eventos/geraldo';
 import { painel, el } from '../ui/hud';
 import { Aleatorio, anguloDif, clamp, formatarHora, lerp, suave, amortecer } from '../util';
 
@@ -131,7 +133,7 @@ export interface Partes {
   rend: Renderizador; cena: THREE.Scene; quarto: Quarto; luzes: Luzes; fora: Fora; poeira: Poeira;
   jogador: Jogador; pablo: Pablo; bennet: Bennet; chat: Chat; pc: Computador; webcam: Webcam;
   audio: MotorAudio; hud: Hud; chatHud: ChatHud; voz: Voz; opcoes: Opcoes;
-  casa: Casa; mundo: Mundo; nav: Navegacao; neex: Neex; lanterna: THREE.SpotLight;
+  casa: Casa; mundo: Mundo; nav: Navegacao; neex: Neex; geraldo: Geraldo; lanterna: THREE.SpotLight;
 }
 
 export class Jogo {
@@ -243,7 +245,7 @@ export class Jogo {
     };
     p.neex.chao = p.mundo.chao;
     p.neex.enxerga = (a, b) => p.mundo.enxerga(a, b);
-    this.eventos = [new EventoNeex(this)];
+    this.eventos = [new EventoNeex(this), new EventoGeraldo(this)];
     pc.aoAbrir = (oque) => this.abriuNoPC(oque);
     p.chat.contexto = () => ({ hora: formatarHora(this.minuto), evento: this.descreverEvento(), stef: p.chat.stefAtiva, aliado: p.chat.aliadoRipDuck });
     p.chat.aoCair = () => this.liveCaiu();
@@ -301,6 +303,7 @@ export class Jogo {
     // casa: portas fechadas, luzes como no começo, neblina normal, sem pizza na mesa
     const { casa, lanterna } = this.p;
     for (const porta of Object.values(casa.portas)) { porta.aberta = 0; porta.alvo = 0; porta.trancada = false; porta.atualizar(0); }
+    for (const c of casa.cortinas) c.fechar();
     for (const l of casa.luzes) { l.ligada = l.nome === 'sala'; l.tremer = 0; }
     casa.farolForca = 0;
     casa.caixaPizzaMesa.visible = false;
@@ -1088,6 +1091,7 @@ export class Jogo {
     // lanterna do celular (F)
     P.lanterna.intensity = amortecer(P.lanterna.intensity, jogador.lanterna && this.fim === 'nao' ? 14 : 0, 18, dt);
     P.neex.atualizar(dt, this.tempoTotal);
+    P.geraldo.atualizar(dt, this.tempoTotal);
     poeira.atualizar(dt, this.tempoTotal, luzes.corMonitor, luzes.brilhoMonitor, luzes.abajurLigado ? 1 : 0, window.innerHeight);
     if (quarto.ventilador) quarto.ventilador.rotation.y += dt * 0.0;
     // mira e dica

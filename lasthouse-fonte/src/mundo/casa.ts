@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SALA, PORTA, JANELA } from '../config';
+import { pano } from './quarto';
 import { carregarGLB, materialPBR, caixaUV, escalarUV, sombras, embrulhar, texturaCanvas } from './recursos';
 import type { Quarto } from './quarto';
 import type { Mundo } from './colisao';
@@ -104,7 +105,24 @@ export interface LuzComodo { nome: string; luz: THREE.PointLight; lampada: THREE
 
 // lugar onde alguém se esconde: pose do corpo, para onde está virado e em que cômodo fica
 export type PoseEscondido = 'em_pe' | 'agachado' | 'encolhido';
-export interface Esconderijo { nome: string; comodo: string; pos: THREE.Vector3; rumo: number; pose: PoseEscondido; olhar: THREE.Vector3; alvo: THREE.Object3D }
+export type Comodo = 'quarto' | 'banheiro' | 'sala' | 'corredor' | 'fora';
+// cortina que corre no varão (E abre e fecha): o pano junta do lado do pivô
+export class Cortina {
+  aberta = 0;
+  alvo = 0;
+  constructor(readonly nome: string, readonly pivo: THREE.Object3D) {}
+  atualizar(dt: number): void {
+    const d = this.alvo - this.aberta;
+    this.aberta += Math.sign(d) * Math.min(Math.abs(d), dt * 2.5);
+    this.pivo.scale.x = 1 - this.aberta * 0.8;
+  }
+  fechar(): void { this.alvo = 0; this.aberta = 0; this.atualizar(0); }
+}
+// cortina / guardaRoupa: é preciso abrir para ver quem está escondido. porta: fica atrás dessa porta aberta.
+export interface Esconderijo {
+  nome: string; comodo: Comodo; pos: THREE.Vector3; rumo: number; pose: PoseEscondido;
+  cortina?: Cortina; guardaRoupa?: boolean; porta?: 'banheiro' | 'quarto';
+}
 
 export interface Casa {
   grupo: THREE.Group;
@@ -116,6 +134,7 @@ export interface Casa {
   vaso: { tampa: THREE.Object3D; abertura: number; boca: THREE.Vector3 };
   caixaPizzaMesa: THREE.Object3D;
   esconderijos: Esconderijo[];
+  cortinas: Cortina[];
 }
 
 // retângulos que cobrem [a0,a1]x[b0,b1] sem os furos (portas e janelas)
@@ -136,10 +155,29 @@ function recortar(a0: number, a1: number, b0: number, b1: number, furos: Ret[]):
 }
 
 export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo): Promise<Casa> {
+  const cortinas: Cortina[] = [];
   const grupo = new THREE.Group();
   grupo.name = 'casa';
   cena.add(grupo);
   const { interacoes, bloqueadores } = quarto;
+  // cortina de correr: o pano fica de um lado do pivô (sentido) e junta nele quando abre
+  const cortinaDeCorrer = (nome: string, malha: THREE.Mesh, largura: number, pivoPos: THREE.Vector3, rotY: number, sentido: 1 | -1, dica: string): Cortina => {
+    const pivo = new THREE.Group();
+    pivo.position.copy(pivoPos);
+    pivo.rotation.y = rotY;
+    malha.position.set(sentido * largura / 2, 0, 0);
+    malha.rotation.set(0, 0, 0);
+    pivo.add(malha);
+    grupo.add(pivo);
+    const c = new Cortina(nome, pivo);
+    cortinas.push(c);
+    interacoes.adicionar({
+      alvo: malha, nome: 'cortina_' + nome, alcance: 1.8,
+      dica: () => (c.alvo > 0.5 ? `Fechar ${dica}` : `Abrir ${dica}`),
+      acao: () => { c.alvo = c.alvo > 0.5 ? 0 : 1; },
+    });
+    return c;
+  };
 
   // ---------- materiais ----------
   const mParede = materialPBR('PaintedPlaster011', { cor: 0xbdb6a4, normal: 0.6 });
@@ -469,7 +507,7 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
     colidir(b.min.x - folga, b.min.z - folga, b.max.x + folga, b.max.z + folga, b.max.y);
   };
 
-  // sala: TV velha no rack, sofá de frente, mesinha, poltrona perto da janela, estante
+  // sala: TV velha no rack, sofá de frente, mesinha, poltrona no canto, estante
   caixa(1.1, 0.5, 0.45, mMadeira, S.x0 + 0.26, 0.25, -2.2);
   colidir(S.x0, -2.75, S.x0 + 0.5, -1.65, 0.5);
   const tv = modelo('television_02', 0.55, S.x0 + 0.3, -2.2, Math.PI / 2, 0.5);
@@ -477,8 +515,8 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
   caixaDe(sofa, -0.04);
   const mesa = modelo('CoffeeTable_01', 1.1, -5.55, -2.2, Math.PI / 2);
   caixaDe(mesa, -0.02);
-  const poltrona = modelo('ArmChair_01', 0.85, -6.35, 0.95, Math.PI * 0.8);
-  caixaDe(poltrona, -0.05);
+  modelo('ArmChair_01', 0.85, -5.95, -3.4, Math.PI / 4);
+  colidir(-6.35, -3.8, -5.55, -3.0, 1.0);
   const estante = modelo('Shelf_01', null, -5.2, S.z0 + 0.15, 0);
   caixaDe(estante, 0);
   void tv;
@@ -491,9 +529,23 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
   caixa(0.8, 0.012, 0.5, materialPBR('Carpet015', { cor: 0x5a4a3a }, 'capacho'), (PF.x0 + PF.x1) / 2, 0.006, 1.4);
 
   // corredor: botas e vassoura perto dos fundos, quadro torto na parede
-  modelo('rubber_boots', 0.6, -2.75, 1.55, 0.1);
-  const vassoura = modelo('wooden_broom', null, -3.2, 1.0, Math.PI / 2);
-  if (vassoura) { vassoura.rotation.z = 0.1; vassoura.position.x += 0.03; }
+  modelo('rubber_boots', 0.6, -2.47, 1.52, -0.3);
+  const vassoura = modelo('wooden_broom', null, -2.34, 0.85, -Math.PI / 2);
+  if (vassoura) vassoura.rotation.z = -0.1;
+  // cantinho no fim do corredor fechado com uma cortina grossa (despensa improvisada)
+  {
+    const mPano = materialPBR('Fabric063', { cor: 0x3d4a3a }, 'despensa');
+    mPano.side = THREE.DoubleSide;
+    const varao = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.74, 10), new THREE.MeshStandardMaterial({ color: 0x5b5650, metalness: 0.7, roughness: 0.4 }));
+    varao.rotation.z = Math.PI / 2;
+    varao.position.set(-2.94, 2.08, 1.08);
+    grupo.add(varao);
+    const despensa = pano(0.72, 2.02, 5.5, 0.045, mPano, 40);
+    cortinaDeCorrer('canto', despensa, 0.72, new THREE.Vector3(-3.3, 1.04, 1.08), 0, 1, 'a cortina');
+    // coisas guardadas atrás da cortina
+    caixa(0.34, 0.3, 0.3, new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 0.95 }), -3.1, 0.15, 1.62);
+    colidir(-3.3, 1.06, -2.58, 1.8, 2.0);
+  }
   const quadro = modelo('hanging_picture_frame_02', 0.45, C.x0 + 0.02, -2.4, Math.PI / 2, 1.35);
   if (quadro) quadro.rotation.z = 0.05;
 
@@ -584,10 +636,8 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
     for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 30) * 0.03 + Math.sin(pos.getX(i) * 7) * 0.02);
     cortinaBox.geometry.computeVertexNormals();
   }
-  cortinaBox.rotation.y = Math.PI / 2;
-  cortinaBox.position.set(bx0 + 0.9, 1.06, bz0 + 0.45);
   sombras(cortinaBox);
-  grupo.add(cortinaBox);
+  cortinaDeCorrer('box', cortinaBox, 0.86, new THREE.Vector3(bx0 + 0.9, 1.06, bz0 + 0.02), Math.PI / 2, -1, 'a cortina do box');
   colidir(bx0, bz0, bx0 + 0.92, bz0 + 0.92, 2.0);
   // toalha
   caixa(0.03, 0.62, 0.42, mToalha, B.x0 + 0.03, 1.1, -2.35);
@@ -647,17 +697,42 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
   varanda.position.set(PF.x1 + 0.28, 2.1, 2.1);
   varanda.target.position.set((PF.x0 + PF.x1) / 2, 0, 3.6);
   grupo.add(varanda, varanda.target);
-  // lenha e toco no canto coberto
-  modelo('tree_stump_01', 0.8, 1.45, -3.6, 0.7);
-  for (let i = 0; i < 9; i++) {
-    const tora = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 10), materialPBR('Bark014', { cor: 0x8a7a6a }));
-    tora.rotation.z = Math.PI / 2;
-    tora.position.set(0.9 + (i % 3) * 0.02, 0.07 + Math.floor(i / 3) * 0.13, -4.4 + (i % 3) * 0.15);
-    sombras(tora);
-    grupo.add(tora);
+  // lenha empilhada até a altura do peito no canto coberto, e o toco de rachar lenha
+  modelo('tree_stump_01', 0.8, 1.95, -3.0, 0.7);
+  colidir(1.65, -3.3, 2.25, -2.7, 0.5);
+  {
+    const mCasca = materialPBR('Bark014', { cor: 0x8a7a6a });
+    const mCerne = materialPBR('Wood067', { cor: 0xc9a77a }, 'cerne');
+    const geoTora = new THREE.CylinderGeometry(1, 1, 0.46, 9);
+    const x0 = 0.5, x1 = 1.75, zc = -4.46;
+    const toras: THREE.Matrix4[] = [];
+    const rnd = (k: number): number => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    let y = 0, k = 0;
+    for (let fila = 0; y < 1.22; fila++) {
+      const r = 0.062 + rnd(fila) * 0.012;
+      let x = x0 + r + (fila % 2) * r;
+      while (x < x1 - r) {
+        const rr = r * (0.82 + rnd(k) * 0.3);
+        e.set(Math.PI / 2 + (rnd(k + 0.5) - 0.5) * 0.08, 0, (rnd(k + 0.7) - 0.5) * 0.08);
+        q.setFromEuler(e);
+        v.set(x, y + rr, zc + (rnd(k + 0.3) - 0.5) * 0.06);
+        sc.set(rr, 1, rr);
+        toras.push(m.compose(v, q, sc).clone());
+        x += r * 2.02;
+        k++;
+      }
+      y += r * 1.75;
+    }
+    const pilha = new THREE.InstancedMesh(geoTora, [mCasca, mCerne, mCerne], toras.length);
+    toras.forEach((t, i) => pilha.setMatrixAt(i, t));
+    pilha.castShadow = true;
+    pilha.receiveShadow = true;
+    grupo.add(pilha);
+    // duas estacas seguram a pilha
+    for (const xe of [x0 - 0.03, x1 + 0.03]) caixa(0.05, 1.35, 0.05, mMadeira, xe, 0.675, zc);
+    colidir(x0 - 0.06, zc - 0.26, x1 + 0.06, zc + 0.26, 1.3);
   }
-  colidir(0.6, -4.6, 1.2, -4.0, 0.5);
-  colidir(1.1, -3.9, 1.7, -3.3, 0.5);
 
   // ---------- a luz da janela vista de longe (atravessa a neblina) ----------
   const texFarol = texturaCanvas(128, 128, (c) => {
@@ -677,25 +752,24 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
   caixaPizzaMesa.visible = false;
   grupo.add(caixaPizzaMesa);
 
-  // ---------- esconderijos (para quem se esconde na casa) ----------
-  const alvoEsc = (x: number, y: number, z: number): THREE.Object3D => { const o = new THREE.Object3D(); o.position.set(x, y, z); grupo.add(o); return o; };
-  const esconderijos: Esconderijo[] = ([
-    { nome: 'debaixo da mesa do PC', comodo: 'quarto', pos: new THREE.Vector3(-0.35, 0, -1.42), rumo: 0, pose: 'encolhido', olhar: new THREE.Vector3(-0.35, 0.3, -1.4) },
-    { nome: 'dentro do guarda-roupa', comodo: 'quarto', pos: new THREE.Vector3(-1.83, 0, -1.27), rumo: Math.PI / 2, pose: 'em_pe', olhar: new THREE.Vector3(-1.7, 1.6, -1.27) },
-    { nome: 'atrás da cortina do box', comodo: 'banheiro', pos: new THREE.Vector3(B.x0 + 0.42, 0, B.z0 + 0.42), rumo: Math.PI * 0.25, pose: 'em_pe', olhar: new THREE.Vector3(B.x0 + 0.5, 1.6, B.z0 + 0.5) },
-    { nome: 'no canto do banheiro, atrás da porta', comodo: 'banheiro', pos: new THREE.Vector3(-1.82, 0, -2.25), rumo: Math.PI * 0.75, pose: 'em_pe', olhar: new THREE.Vector3(-1.78, 1.6, -2.3) },
-    { nome: 'atrás do sofá', comodo: 'sala', pos: new THREE.Vector3(-3.76, 0, -2.4), rumo: -Math.PI / 2, pose: 'agachado', olhar: new THREE.Vector3(-3.8, 0.9, -2.4) },
-    { nome: 'atrás da poltrona', comodo: 'sala', pos: new THREE.Vector3(-6.66, 0, 1.42), rumo: 2.3, pose: 'agachado', olhar: new THREE.Vector3(-6.6, 0.9, 1.38) },
-    { nome: 'no fim do corredor, no escuro', comodo: 'corredor', pos: new THREE.Vector3(-3.02, 0, -4.3), rumo: 0, pose: 'em_pe', olhar: new THREE.Vector3(-3.0, 1.6, -4.25) },
-    { nome: 'atrás da cortina da sala', comodo: 'sala', pos: new THREE.Vector3(JS.x0 + 0.3, 0, 1.55), rumo: Math.PI, pose: 'em_pe', olhar: new THREE.Vector3(JS.x0 + 0.3, 1.6, 1.5) },
-    { nome: 'no canto, ao lado da estante', comodo: 'sala', pos: new THREE.Vector3(-4.32, 0, S.z0 + 0.32), rumo: Math.PI * 0.15, pose: 'em_pe', olhar: new THREE.Vector3(-4.3, 1.6, S.z0 + 0.35) },
-    { nome: 'lá fora, atrás da lenha', comodo: 'lado de fora, atrás da casa', pos: new THREE.Vector3(0.55, 0, -4.25), rumo: Math.PI / 2, pose: 'agachado', olhar: new THREE.Vector3(0.6, 0.9, -4.25) },
-  ] as Omit<Esconderijo, 'alvo'>[]).map((e) => ({ ...e, alvo: alvoEsc(e.olhar.x, e.olhar.y, e.olhar.z) }));
+  // ---------- esconderijos: dentro e atrás dos móveis (para quem se esconde na casa) ----------
+  const cortinaPor = (n: string): Cortina => cortinas.find((c) => c.nome === n)!;
+  const esconderijos: Esconderijo[] = [
+    { nome: 'debaixo da mesa do PC', comodo: 'quarto', pos: new THREE.Vector3(-0.42, 0, -1.4), rumo: 0, pose: 'encolhido' },
+    { nome: 'dentro do guarda-roupa', comodo: 'quarto', pos: new THREE.Vector3(-1.84, 0, -1.27), rumo: Math.PI / 2, pose: 'em_pe', guardaRoupa: true },
+    { nome: 'atrás da porta do quarto', comodo: 'quarto', pos: new THREE.Vector3(-1.62, 0, 1.0), rumo: Math.PI, pose: 'em_pe', porta: 'quarto' },
+    { nome: 'atrás da cortina do box', comodo: 'banheiro', pos: new THREE.Vector3(B.x0 + 0.46, 0, B.z0 + 0.44), rumo: Math.PI / 2, pose: 'em_pe', cortina: cortinaPor('box') },
+    { nome: 'atrás da porta do banheiro', comodo: 'banheiro', pos: new THREE.Vector3(-1.79, 0, -2.36), rumo: Math.PI, pose: 'em_pe', porta: 'banheiro' },
+    { nome: 'atrás do sofá', comodo: 'sala', pos: new THREE.Vector3(-3.73, 0, -2.25), rumo: Math.PI, pose: 'agachado' },
+    { nome: 'atrás da poltrona', comodo: 'sala', pos: new THREE.Vector3(-6.55, 0, -4.12), rumo: Math.PI / 4, pose: 'agachado' },
+    { nome: 'atrás da cortina no fim do corredor', comodo: 'corredor', pos: new THREE.Vector3(-2.94, 0, 1.56), rumo: Math.PI, pose: 'em_pe', cortina: cortinaPor('canto') },
+    { nome: 'lá fora, atrás da lenha', comodo: 'fora', pos: new THREE.Vector3(1.12, 0, -3.92), rumo: Math.PI, pose: 'agachado' },
+  ];
 
   void pato;
   grupo.updateMatrixWorld(true);
   return {
-    grupo, portas, luzes, varanda, farol, farolForca: 0, vaso: { tampa, abertura: 0, boca }, caixaPizzaMesa, esconderijos,
+    grupo, portas, luzes, varanda, farol, farolForca: 0, vaso: { tampa, abertura: 0, boca }, caixaPizzaMesa, esconderijos, cortinas,
   };
 }
 
@@ -727,6 +801,7 @@ export function caixaPizza(): THREE.Group {
 // atualiza portas, luzes dos cômodos e o farol
 export function animarCasa(c: Casa, dt: number, tempo: number, reduzirFlashes: boolean, jogadorFora: boolean): void {
   for (const p of Object.values(c.portas)) p.atualizar(dt);
+  for (const ct of c.cortinas) ct.atualizar(dt);
   for (const l of c.luzes) {
     let f = l.ligada ? 1 : 0;
     if (l.tremer > 0 && l.ligada) {

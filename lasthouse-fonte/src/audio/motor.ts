@@ -1,0 +1,199 @@
+import * as THREE from 'three';
+import { GERADORES } from './sintese';
+import { ASSETS } from '../config';
+
+// Motor de áudio: barramentos -> volume geral -> compressor limitador -> corte suave -> saída.
+// O limitador garante que nenhum som (nem o susto "estourado") passe do teto seguro.
+
+export type Barramento = 'efeitos' | 'ambiente' | 'vozes' | 'musica';
+
+export interface OpcoesSom {
+  pos?: THREE.Vector3;
+  volume?: number;
+  loop?: boolean;
+  taxa?: number;
+  bus?: Barramento;
+  atraso?: number;
+  distRef?: number;
+  filtro?: number; // passa-baixa (Hz), ex.: som atrás do vidro
+  analisar?: boolean; // passa pelo analisador (boca do Pablo)
+}
+
+export interface Som {
+  fonte: AudioBufferSourceNode;
+  ganho: GainNode;
+  panner: PannerNode | null;
+  duracao: number;
+  parar(fade?: number): void;
+  mover(p: THREE.Vector3): void;
+}
+
+export const VOZES = ['p_abertura', 'p_remedio_hoje', 'p_fala_comigo', 'p_ta_vindo', 'p_nao_e_loucura', 'p_tao_vendo', 'p_olha_tela',
+  'p_respira', 'p_apaguei', 'p_personagem', 'p_tomei', 'p_ja_tomei', 'p_solta', 'p_foi_embora', 'p_viram', 'p_amanheceu',
+  'p_volta_cadeira', 'p_janela', 'p_canto', 'p_obrigado', 'p_quem_chegou', 'p_to_bem', 'p_travou',
+  'b_olha', 'b_gostavam', 'b_descansa', 'b_cadeira', 'b_atuando', 'b_lembra', 'b_boa_noite'] as const;
+
+export class MotorAudio {
+  ctx!: AudioContext;
+  mestre!: GainNode;
+  private bus = {} as Record<Barramento, GainNode>;
+  private buffers = new Map<string, AudioBuffer>();
+  private analisador!: AnalyserNode;
+  private amostras = new Float32Array(512);
+  iniciado = false;
+
+  async iniciar(volume: number, aoCarregar?: (f: number) => void): Promise<void> {
+    if (this.iniciado) return;
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    this.ctx = new AC({ latencyHint: 'interactive' });
+    const c = this.ctx;
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -9;
+    comp.knee.value = 3;
+    comp.ratio.value = 20;
+    comp.attack.value = 0.002;
+    comp.release.value = 0.18;
+    const corte = c.createWaveShaper();
+    const curva = new Float32Array(2049);
+    for (let i = 0; i < curva.length; i++) {
+      const x = (i / 1024) - 1;
+      curva[i] = Math.tanh(x * 1.2) / Math.tanh(1.2) * 0.85; // teto em ~ -1,4 dBFS
+    }
+    corte.curve = curva;
+    corte.oversample = '2x';
+    this.mestre = c.createGain();
+    this.mestre.gain.value = volume;
+    this.mestre.connect(comp).connect(corte).connect(c.destination);
+    const vols: Record<Barramento, number> = { efeitos: 0.9, ambiente: 0.55, vozes: 1.0, musica: 0.22 };
+    for (const b of Object.keys(vols) as Barramento[]) {
+      const g = c.createGain();
+      g.gain.value = vols[b];
+      g.connect(this.mestre);
+      this.bus[b] = g;
+    }
+    this.analisador = c.createAnalyser();
+    this.analisador.fftSize = 512;
+    this.analisador.connect(this.bus.vozes);
+
+    // sons sintetizados
+    const sr = c.sampleRate;
+    const nomes = Object.keys(GERADORES);
+    let feitos = 0;
+    for (const n of nomes) {
+      const canais = GERADORES[n](sr);
+      const buf = c.createBuffer(canais.length, canais[0].length, sr);
+      canais.forEach((d, i) => buf.copyToChannel(d as Float32Array<ArrayBuffer>, i));
+      this.buffers.set(n, buf);
+      feitos++;
+      aoCarregar?.(feitos / (nomes.length + VOZES.length));
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    // vozes gravadas
+    await Promise.all(VOZES.map(async (v) => {
+      try {
+        const r = await fetch(`${ASSETS}voz/${v}.mp3`);
+        const ab = await r.arrayBuffer();
+        this.buffers.set(v, await c.decodeAudioData(ab));
+      } catch (e) {
+        console.warn('voz não carregou', v, e);
+      }
+      feitos++;
+      aoCarregar?.(feitos / (nomes.length + VOZES.length));
+    }));
+    this.iniciado = true;
+  }
+
+  set volume(v: number) { if (this.mestre) this.mestre.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
+
+  duracao(nome: string): number { return this.buffers.get(nome)?.duration ?? 0; }
+
+  tocar(nome: string, op: OpcoesSom = {}): Som | null {
+    if (!this.iniciado) return null;
+    const buf = this.buffers.get(nome);
+    if (!buf) return null;
+    const c = this.ctx;
+    const fonte = c.createBufferSource();
+    fonte.buffer = buf;
+    fonte.loop = !!op.loop;
+    fonte.playbackRate.value = op.taxa ?? 1;
+    const ganho = c.createGain();
+    ganho.gain.value = op.volume ?? 1;
+    let no: AudioNode = fonte;
+    if (op.filtro) {
+      const f = c.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = op.filtro;
+      no.connect(f);
+      no = f;
+    }
+    no.connect(ganho);
+    let panner: PannerNode | null = null;
+    let saida: AudioNode = ganho;
+    if (op.pos) {
+      panner = c.createPanner();
+      panner.panningModel = 'HRTF';
+      panner.distanceModel = 'inverse';
+      panner.refDistance = op.distRef ?? 0.8;
+      panner.rolloffFactor = 1.3;
+      panner.maxDistance = 60;
+      panner.positionX.value = op.pos.x;
+      panner.positionY.value = op.pos.y;
+      panner.positionZ.value = op.pos.z;
+      ganho.connect(panner);
+      saida = panner;
+    }
+    saida.connect(op.analisar ? this.analisador : this.bus[op.bus ?? 'efeitos']);
+    const t0 = c.currentTime + (op.atraso ?? 0);
+    fonte.start(t0);
+    const som: Som = {
+      fonte, ganho, panner, duracao: buf.duration / (op.taxa ?? 1),
+      parar: (fade = 0.05) => {
+        try {
+          ganho.gain.setTargetAtTime(0, c.currentTime, Math.max(0.005, fade / 3));
+          fonte.stop(c.currentTime + fade + 0.05);
+        } catch { /* já parou */ }
+      },
+      mover: (p) => {
+        if (!panner) return;
+        panner.positionX.setTargetAtTime(p.x, c.currentTime, 0.03);
+        panner.positionY.setTargetAtTime(p.y, c.currentTime, 0.03);
+        panner.positionZ.setTargetAtTime(p.z, c.currentTime, 0.03);
+      },
+    };
+    return som;
+  }
+
+  // nível da voz do Pablo (0..1), para mexer a boca dele na webcam
+  nivelVoz(): number {
+    if (!this.iniciado) return 0;
+    this.analisador.getFloatTimeDomainData(this.amostras as Float32Array<ArrayBuffer>);
+    let s = 0;
+    for (let i = 0; i < this.amostras.length; i++) s += this.amostras[i] * this.amostras[i];
+    return Math.min(1, Math.sqrt(s / this.amostras.length) * 6);
+  }
+
+  ouvinte(camera: THREE.Camera): void {
+    if (!this.iniciado) return;
+    const l = this.ctx.listener;
+    const p = camera.getWorldPosition(new THREE.Vector3());
+    const f = camera.getWorldDirection(new THREE.Vector3());
+    const u = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
+    const t = this.ctx.currentTime;
+    if (l.positionX) {
+      l.positionX.setTargetAtTime(p.x, t, 0.01); l.positionY.setTargetAtTime(p.y, t, 0.01); l.positionZ.setTargetAtTime(p.z, t, 0.01);
+      l.forwardX.setTargetAtTime(f.x, t, 0.01); l.forwardY.setTargetAtTime(f.y, t, 0.01); l.forwardZ.setTargetAtTime(f.z, t, 0.01);
+      l.upX.setTargetAtTime(u.x, t, 0.01); l.upY.setTargetAtTime(u.y, t, 0.01); l.upZ.setTargetAtTime(u.z, t, 0.01);
+    } else {
+      (l as unknown as { setPosition(x: number, y: number, z: number): void }).setPosition(p.x, p.y, p.z);
+      (l as unknown as { setOrientation(a: number, b: number, c: number, d: number, e: number, f: number): void }).setOrientation(f.x, f.y, f.z, u.x, u.y, u.z);
+    }
+  }
+
+  volumeBus(b: Barramento, v: number, tempo = 0.3): void {
+    if (!this.iniciado) return;
+    this.bus[b].gain.setTargetAtTime(v, this.ctx.currentTime, tempo / 3);
+  }
+
+  pausar(): void { if (this.iniciado && this.ctx.state === 'running') void this.ctx.suspend(); }
+  continuar(): void { if (this.iniciado && this.ctx.state !== 'running') void this.ctx.resume(); }
+}

@@ -1,0 +1,827 @@
+import * as THREE from 'three';
+import { INICIO_MIN, FIM_MIN, BENNET_INICIO_MIN, SEG_POR_MIN, TELA, JANELA, SALA, MESA_X, CADEIRA_POS, type Opcoes } from '../config';
+import type { Renderizador } from '../render/renderizador';
+import type { Quarto } from '../mundo/quarto';
+import { animarQuarto } from '../mundo/quarto';
+import type { Luzes } from '../mundo/luzes';
+import type { Fora } from '../mundo/fora';
+import { animarFora } from '../mundo/fora';
+import type { Poeira } from '../mundo/poeira';
+import type { Jogador } from './jogador';
+import type { Pablo } from './pablo';
+import type { Bennet, TipoAviso } from '../monstros/bennet';
+import { TEXTOS_BENNET } from '../monstros/bennet';
+import type { Chat } from '../chat/chat';
+import type { Computador } from '../pc/computador';
+import type { Webcam } from '../pc/webcam';
+import type { MotorAudio, Som } from '../audio/motor';
+import type { Hud } from '../ui/hud';
+import { painel, el } from '../ui/hud';
+import { Aleatorio, anguloDif, clamp, formatarHora, lerp, suave, amortecer } from '../util';
+
+// A noite: relógio, remédio, o diretor dos sustos (um ataque mortal por vez, com respiro),
+// as falas do Pablo, o amanhecer e a derrota.
+
+export const FALAS: Record<string, string> = {
+  p_abertura: 'e aí, chat. boa noite. mais uma live até amanhecer.',
+  p_remedio_hoje: 'tomei o remédio hoje, tá? tô fazendo tudo certinho.',
+  p_fala_comigo: 'fala comigo, chat. se vocês ficarem quietos, eu fico sozinho aqui.',
+  p_ta_vindo: 'ele tá vindo. eu juro que ele tá vindo.',
+  p_nao_e_loucura: 'não é loucura. se vocês também virem, não é loucura.',
+  p_tao_vendo: 'vocês tão vendo isso? fala que vocês tão vendo.',
+  p_olha_tela: 'não olha pra trás. olha pra tela, pablo.',
+  p_respira: 'respira. a doutora falou: respira fundo e conta até quatro.',
+  p_apaguei: 'eu apaguei tudo daquela época. tudo.',
+  p_personagem: 'o bennet era só um personagem. era só um personagem.',
+  p_tomei: 'tomei.',
+  p_ja_tomei: 'já tomei. tem que esperar o horário certo.',
+  p_solta: 'não! solta a cadeira!',
+  p_foi_embora: 'foi embora... acho que foi embora.',
+  p_viram: 'chat... vocês viram, né?',
+  p_amanheceu: 'amanheceu. a gente conseguiu, chat.',
+  p_volta_cadeira: 'volta pra cadeira. volta pra cadeira.',
+  p_janela: 'alguém bateu na janela.',
+  p_canto: 'tem alguma coisa no canto. eu não vou olhar.',
+  p_obrigado: 'obrigado por ficarem aqui, sério.',
+  p_quem_chegou: 'quem chegou agora: aqui é o b3nny. a gente fica acordado até as seis.',
+  p_to_bem: 'eu tô bem. eu tô bem. só tá frio aqui.',
+  p_travou: 'não mexe... não mexe!',
+};
+
+const EFEITO_REMEDIO = 60; // segundos reais
+type Motivo = 'puxou' | 'olhou' | 'cadeira';
+
+export interface Partes {
+  rend: Renderizador; cena: THREE.Scene; quarto: Quarto; luzes: Luzes; fora: Fora; poeira: Poeira;
+  jogador: Jogador; pablo: Pablo; bennet: Bennet; chat: Chat; pc: Computador; webcam: Webcam;
+  audio: MotorAudio; hud: Hud; opcoes: Opcoes;
+}
+
+export class Jogo {
+  minuto = INICIO_MIN;
+  t = 0; // segundos reais de noite
+  velocidade = 1;
+  rodando = false;
+  fim: 'nao' | 'derrota' | 'amanheceu' = 'nao';
+  private r = new Aleatorio(1);
+  // remédio
+  private remedioAte = -1;
+  private tomando = -1;
+  doses = 0;
+  private avisouRemedio = false;
+  // diretor
+  private proxVisita = 0;
+  visitas = 0;
+  aguentou = 0;
+  private tAviso = 0;
+  private duracaoAviso = 10;
+  private olhandoBennet = 0;
+  private olhouFora = 0;
+  private tPuxao = 0;
+  private puxaoDe = 0;
+  private tentouSemRemedio = false;
+  private avisouDefesa = false;
+  private olhoPuxado = new THREE.Vector3();
+  private duracaoAtras = 12;
+  private tForaDaCadeira = 0;
+  private pediuCadeira = false;
+  private falouCanto = false;
+  // derrota / amanhecer
+  private tFim = 0;
+  private motivo: Motivo = 'puxou';
+  private camSusto = new THREE.Vector3();
+  // falas
+  private falando: Som | null = null;
+  private filaFalas: { id: string; prio: boolean }[] = [];
+  private proxFalaSolta = 45;
+  private ultimaFalaComigo = -999;
+  private ditas = new Set<string>();
+  private horaAnunciada = 21;
+  // som ambiente
+  private musica: Som | null = null;
+  private ambiente: Som[] = [];
+  private coracao: Som | null = null;
+  private proxTique = 0;
+  private tempoTotal = 0;
+  private abriuFantasia = false;
+  testeTexto = '';
+
+  constructor(private p: Partes) {
+    const { jogador, quarto, pc } = p;
+    jogador.colisores = quarto.colisores;
+    // interações extras: PC e cadeira
+    quarto.interacoes.adicionar({
+      alvo: quarto.tela, nome: 'pc', alcance: 1.7,
+      dica: () => (jogador.modo === 'sentado' ? 'Usar o PC' : 'Sente na cadeira para usar o PC'),
+      acao: () => {
+        if (jogador.modo !== 'sentado') return;
+        const hit = this.raioTela();
+        if (hit) pc.posicionarCursorUV(hit.x, hit.y);
+        jogador.entrarNoPC();
+      },
+    });
+    quarto.interacoes.adicionar({
+      alvo: quarto.cadeira, nome: 'cadeira', alcance: 1.6, ativo: () => jogador.modo === 'em_pe',
+      dica: () => 'Sentar (clique ou E)', acao: () => this.sentar(),
+    });
+    jogador.aoClicar = () => this.clique();
+    jogador.aoBotaoDireito = () => {
+      if (jogador.modo === 'pc') { if (pc.digitando) pc.pararDeDigitar(); else jogador.sairDoPC(); }
+    };
+    jogador.aoMoverMousePC = (dx, dy) => pc.moverCursor(dx * 0.9, dy * 0.9);
+    jogador.aoTecla = (k) => this.tecla(k);
+    jogador.aoPasso = () => p.audio.tocar('passo', { pos: new THREE.Vector3(jogador.pos.x, 0.05, jogador.pos.z), volume: 0.35, taxa: 0.9 + Math.random() * 0.2 });
+    pc.aoAbrir = (oque) => this.abriuNoPC(oque);
+    window.addEventListener('tomarRemedio', () => this.tomarRemedio());
+    window.addEventListener('falaPablo', (e) => {
+      const d = (e as CustomEvent).detail as string;
+      if (d === 'porta') p.hud.legenda('Pablo', 'a porta fica fechada hoje. ninguém entra, ninguém sai.', 3);
+      else if (d === 'janela') p.hud.legenda('Pablo', 'lá fora é só mato e a estrada de terra. a minha janela é a única luz.', 4);
+    });
+    window.addEventListener('abajur', (e) => {
+      p.luzes.abajurLigado = (e as CustomEvent).detail as boolean;
+      p.audio.tocar('tecla', { pos: quarto.abajur.posLuz, volume: 0.8, taxa: 0.6 });
+      if (!p.luzes.abajurLigado) p.chat.grupo('abajur', 2, 0.8, 4);
+    });
+    window.addEventListener('guardaRoupa', (e) => {
+      const aberto = (e as CustomEvent).detail as number;
+      p.audio.tocar('rangido', { pos: new THREE.Vector3(SALA.x0 + 0.6, 1.0, SALA.z0 + 0.5), volume: 0.6, taxa: aberto ? 1 : 1.2 });
+      if (aberto && !this.abriuFantasia) {
+        this.abriuFantasia = true;
+        this.falar('p_personagem', false, 1.4);
+        p.chat.grupo('fantasia', 3, 1.5, 7);
+        p.chat.fixo('fa', 'A FANTASIA. veste ela, só uma vez', 4);
+      }
+    });
+  }
+
+  // ---------- início / reinício ----------
+  iniciarNoite(semente = Date.now()): void {
+    const { jogador, pablo, bennet, chat, pc, luzes, hud, quarto } = this.p;
+    this.r = new Aleatorio(semente);
+    this.minuto = INICIO_MIN;
+    this.t = 0;
+    this.velocidade = 1;
+    this.fim = 'nao';
+    this.remedioAte = -1;
+    this.tomando = -1;
+    this.doses = 0;
+    this.avisouRemedio = false;
+    this.visitas = 0;
+    this.aguentou = 0;
+    this.horaAnunciada = 21;
+    this.ditas.clear();
+    this.filaFalas = [];
+    this.falando?.parar(0.1);
+    this.falando = null;
+    this.proxFalaSolta = this.r.entre(40, 60);
+    this.ultimaFalaComigo = -999;
+    this.abriuFantasia = false;
+    // primeira visita do Bennet entre 22:30 e 22:50
+    this.proxVisita = (BENNET_INICIO_MIN - INICIO_MIN) * SEG_POR_MIN + this.r.entre(0, 40);
+    bennet.sumir();
+    jogador.modo = 'sentado';
+    jogador.cadeiraYaw = 0;
+    jogador.cabecaYaw = 0;
+    jogador.pitch = -0.08;
+    jogador.cadeiraTravada = false;
+    jogador.tremor = 0;
+    jogador.limparTeclas();
+    pablo.definir('normal');
+    pablo.medo = 0;
+    pablo.sorriso = 0;
+    chat.reiniciar(semente);
+    pc.reiniciar();
+    luzes.amanhecer = 0;
+    luzes.abajurLigado = true;
+    quarto.abajur.ligado = true;
+    quarto.guardaRoupa.alvoAberto = 0;
+    hud.limparLegenda();
+    const u = this.p.rend.u;
+    u.flash.value = 0; u.escuro.value = 0; u.falha.value = 0; u.vermelho.value = 0; u.calma.value = 0;
+    pc.uniforms.falha.value = 0;
+    pc.uniforms.ruidoCam.value = 0;
+    this.pararCoracao();
+    this.ligarSons();
+    this.rodando = true;
+    chat.grupo('abertura', 4, 0.5, 6);
+    this.falar('p_abertura', false, 2.5);
+    hud.hora(formatarHora(this.minuto));
+  }
+
+  private ligarSons(): void {
+    const { audio } = this.p;
+    if (!this.ambiente.length) {
+      const g = audio.tocar('grilos', { loop: true, volume: 0.35, bus: 'ambiente', filtro: 2600 });
+      const v = audio.tocar('vento', { loop: true, volume: 0.5, bus: 'ambiente', filtro: 900 });
+      const f = audio.tocar('ventoinha', { loop: true, volume: 0.3, bus: 'ambiente', pos: new THREE.Vector3(MESA_X + 0.62, 0.3, SALA.z0 + 0.43), distRef: 0.4 });
+      for (const s of [g, v, f]) if (s) this.ambiente.push(s);
+    }
+    if (!this.musica) this.musica = audio.tocar('musica', { loop: true, volume: 0.7, bus: 'musica', pos: new THREE.Vector3(TELA.x, TELA.centroY, TELA.z + 0.05), distRef: 0.9 });
+    audio.volumeBus('musica', 0.22, 1);
+    audio.volumeBus('ambiente', 0.55, 1);
+  }
+
+  // ---------- entrada ----------
+  private raioTela(): THREE.Vector2 | null {
+    const ray = new THREE.Raycaster();
+    ray.layers.enableAll();
+    ray.setFromCamera(new THREE.Vector2(0, 0), this.p.jogador.camera);
+    const h = ray.intersectObject(this.p.quarto.tela, false)[0];
+    return h?.uv ? h.uv.clone() : null;
+  }
+
+  private clique(): void {
+    if (!this.rodando || this.fim !== 'nao') return;
+    const { jogador, pc, quarto } = this.p;
+    if (jogador.modo === 'pc') { pc.clicar(); return; }
+    if (jogador.modo === 'cinematica') return;
+    const alvo = quarto.interacoes.mirar(jogador.camera, quarto.bloqueadores);
+    if (alvo) alvo.item.acao();
+  }
+
+  private tecla(k: string): void {
+    if (!this.rodando) return;
+    const { jogador, bennet, hud, opcoes } = this.p;
+    if (k === 'q') { this.tomarRemedio(); return; }
+    if (k === 'e') {
+      if (bennet.fase === 'puxando') { this.empurrarCadeira(); return; }
+      if (jogador.modo === 'sentado') jogador.virarParaPC();
+      else if (jogador.modo === 'em_pe' && jogador.pertoDaCadeira()) this.sentar();
+      return;
+    }
+    if (!opcoes.modoTeste || this.fim !== 'nao') return;
+    if (k === '1') this.chamarBennet();
+    else if ('234567'.includes(k) && k.length === 1) {
+      const fase: Record<string, string> = { '2': 'Neex chega na fase 3', '3': 'Geraldo chega na fase 4', '4': 'Stef chega na fase 4', '5': 'Cavalo chega na fase 5', '6': 'Dollzita chega na fase 5', '7': 'Rip Duck chega na fase 5' };
+      hud.aviso(`Modo teste: ${fase[k]}.`, 2.5);
+    } else if (k === 't') { this.minuto = Math.min(FIM_MIN, this.minuto + 30); hud.aviso('Modo teste: +30 minutos', 1.5); }
+    else if (k === '0') { this.velocidade = this.velocidade === 1 ? 10 : 1; hud.aviso(`Modo teste: relógio ${this.velocidade}×`, 1.5); }
+  }
+
+  private sentar(): void {
+    this.p.jogador.sentar();
+    this.p.audio.tocar('rangido', { pos: new THREE.Vector3(CADEIRA_POS.x, 0.5, CADEIRA_POS.z), volume: 0.35, taxa: 1.4 });
+  }
+
+  // ---------- remédio ----------
+  medicado(): boolean { return this.t < this.remedioAte; }
+
+  private tomarRemedio(): void {
+    const { jogador, hud, audio, pablo, chat, quarto } = this.p;
+    if (!this.rodando || this.fim !== 'nao' || this.tomando >= 0 || jogador.modo === 'cinematica') return;
+    const frasco = quarto.frascoRemedio.getWorldPosition(new THREE.Vector3());
+    if (jogador.modo === 'em_pe' && jogador.camera.position.distanceTo(frasco) > 1.6) {
+      hud.aviso('O remédio está na mesa do PC.', 2);
+      return;
+    }
+    if (this.medicado()) {
+      this.falar('p_ja_tomei', true);
+      hud.aviso('Já tomou. Não se dobra a dose: espere o efeito passar.', 2.5);
+      return;
+    }
+    this.tomando = 0;
+    pablo.definir('remedio');
+    audio.tocar('comprimidos', { pos: frasco, volume: 0.9 });
+    audio.tocar('engolir', { volume: 0.7, atraso: 1.05 });
+    this.doses++;
+    window.setTimeout(() => {
+      if (this.fim !== 'nao') return;
+      this.remedioAte = this.t + EFEITO_REMEDIO;
+      if (!this.ditas.has('p_remedio_hoje')) { this.ditas.add('p_remedio_hoje'); this.falar('p_remedio_hoje', false); }
+      else if (this.r.chance(0.6)) this.falar('p_tomei', false);
+      chat.grupo('remedio_tomou', this.r.inteiro(2, 3), 0.8, 5);
+    }, 1400);
+  }
+
+  // ---------- falas do Pablo ----------
+  falar(id: string, prio = false, atraso = 0): void {
+    if (atraso > 0) { window.setTimeout(() => this.falar(id, prio), atraso * 1000); return; }
+    if (this.fim !== 'nao' && id !== 'p_amanheceu') return;
+    if (prio) { this.filaFalas = this.filaFalas.filter((f) => f.prio); this.filaFalas.unshift({ id, prio }); if (this.falando) this.falando.parar(0.15); this.falando = null; }
+    else if (this.filaFalas.length < 2) this.filaFalas.push({ id, prio });
+  }
+
+  private atualizarFalas(): void {
+    const { audio, hud } = this.p;
+    if (this.falando) return;
+    const f = this.filaFalas.shift();
+    if (!f) return;
+    const s = audio.tocar(f.id, { volume: 1, bus: 'vozes', analisar: true });
+    if (!s) return;
+    this.falando = s;
+    this.ditas.add(f.id);
+    hud.legenda('Pablo', FALAS[f.id] ?? '', s.duracao);
+    s.fonte.onended = () => { if (this.falando === s) this.falando = null; };
+  }
+
+  // ---------- PC ----------
+  private abriuNoPC(oque: string): void {
+    const { chat } = this.p;
+    if (oque === 'lixeira' && !this.ditas.has('p_apaguei')) {
+      this.falar('p_apaguei', false, 0.8);
+      chat.grupo('lixeira', 3, 1, 6);
+      chat.fixo('fa', 'ABRE OS VÍDEOS. eu sei que vc ainda tem', 5);
+    } else if (oque === 'notas' && !this.ditas.has('notas')) {
+      this.ditas.add('notas');
+      chat.grupo('notas', 2, 1, 5);
+    } else if (oque.startsWith('arquivo:') && this.r.chance(0.5)) {
+      chat.grupo('lixeira', 1, 0.8, 3);
+    }
+  }
+
+  // ---------- diretor do Bennet ----------
+  private progresso(): number { return clamp((this.minuto - BENNET_INICIO_MIN) / (FIM_MIN - BENNET_INICIO_MIN), 0, 1); }
+
+  private agendarProxima(minimo = 25): void {
+    const pr = this.progresso();
+    let intervalo = lerp(100, 46, pr) * this.r.entre(0.8, 1.2);
+    if (this.medicado()) intervalo *= 1.25; // o remédio deixa ele mais fraco
+    this.proxVisita = this.t + Math.max(minimo, intervalo);
+  }
+
+  chamarBennet(): void {
+    const { bennet } = this.p;
+    if (bennet.fase === 'ausente') this.iniciarVisita(this.r.chance(0.5) ? 'janela' : 'canto');
+    else if (bennet.fase === 'aviso') this.comecarAtaque();
+  }
+
+  private iniciarVisita(tipo: TipoAviso): void {
+    const { bennet, chat, audio, luzes, jogador } = this.p;
+    this.visitas++;
+    bennet.fase = 'aviso';
+    bennet.tFase = 0;
+    this.tAviso = 0;
+    this.olhandoBennet = 0;
+    this.tForaDaCadeira = 0;
+    this.pediuCadeira = false;
+    this.falouCanto = false;
+    this.duracaoAviso = lerp(13, 8, this.progresso()) * this.r.entre(0.9, 1.15);
+    chat.tensao = 'aviso';
+    if (tipo === 'janela') {
+      bennet.mostrarJanela();
+      audio.tocar('batida_janela', { pos: new THREE.Vector3((JANELA.x0 + JANELA.x1) / 2, 1.5, SALA.z1 + 0.08), volume: 1, distRef: 0.8 });
+      if (this.r.chance(0.6)) this.falar('p_janela', false, 1.6);
+      luzes.piscarAbajur = 0.8;
+    } else {
+      bennet.mostrarCanto();
+      audio.tocar('rangido', { pos: new THREE.Vector3(-1.7, 0.1, 1.3), volume: 0.5, taxa: 0.7 });
+      luzes.piscarAbajur = 1.6;
+    }
+    bennet.comecarDrone();
+    bennet.olharPara(jogador.camera.position);
+    chat.avisar(tipo);
+    if (this.r.chance(0.35)) this.falar(this.r.chance(0.5) ? 'p_tao_vendo' : 'p_nao_e_loucura', false, this.r.entre(4, 7));
+  }
+
+  // O ATAQUE É UM JUMPSCARE: a cadeira gira de uma vez e a cara dele aparece colada na sua,
+  // com o grito. Depois ele fica agarrado na cadeira e começa a defesa (Q e depois E, E, E...).
+  private comecarAtaque(): void {
+    const { bennet, jogador, pc, audio, pablo, chat, hud, rend, opcoes } = this.p;
+    if (jogador.modo === 'pc') { pc.pararDeDigitar(); jogador.sairDoPC(); }
+    if (jogador.modo === 'em_pe') return;
+    bennet.fase = 'puxando';
+    bennet.tFase = 0;
+    this.tPuxao = 0;
+    this.avisouDefesa = false;
+    this.tentouSemRemedio = false;
+    jogador.agarrar();
+    this.puxaoDe = jogador.cadeiraYaw;
+    jogador.cabecaYaw = 0;
+    jogador.pitch = -0.04;
+    // onde o olho vai estar depois do puxão (cadeira virada para o sul)
+    const yaw = jogador.cadeiraYaw;
+    jogador.cadeiraYaw = Math.PI;
+    this.olhoPuxado = jogador.olhoSentado(new THREE.Vector3(), 0);
+    jogador.cadeiraYaw = yaw;
+    bennet.mostrarPuxando(Math.PI);
+    bennet.ancora = this.olhoPuxado.clone().add(new THREE.Vector3(0, -0.05, 0.3));
+    bennet.pesoAncora = 1;
+    bennet.agito = 1;
+    bennet.queixo = 0.62;
+    bennet.olharPara(this.olhoPuxado);
+    const forte = !opcoes.reduzirFlashes;
+    audio.tocar('susto', { volume: 0.9, taxa: 1.12, bus: 'efeitos' });
+    audio.tocar('cadeira', { pos: new THREE.Vector3(CADEIRA_POS.x, 0.4, CADEIRA_POS.z), volume: 1 });
+    audio.volumeBus('musica', 0, 0.05);
+    audio.volumeBus('ambiente', 0.15, 0.3);
+    hud.flash(forte ? 0.85 : 0.5);
+    rend.u.vermelho.value = forte ? 0.55 : 0.25;
+    rend.u.falha.value = forte ? 0.8 : 0.25;
+    this.comecarCoracao();
+    pablo.definir('puxado');
+    pablo.medo = 1;
+    hud.limparLegenda();
+    this.falar('p_solta', true, 0.95);
+    chat.ataque();
+    jogador.tremor = forte ? 3 : 1.4;
+  }
+
+  private empurrarCadeira(): void {
+    const { jogador, hud, audio } = this.p;
+    if (this.tPuxao < 1.05) return;
+    if (!this.medicado()) {
+      jogador.tremor = 2;
+      if (!this.tentouSemRemedio) {
+        this.tentouSemRemedio = true;
+        this.falar('p_travou', true);
+        hud.aviso('Sem o remédio você não tem força. Aperte Q!', 2.5);
+      }
+      return;
+    }
+    const d = anguloDif(jogador.cadeiraYaw, 0);
+    jogador.cadeiraYaw += Math.sign(d || 1) * Math.min(Math.abs(d), 0.27);
+    audio.tocar('rangido', { pos: new THREE.Vector3(CADEIRA_POS.x, 0.5, CADEIRA_POS.z), volume: 0.25, taxa: 1.6 + Math.random() * 0.4 });
+  }
+
+  private comecarAtras(): void {
+    const { bennet, jogador, pablo, pc, hud } = this.p;
+    bennet.fase = 'atras';
+    bennet.tFase = 0;
+    this.olhouFora = 0;
+    jogador.tremor = 0.25;
+    bennet.mostrarAtras();
+    bennet.pararRespiracao(0.2);
+    bennet.comecarRespiracao(0.95);
+    bennet.proxSussurro = 2.2;
+    this.duracaoAtras = lerp(10, 17, this.progresso());
+    pablo.definir('normal');
+    pablo.medo = 0.85;
+    pc.uniforms.ruidoCam.value = 0.6;
+    this.falar('p_olha_tela', true, 0.4);
+    hud.aviso('Olhe só para a tela. Não olhe para ele.', 3.5);
+  }
+
+  private terminouVisita(foiEmbora: boolean): void {
+    const { bennet, jogador, pablo, chat, pc, audio } = this.p;
+    bennet.sumir();
+    jogador.cadeiraTravada = false;
+    jogador.tremor = 0;
+    pablo.medo = 0.25;
+    pc.uniforms.falha.value = 0;
+    pc.uniforms.ruidoCam.value = 0;
+    this.pararCoracao();
+    audio.volumeBus('musica', 0.22, 4);
+    audio.volumeBus('ambiente', 0.55, 3);
+    if (foiEmbora) {
+      this.aguentou++;
+      this.falar('p_foi_embora', false, 0.6);
+      if (this.r.chance(0.5)) this.falar('p_viram', false, 3);
+      else this.falar('p_respira', false, 3);
+      chat.sobreviveu();
+    } else {
+      chat.tensao = 'calmo';
+      chat.grupo('sobreviveu', 2, 1, 5);
+    }
+    this.agendarProxima(28);
+  }
+
+  private comecarCoracao(): void {
+    if (this.coracao) return;
+    this.coracao = this.p.audio.tocar('coracao', { loop: true, volume: 0.5, bus: 'efeitos', taxa: 1.15 });
+  }
+
+  private pararCoracao(): void { this.coracao?.parar(1.5); this.coracao = null; }
+
+  private atualizarBennet(dt: number): void {
+    const { bennet, jogador, chat, hud, pc, luzes, rend, opcoes } = this.p;
+    const u = rend.u;
+    const flashes = opcoes.reduzirFlashes ? 0.35 : 1;
+    if (bennet.fase === 'ausente') {
+      if (this.minuto >= BENNET_INICIO_MIN - 10 && !this.ditas.has('p_ta_vindo')) this.falar('p_ta_vindo', false);
+      if (this.minuto >= BENNET_INICIO_MIN && this.t >= this.proxVisita) this.iniciarVisita(this.r.chance(0.5) ? 'janela' : 'canto');
+      u.falha.value = amortecer(u.falha.value, 0, 3, dt);
+      return;
+    }
+    bennet.olharPara(bennet.fase === 'atras' ? this.posOuvido() : jogador.camera.position);
+    if (bennet.fase === 'aviso') {
+      this.tAviso += dt;
+      // olhar direto para ele por muito tempo é um convite
+      const cabeca = bennet.h.posOsso('head');
+      const ang = jogador.olhandoPara(cabeca);
+      if (ang < 0.2 && jogador.modo !== 'pc') {
+        this.olhandoBennet += dt;
+        if (bennet.tipo === 'canto' && !this.falouCanto) { this.falouCanto = true; this.falar('p_canto', false); }
+      } else this.olhandoBennet = Math.max(0, this.olhandoBennet - dt * 0.5);
+      pc.uniforms.falha.value = 0.08 * flashes * (0.5 + 0.5 * Math.sin(this.tAviso * 7));
+      if (jogador.modo === 'em_pe') {
+        this.tForaDaCadeira += dt;
+        if (!this.pediuCadeira && this.tAviso > this.duracaoAviso * 0.5) {
+          this.pediuCadeira = true;
+          this.falar('p_volta_cadeira', true);
+          chat.grupo('levantou', 2, 0.5, 3);
+          chat.fixo('certo', 'volta pra cadeira, ele quer ela.', 1.2);
+          hud.aviso('Volte para a cadeira!', 3);
+        }
+        if (this.tAviso > this.duracaoAviso + 15) { this.derrota('cadeira'); return; }
+      }
+      if (this.olhandoBennet > 1.8 || this.tAviso > this.duracaoAviso) {
+        if (jogador.modo === 'em_pe') return; // espera ele sentar (com limite acima)
+        if (this.medicado() && this.olhandoBennet < 1.8 && this.r.chance(0.45)) { this.terminouVisita(true); return; }
+        this.comecarAtaque();
+      }
+      return;
+    }
+    if (bennet.fase === 'puxando') {
+      this.tPuxao += dt;
+      const tp = this.tPuxao;
+      // jumpscare: a cadeira gira de uma vez (0,15 s), a cara dele fica colada e depois ele recua até agarrar a cadeira
+      const susto = 1 - suave(0.7, 1.2, tp);
+      bennet.pesoAncora = susto;
+      bennet.agito = susto;
+      bennet.queixo = lerp(0.1, 0.62 + Math.sin(tp * 37) * 0.06, susto);
+      if (susto <= 0) bennet.ancora = null;
+      if (tp < 1.2) {
+        jogador.tremor = lerp(0.6, opcoes.reduzirFlashes ? 1.4 : 3, susto);
+        jogador.cabecaYaw = amortecer(jogador.cabecaYaw, 0, 12, dt);
+        jogador.pitch = amortecer(jogador.pitch, -0.04, 12, dt);
+      }
+      if (tp >= 1.2 && !this.avisouDefesa) {
+        this.avisouDefesa = true;
+        hud.aviso(this.medicado() ? 'Aperte E várias vezes para voltar ao PC!' : 'Q: remédio. Depois E várias vezes para voltar ao PC!', 4);
+      }
+      if (tp < 0.15) {
+        jogador.cadeiraYaw = this.puxaoDe + anguloDif(this.puxaoDe, Math.PI) * suave(0, 1, tp / 0.15);
+        luzes.brilhoMonitor *= 0.4;
+      } else if (tp < 1.2) {
+        jogador.cadeiraYaw = Math.PI;
+      } else {
+        // ele puxa de volta
+        const forca = lerp(0.22, 0.42, this.progresso());
+        const d = anguloDif(jogador.cadeiraYaw, Math.PI);
+        if (Math.abs(d) > 0.02) jogador.cadeiraYaw += Math.sign(d) * Math.min(Math.abs(d), forca * dt);
+        if (Math.abs(anguloDif(jogador.cadeiraYaw, 0)) < 0.3) { this.comecarAtras(); return; }
+        if (this.tPuxao > 12) { this.derrota('puxou'); return; }
+      }
+      u.vermelho.value = amortecer(u.vermelho.value, 0.25 * flashes, 4, dt);
+      u.falha.value = amortecer(u.falha.value, 0.15 * flashes, 3, dt);
+      pc.uniforms.falha.value = 0.4 * flashes;
+      return;
+    }
+    if (bennet.fase === 'atras') {
+      jogador.cadeiraYaw = amortecer(jogador.cadeiraYaw, 0, 8, dt);
+      u.vermelho.value = amortecer(u.vermelho.value, 0, 2, dt);
+      u.falha.value = 0.05 * flashes;
+      pc.uniforms.falha.value = (0.18 + 0.12 * Math.sin(bennet.tFase * 9)) * flashes;
+      luzes.brilhoMonitor *= 0.75 + 0.25 * Math.sin(bennet.tFase * 17) * flashes;
+      const fora = jogador.modo === 'pc' ? 0 : jogador.anguloParaTela();
+      if (fora > 0.62) this.olhouFora += dt; else this.olhouFora = Math.max(0, this.olhouFora - dt * 0.6);
+      if (this.olhouFora > 0.55) { this.derrota('olhou'); return; }
+      bennet.proxSussurro -= dt;
+      if (bennet.proxSussurro <= 0 && bennet.tFase < this.duracaoAtras - 2) {
+        bennet.proxSussurro = this.r.entre(3.2, 4.6);
+        const s = bennet.sussurrar();
+        hud.legenda('Bennet', TEXTOS_BENNET[s], 2.2, 'bennet');
+      }
+      if (bennet.tFase > this.duracaoAtras) this.terminouVisita(true);
+    }
+  }
+
+  private posOuvido(): THREE.Vector3 {
+    const cam = this.p.jogador.camera;
+    const dir = new THREE.Vector3(1, 0, 0.35).applyQuaternion(cam.quaternion);
+    return cam.position.clone().addScaledVector(dir, 0.12);
+  }
+
+  // ---------- derrota ----------
+  derrota(motivo: Motivo): void {
+    const { jogador, bennet, audio, hud, pc, rend, opcoes, chat } = this.p;
+    if (this.fim !== 'nao') return;
+    this.fim = 'derrota';
+    this.motivo = motivo;
+    this.tFim = 0;
+    pc.pararDeDigitar();
+    jogador.modo = 'cinematica';
+    jogador.cadeiraTravada = true;
+    this.camSusto.copy(jogador.camera.position);
+    bennet.pararRespiracao(0.1);
+    bennet.fase = 'susto';
+    bennet.mostrarSusto(jogador.camera, 1.1);
+    bennet.olharPara(jogador.camera.position);
+    bennet.queixo = 0.66;
+    audio.tocar('susto', { volume: 1, bus: 'efeitos' });
+    audio.volumeBus('musica', 0, 0.1);
+    hud.flash(0.7);
+    hud.limparLegenda();
+    rend.u.falha.value = opcoes.reduzirFlashes ? 0.3 : 1;
+    rend.u.vermelho.value = opcoes.reduzirFlashes ? 0.2 : 0.6;
+    chat.tensao = 'ataque';
+    this.filaFalas = [];
+    this.falando?.parar(0.05);
+    this.falando = null;
+  }
+
+  private atualizarDerrota(dt: number): void {
+    const { jogador, bennet, rend, pc, pablo, audio, chat, hud, opcoes } = this.p;
+    this.tFim += dt;
+    const t = this.tFim;
+    const u = rend.u;
+    const cam = jogador.camera;
+    if (t < 1.3) {
+      // o bote: ele avança até o rosto, de boca aberta
+      cam.position.copy(this.camSusto);
+      const d = lerp(1.1, 0.36, suave(0, 0.22, t));
+      bennet.mostrarSusto(cam, d);
+      bennet.olharPara(cam.position);
+      bennet.queixo = 0.66 + Math.sin(t * 40) * 0.07;
+      const treme = (opcoes.reduzirFlashes ? 0.004 : 0.016) * (1 - t / 1.3);
+      cam.position.add(new THREE.Vector3((Math.random() - 0.5) * treme, (Math.random() - 0.5) * treme, 0));
+      return;
+    }
+    if (t < 2.4) {
+      u.escuro.value = 1;
+      bennet.sumir();
+      u.falha.value = 0;
+      u.vermelho.value = 0;
+      return;
+    }
+    // final: a live mostra o Pablo sorrindo para a webcam
+    {
+      if (pablo.estado !== 'possuido') {
+        jogador.cadeiraYaw = 0;
+        jogador.cabecaYaw = 0;
+        pablo.definir('possuido');
+        pablo.medo = 0;
+        pc.abrir('live');
+        pc.uniforms.ruidoCam.value = 0.3;
+        audio.volumeBus('ambiente', 0.25, 1);
+      }
+      u.escuro.value = amortecer(u.escuro.value, 0, 3, dt);
+      cam.position.set(TELA.x, TELA.centroY + 0.01, TELA.z + 0.42);
+      cam.lookAt(TELA.x, TELA.centroY, TELA.z);
+      cam.fov = 52;
+      cam.updateProjectionMatrix();
+      if (t > 5.2 && !this.ditas.has('b_boa_noite')) {
+        this.ditas.add('b_boa_noite');
+        const s = audio.tocar('b_boa_noite', { volume: 1, bus: 'vozes', analisar: true });
+        hud.legenda('Pablo?', TEXTOS_BENNET.b_boa_noite, s?.duracao ?? 3, 'bennet');
+        pc.tituloLive = 'BENNET VOLTOU';
+        pc.tituloAlerta = true;
+        pc.marcarSujo();
+        chat.grupo('derrota', 10, 0.5, 9);
+        chat.fixo('fa', 'ELE VOLTOU!!! EU SABIA', 1.5);
+        chat.fixo('teatro', '...isso não tá no roteiro', 4);
+      }
+      pc.uniforms.falha.value = t > 5.2 ? 0.12 * (opcoes.reduzirFlashes ? 0.3 : 1) : 0;
+      if (t > 12.5 && !this.ditas.has('painel_derrota')) {
+        this.ditas.add('painel_derrota');
+        this.mostrarDerrota();
+      }
+    }
+  }
+
+  private mostrarDerrota(): void {
+    const textos: Record<Motivo, string> = {
+      puxou: 'Você não voltou para o PC a tempo. Ele queria a cadeira, e agora ela é dele.',
+      olhou: 'Você olhou para ele. Uma vez já bastou.',
+      cadeira: 'Você deixou a cadeira vazia. Ele sentou.',
+    };
+    el('derrota-titulo').textContent = 'BENNET VOLTOU';
+    el('derrota-texto').textContent = textos[this.motivo] + ' Dica: Q toma o remédio. Depois aperte E várias vezes para voltar ao PC e olhe só para a tela até a respiração sumir.';
+    el('derrota-stats').innerHTML = this.estatisticas();
+    this.rodando = false;
+    document.exitPointerLock();
+    painel('derrota', true);
+  }
+
+  private estatisticas(): string {
+    return `Chegou até: <b>${formatarHora(this.minuto)}</b><br>Visitas do Bennet que você aguentou: <b>${this.aguentou}</b> de ${this.visitas}<br>Remédio tomado: <b>${this.doses}</b> ${this.doses === 1 ? 'vez' : 'vezes'}`;
+  }
+
+  // ---------- amanhecer ----------
+  private amanhecer(): void {
+    const { bennet, jogador, audio, chat, hud } = this.p;
+    this.fim = 'amanheceu';
+    this.tFim = 0;
+    bennet.sumir();
+    jogador.cadeiraTravada = false;
+    jogador.tremor = 0;
+    this.pararCoracao();
+    audio.volumeBus('musica', 0.22, 2);
+    audio.volumeBus('ambiente', 0.55, 2);
+    this.p.rend.u.vermelho.value = 0;
+    this.p.rend.u.falha.value = 0;
+    this.p.pc.uniforms.falha.value = 0;
+    hud.hora('06:00');
+    this.filaFalas = [];
+    this.falar('p_amanheceu', true, 2.5);
+    chat.tensao = 'calmo';
+    chat.grupo('amanheceu', 8, 0.5, 10);
+    chat.fixo('certo', 'acabou. vc conseguiu. vai descansar.', 3);
+    chat.fixo('fa', '...amanhã ele volta', 7);
+  }
+
+  private atualizarAmanhecer(dt: number): void {
+    const { luzes } = this.p;
+    this.tFim += dt;
+    luzes.amanhecer = suave(0, 9, this.tFim);
+    if (this.tFim > 13 && !this.ditas.has('painel_fim')) {
+      this.ditas.add('painel_fim');
+      el('fim-texto').textContent = '6:00. O sol nasceu e a live acabou. Você aguentou a noite inteira, e o chat viu tudo.';
+      el('fim-stats').innerHTML = this.estatisticas();
+      this.rodando = false;
+      document.exitPointerLock();
+      painel('fim', true);
+    }
+  }
+
+  // ---------- quadro ----------
+  atualizar(dt: number): void {
+    const P = this.p;
+    const { jogador, pablo, bennet, chat, pc, luzes, hud, quarto, audio, rend, poeira, fora, opcoes } = P;
+    this.tempoTotal += dt;
+    if (this.rodando) {
+      this.t += dt;
+      if (this.fim === 'nao') {
+        this.minuto = Math.min(FIM_MIN, this.minuto + (dt * this.velocidade) / SEG_POR_MIN);
+        if (this.minuto >= FIM_MIN) this.amanhecer();
+      }
+      // hora cheia
+      const hora = Math.floor(this.minuto / 60);
+      if (hora > this.horaAnunciada && this.fim === 'nao') {
+        this.horaAnunciada = hora;
+        hud.hora(formatarHora(hora * 60));
+        chat.grupo('hora', this.r.inteiro(1, 2), 0.5, 4, formatarHora(hora * 60));
+      }
+      if (this.fim === 'nao') this.atualizarBennet(dt);
+      else if (this.fim === 'derrota') this.atualizarDerrota(dt);
+      else this.atualizarAmanhecer(dt);
+      // remédio
+      if (this.tomando >= 0) {
+        this.tomando += dt;
+        const k = this.tomando < 0.6 ? suave(0, 0.6, this.tomando) : 1 - suave(1.2, 1.7, this.tomando);
+        quarto.frascoRemedio.position.y = 0.787 + k * 0.08;
+        quarto.frascoRemedio.rotation.z = k * 0.5;
+        if (this.tomando > 1.8) { this.tomando = -1; quarto.frascoRemedio.position.y = 0.787; quarto.frascoRemedio.rotation.z = 0; }
+      }
+      const med = this.medicado();
+      rend.u.calma.value = amortecer(rend.u.calma.value, med ? 0.55 : 0, 1.5, dt);
+      if (this.fim === 'nao') {
+        const resta = Math.ceil(this.remedioAte - this.t);
+        const perigo = bennet.fase === 'puxando' || bennet.fase === 'aviso';
+        hud.remedio(med ? `💊 Remédio fazendo efeito (${resta} s)` : perigo ? '💊 Remédio: TOME AGORA (Q)' : '💊 Remédio: pode tomar (Q)');
+        if (!this.avisouRemedio && this.t > 30 && this.doses === 0) {
+          this.avisouRemedio = true;
+          hud.aviso('Dica: Q toma o remédio (o frasco fica na mesa).', 4);
+        }
+      } else hud.remedio('');
+      // falas soltas
+      if (this.fim === 'nao' && bennet.fase === 'ausente') {
+        this.proxFalaSolta -= dt;
+        if (this.proxFalaSolta <= 0) {
+          this.proxFalaSolta = this.r.entre(70, 120);
+          const silencioso = chat.tempo - chat.ultimoJogador > 70;
+          if (silencioso && this.t - this.ultimaFalaComigo > 120) { this.ultimaFalaComigo = this.t; this.falar('p_fala_comigo'); }
+          else this.falar(this.r.um(['p_obrigado', 'p_quem_chegou', 'p_to_bem', 'p_nao_e_loucura', 'p_respira']));
+        }
+      }
+      this.atualizarFalas();
+      chat.atualizar(dt);
+    }
+    // relógio que faz tique
+    this.proxTique -= dt;
+    if (this.proxTique <= 0 && this.rodando) {
+      this.proxTique = 1;
+      audio.tocar('tique', { pos: new THREE.Vector3(MESA_X + 0.72, 1.82, SALA.z0 + 0.05), volume: 0.18, distRef: 0.5 });
+    }
+    // jogador e corpos (a cadeira gira junto com o jogador sentado)
+    jogador.atualizar(dt, this.tempoTotal);
+    quarto.cadeira.rotation.y = jogador.cadeiraYaw;
+    pablo.nivelVoz = audio.nivelVoz();
+    pablo.atualizar(dt, jogador, this.tempoTotal);
+    bennet.atualizar(dt, this.tempoTotal);
+    // PC e luzes
+    pc.atualizar(dt, this.minuto);
+    luzes.corMonitor.copy(pc.corMedia);
+    if (bennet.fase !== 'puxando' && bennet.fase !== 'atras') luzes.brilhoMonitor = pc.brilhoMedio;
+    luzes.atualizar(dt, this.tempoTotal, opcoes.reduzirFlashes);
+    luzes.brilhoMonitor = pc.brilhoMedio;
+    quarto.abajur.ligado = luzes.abajurLigado;
+    animarQuarto(quarto, this.minuto, this.t, dt);
+    animarFora(fora, this.tempoTotal, luzes.amanhecer);
+    poeira.atualizar(dt, this.tempoTotal, luzes.corMonitor, luzes.brilhoMonitor, luzes.abajurLigado ? 1 : 0, window.innerHeight);
+    if (quarto.ventilador) quarto.ventilador.rotation.y += dt * 0.0;
+    // mira e dica
+    if (this.rodando && this.fim === 'nao') {
+      if (jogador.modo === 'pc') {
+        hud.esconderMira(true);
+        hud.dica(pc.digitando ? 'Enter envia · botão direito para de digitar' : pc.dicaAtual || 'Botão direito: sair do PC', false);
+      } else {
+        hud.esconderMira(false);
+        const alvo = quarto.interacoes.mirar(jogador.camera, quarto.bloqueadores);
+        if (alvo) hud.dica(alvo.item.dica(), true);
+        else if (bennet.fase === 'puxando') hud.dica(this.medicado() ? 'E E E E — volte para o PC!' : 'Q — tome o remédio!', false);
+        else hud.dica(null, false);
+      }
+    } else hud.dica(null, false);
+    audio.ouvinte(jogador.camera);
+    hud.atualizar(dt);
+    if (opcoes.modoTeste) {
+      hud.teste(`${formatarHora(this.minuto)}  relógio ${this.velocidade}×\nBennet: ${bennet.fase}${bennet.fase === 'ausente' ? `  próxima em ${Math.max(0, Math.round(this.proxVisita - this.t))} s` : ''}\nremédio: ${this.medicado() ? 'ativo' : 'não'}  modo: ${jogador.modo}\n1 Bennet · 2-7 outros · T +30min · 0 rápido`);
+    } else hud.teste(null);
+    void CADEIRA_POS;
+  }
+
+  pausar(): void { this.p.audio.pausar(); }
+  continuar(): void { this.p.audio.continuar(); }
+}

@@ -31,7 +31,14 @@ export interface Som {
 export const VOZES = ['p_abertura', 'p_remedio_hoje', 'p_fala_comigo', 'p_ta_vindo', 'p_nao_e_loucura', 'p_tao_vendo', 'p_olha_tela',
   'p_respira', 'p_apaguei', 'p_personagem', 'p_tomei', 'p_ja_tomei', 'p_solta', 'p_foi_embora', 'p_viram', 'p_amanheceu',
   'p_volta_cadeira', 'p_janela', 'p_canto', 'p_obrigado', 'p_quem_chegou', 'p_to_bem', 'p_travou',
-  'b_olha', 'b_gostavam', 'b_descansa', 'b_cadeira', 'b_atuando', 'b_lembra', 'b_boa_noite'] as const;
+  'b_olha', 'b_gostavam', 'b_descansa', 'b_cadeira', 'b_atuando', 'b_lembra', 'b_boa_noite',
+  'p_conversa_fantasma', 'p_conversa_madrugada', 'p_conversa_comida', 'p_conversa_jogo', 'p_conversa_sono', 'p_conversa_bennet',
+  'p_juro', 'p_nao_e_loucura2', 'p_caiu_live', 'p_voltou_live',
+  'p_porta_pizza', 'p_corre', 'p_luz', 'p_em_casa', 'n_pizza', 'n_q1', 'n_q2', 'n_q3', 'n_q4', 'n_q5', 'n_q6', 'n_q7', 'n_q8', 'n_q9', 'n_q10',
+  'n_bom', 'n_ruim', 'n_paz', 'n_raiva', 'n_voltei', 'n_achei',
+  'p_respiracao', 'g_demorou', 'g_minha_vez', 'p_doutora_nao', 's_doutora', 's_abre', 's_amigos', 's_fica', 'p_nao_olha_stef',
+  'p_banheiro', 'p_cavalo', 'p_nao_atende', 'p_robloxo', 'd_vamos', 'p_clipe', 'p_pc_explode',
+  'p_gravacao', 'p_ja_fui', 'p_encerrar', 'b_sem_mim'] as const;
 
 export class MotorAudio {
   ctx!: AudioContext;

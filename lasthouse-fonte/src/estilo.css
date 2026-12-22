@@ -85,3 +85,8 @@ button.secundario { background: #26282c; font-size: 14px; letter-spacing: 1px; p
 .ch-msg.stef { background: rgba(240,240,255,0.08); border-radius: 5px; padding: 1px 5px; font-style: italic; }
 .ch-msg.removida span { color: #8a919c; font-style: italic; }
 #ch-parcial { margin-top: 6px; color: #ffd8a8; font-style: italic; }
+
+.voz-ia { margin-top: 10px; }
+.voz-ia .linha { justify-content: space-between; gap: 10px; }
+.voz-ia .nota { margin: 6px 0 0; font-size: 13px; color: #aab2bf; line-height: 1.4; }
+button.mini { padding: 5px 12px; font-size: 13px; margin: 0; width: auto; }

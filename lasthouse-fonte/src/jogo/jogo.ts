@@ -17,6 +17,7 @@ import type { Webcam } from '../pc/webcam';
 import type { MotorAudio, Som } from '../audio/motor';
 import type { Hud } from '../ui/hud';
 import type { ChatHud } from '../ui/chatHud';
+import type { Voz } from '../chat/voz';
 import { painel, el } from '../ui/hud';
 import { Aleatorio, anguloDif, clamp, formatarHora, lerp, suave, amortecer } from '../util';
 
@@ -47,7 +48,66 @@ export const FALAS: Record<string, string> = {
   p_quem_chegou: 'quem chegou agora: aqui é o b3nny. a gente fica acordado até as seis.',
   p_to_bem: 'eu tô bem. eu tô bem. só tá frio aqui.',
   p_travou: 'não mexe... não mexe!',
+  p_conversa_fantasma: 'chat, vocês acreditam em fantasma? sério, respondam.',
+  p_conversa_madrugada: 'qual foi a coisa mais estranha que já aconteceu com vocês de madrugada?',
+  p_conversa_comida: 'tô com fome. o que vocês tão comendo aí?',
+  p_conversa_jogo: 'depois eu abro um jogo pra gente. qual vocês querem?',
+  p_conversa_sono: 'quem aí tem aula ou trabalho amanhã e tá aqui comigo?',
+  p_conversa_bennet: 'vocês lembram do canal antigo? eu não gosto de lembrar.',
+  p_juro: 'eu juro que ele vem hoje. eu sinto quando ele vem.',
+  p_nao_e_loucura2: 'eu tô tomando o remédio, eu tô indo na terapia. não é loucura. é ele.',
+  p_caiu_live: 'a live caiu? chat? alguém?',
+  p_voltou_live: 'voltou. voltou a live. vocês tão aí?',
+  p_porta_pizza: 'alguém bateu na porta... eu não pedi pizza.',
+  p_corre: 'corre. corre!',
+  p_luz: 'a luz da janela... a casa é por ali.',
+  p_em_casa: 'tô em casa. tô em casa.',
+  p_respiracao: 'vocês tão ouvindo essa respiração? tem alguém aqui dentro.',
+  p_doutora_nao: 'a doutora nunca viria aqui de madrugada. eu não vou abrir.',
+  p_nao_olha_stef: 'não olha pra ela. joga. só joga.',
+  p_banheiro: 'preciso ir ao banheiro. já volto, chat.',
+  p_cavalo: 'que... que isso?!',
+  p_nao_atende: 'não atende. não atende.',
+  p_robloxo: 'esse jogo tá todo bugado...',
+  p_clipe: 'um clipe meu? deixa eu ver.',
+  p_pc_explode: 'o pc... sai de perto!',
+  p_gravacao: 'vamos ver a gravação de ontem.',
+  p_ja_fui: 'eu já fui você. não sou mais.',
+  p_encerrar: 'obrigado, chat. vou encerrar a live. boa noite.',
 };
+
+// falas dos outros (legenda com o nome de quem fala)
+export const FALAS_OUTROS: Record<string, [string, string]> = {
+  n_pizza: ['Entregador', 'boa noite. pizza.'],
+  n_q1: ['Entregador', 'você mora sozinho?'],
+  n_q2: ['Entregador', 'não lembra de mim, né?'],
+  n_q3: ['Entregador', 'se alguém gritar aqui, quem escuta?'],
+  n_q4: ['Entregador', 'quanto tempo você riu daquele vídeo?'],
+  n_q5: ['Entregador', 'você sabe quanto tempo eu fiquei naquele portão?'],
+  n_q6: ['Entregador', 'você ainda faz pegadinha com entregador?'],
+  n_q7: ['Entregador', 'o Bennet tá aí dentro?'],
+  n_q8: ['Entregador', 'você ia abrir a porta se soubesse que era eu?'],
+  n_q9: ['Entregador', 'por que a sua janela é a única acesa na estrada?'],
+  n_q10: ['Entregador', 'você já pediu desculpa pra alguém?'],
+  n_bom: ['Entregador', 'hm.'],
+  n_ruim: ['Entregador', 'resposta errada.'],
+  n_paz: ['Neex', 'tá pago. boa noite, Pablo.'],
+  n_raiva: ['Neex', 'eu volto antes das seis.'],
+  n_voltei: ['Neex', 'voltei.'],
+  n_achei: ['Neex', 'achei você.'],
+  g_demorou: ['Geraldo', 'demorou.'],
+  g_minha_vez: ['Geraldo', 'agora é a minha vez de procurar.'],
+  s_doutora: ['Voz atrás da porta', 'Pablo? é a doutora Helena. abre a porta, eu vim ver como você tá.'],
+  s_abre: ['Voz atrás da porta', 'abre, Pablo. sou eu. abre a porta.'],
+  s_amigos: ['Stef', 'a gente ia ser amigos.'],
+  s_fica: ['Stef', 'fica comigo, B3NNY.'],
+  d_vamos: ['Dollzita', 'VAMOS JOGAR, B3NNY?'],
+  b_sem_mim: ['Bennet', 'você não consegue sem mim.'],
+};
+
+// o que o Pablo fala sozinho quando a casa está quieta (puxa conversa com o chat)
+const FALAS_SOLTAS = ['p_obrigado', 'p_quem_chegou', 'p_to_bem', 'p_respira', 'p_conversa_fantasma', 'p_conversa_madrugada',
+  'p_conversa_comida', 'p_conversa_jogo', 'p_conversa_sono', 'p_conversa_bennet', 'p_juro', 'p_nao_e_loucura2', 'p_nao_e_loucura'];
 
 const EFEITO_REMEDIO = 60; // segundos reais
 type Motivo = 'puxou' | 'olhou' | 'cadeira';
@@ -55,7 +115,7 @@ type Motivo = 'puxou' | 'olhou' | 'cadeira';
 export interface Partes {
   rend: Renderizador; cena: THREE.Scene; quarto: Quarto; luzes: Luzes; fora: Fora; poeira: Poeira;
   jogador: Jogador; pablo: Pablo; bennet: Bennet; chat: Chat; pc: Computador; webcam: Webcam;
-  audio: MotorAudio; hud: Hud; chatHud: ChatHud; opcoes: Opcoes;
+  audio: MotorAudio; hud: Hud; chatHud: ChatHud; voz: Voz; opcoes: Opcoes;
 }
 
 export class Jogo {
@@ -106,6 +166,14 @@ export class Jogo {
   private tempoTotal = 0;
   private abriuFantasia = false;
   testeTexto = '';
+  // um ataque mortal por vez, com respiro entre eles
+  ataqueAtivo: string | null = null;
+  private respiroAte = 0;
+  // público: a live cai com zero espectadores e o Bennet entra
+  private bennetForcado = false;
+  private visitaForcada = false;
+  private reconectarEm = -1;
+  private falasSoltas: string[] = [];
 
   constructor(private p: Partes) {
     const { jogador, quarto, pc } = p;
@@ -133,6 +201,8 @@ export class Jogo {
     jogador.aoTecla = (k) => this.tecla(k);
     jogador.aoPasso = () => p.audio.tocar('passo', { pos: new THREE.Vector3(jogador.pos.x, 0.05, jogador.pos.z), volume: 0.35, taxa: 0.9 + Math.random() * 0.2 });
     pc.aoAbrir = (oque) => this.abriuNoPC(oque);
+    p.chat.contexto = () => ({ hora: formatarHora(this.minuto), evento: this.descreverEvento(), stef: p.chat.stefAtiva, aliado: p.chat.aliadoRipDuck });
+    p.chat.aoCair = () => this.liveCaiu();
     window.addEventListener('tomarRemedio', () => this.tomarRemedio());
     window.addEventListener('falaPablo', (e) => {
       const d = (e as CustomEvent).detail as string;
@@ -178,6 +248,13 @@ export class Jogo {
     this.proxFalaSolta = this.r.entre(40, 60);
     this.ultimaFalaComigo = -999;
     this.abriuFantasia = false;
+    this.ataqueAtivo = null;
+    this.respiroAte = 0;
+    this.bennetForcado = false;
+    this.visitaForcada = false;
+    this.reconectarEm = -1;
+    this.falasSoltas = this.r.embaralhar([...FALAS_SOLTAS]);
+    pc.aoVivo = true;
     // primeira visita do Bennet entre 22:30 e 22:50
     this.proxVisita = (BENNET_INICIO_MIN - INICIO_MIN) * SEG_POR_MIN + this.r.entre(0, 40);
     bennet.sumir();
@@ -246,6 +323,8 @@ export class Jogo {
     if (!this.rodando) return;
     const { jogador, bennet, hud, opcoes } = this.p;
     if (k === 'q') { this.tomarRemedio(); return; }
+    if (k === 'm') { this.p.voz.alternar(); if (this.p.voz.estado === 'indisponivel' || this.p.voz.estado === 'negado') hud.aviso('Microfone indisponível aqui: ' + this.p.voz.motivo, 3.5); return; }
+    if (k === 'enter' && jogador.modo === 'pc' && this.fim === 'nao') { this.p.pc.focarChat(); return; }
     if (k === 'e') {
       if (bennet.fase === 'puxando') { this.empurrarCadeira(); return; }
       if (jogador.modo === 'sentado') jogador.virarParaPC();
@@ -314,7 +393,64 @@ export class Jogo {
     this.falando = s;
     this.ditas.add(f.id);
     hud.legenda('Pablo', FALAS[f.id] ?? '', s.duracao);
+    if (this.fim === 'nao') this.p.chat.pabloFalou(f.id, FALAS[f.id] ?? '');
     s.fonte.onended = () => { if (this.falando === s) this.falando = null; };
+  }
+
+  // fala de outro personagem, com som 3D e legenda com o nome
+  voz(id: string, pos?: THREE.Vector3, volume = 1): Som | null {
+    const { audio, hud } = this.p;
+    const s = audio.tocar(id, { pos, volume, bus: 'vozes', distRef: 1.2 });
+    const f = FALAS_OUTROS[id];
+    if (f) hud.legenda(f[0], f[1], s?.duracao ?? 2.5, id.startsWith('b_') || id.startsWith('s_') || id.startsWith('d_') ? 'bennet' : undefined);
+    return s;
+  }
+
+  // ---------- diretor geral ----------
+  podeAtacar(quem: string): boolean {
+    return this.fim === 'nao' && (this.ataqueAtivo === null || this.ataqueAtivo === quem) && (this.ataqueAtivo === quem || this.t >= this.respiroAte);
+  }
+  travarAtaque(quem: string): void { this.ataqueAtivo = quem; }
+  soltarAtaque(quem: string, respiro = 22): void {
+    if (this.ataqueAtivo !== quem) return;
+    this.ataqueAtivo = null;
+    this.respiroAte = this.t + respiro;
+  }
+
+  // o que está acontecendo agora (vai para a IA do chat)
+  descreverEvento(): string {
+    const { bennet, chat } = this.p;
+    if (chat.caiu) return 'a live caiu, ninguém está vendo';
+    if (bennet.fase === 'aviso') return bennet.tipo === 'janela' ? 'uma criatura alta, magra e sorridente está na janela, olhando para dentro' : 'uma criatura alta e sorridente está parada no canto do quarto, perto da porta';
+    if (bennet.fase === 'puxando') return 'a criatura agarrou a cadeira do B3NNY e está puxando ele para longe do PC';
+    if (bennet.fase === 'atras') return 'a criatura está atrás do B3NNY sussurrando no ouvido dele; ele não pode olhar para trás';
+    return 'nada de estranho agora; a casa está quieta';
+  }
+
+  // ---------- público ----------
+  private liveCaiu(): void {
+    const { pc, hud, audio } = this.p;
+    if (this.fim !== 'nao') return;
+    pc.aoVivo = false;
+    pc.tituloLive = 'TRANSMISSÃO ENCERRADA — 0 espectadores';
+    pc.tituloAlerta = true;
+    pc.marcarSujo();
+    hud.aviso('A live caiu: ninguém está assistindo. Você está sozinho com ele.', 4.5);
+    this.falar('p_caiu_live', true, 0.6);
+    audio.volumeBus('musica', 0, 2);
+    this.bennetForcado = true;
+  }
+
+  private voltarLive(): void {
+    const { pc, chat, audio } = this.p;
+    this.reconectarEm = -1;
+    pc.aoVivo = true;
+    pc.tituloLive = 'MADRUGADA ATÉ AS 6 | conversando com vcs 💬';
+    pc.tituloAlerta = false;
+    pc.marcarSujo();
+    chat.reconectar(this.r.inteiro(22, 30));
+    audio.volumeBus('musica', 0.22, 3);
+    this.falar('p_voltou_live', false, 0.5);
   }
 
   // ---------- PC ----------
@@ -350,6 +486,7 @@ export class Jogo {
 
   private iniciarVisita(tipo: TipoAviso): void {
     const { bennet, chat, audio, luzes, jogador } = this.p;
+    this.travarAtaque('bennet');
     this.visitas++;
     bennet.fase = 'aviso';
     bennet.tFase = 0;
@@ -465,6 +602,9 @@ export class Jogo {
     this.pararCoracao();
     audio.volumeBus('musica', 0.22, 4);
     audio.volumeBus('ambiente', 0.55, 3);
+    this.soltarAtaque('bennet', 20);
+    this.visitaForcada = false;
+    if (!this.p.pc.aoVivo) this.reconectarEm = this.t + 4;
     if (foiEmbora) {
       this.aguentou++;
       this.falar('p_foi_embora', false, 0.6);
@@ -491,7 +631,15 @@ export class Jogo {
     const flashes = opcoes.reduzirFlashes ? 0.35 : 1;
     if (bennet.fase === 'ausente') {
       if (this.minuto >= BENNET_INICIO_MIN - 10 && !this.ditas.has('p_ta_vindo')) this.falar('p_ta_vindo', false);
-      if (this.minuto >= BENNET_INICIO_MIN && this.t >= this.proxVisita) this.iniciarVisita(this.r.chance(0.5) ? 'janela' : 'canto');
+      if (this.bennetForcado && this.podeAtacar('bennet') && jogador.modo !== 'cinematica') {
+        // live caiu: ele entra sem esperar
+        this.bennetForcado = false;
+        this.visitaForcada = true;
+        this.iniciarVisita(this.r.chance(0.5) ? 'janela' : 'canto');
+        this.duracaoAviso = 3.5;
+      } else if (this.minuto >= BENNET_INICIO_MIN && this.t >= this.proxVisita && this.podeAtacar('bennet') && jogador.modo !== 'cinematica') {
+        this.iniciarVisita(this.r.chance(0.5) ? 'janela' : 'canto');
+      } else if (this.t >= this.proxVisita && !this.podeAtacar('bennet')) this.proxVisita = this.t + 8;
       u.falha.value = amortecer(u.falha.value, 0, 3, dt);
       return;
     }
@@ -519,7 +667,7 @@ export class Jogo {
       }
       if (this.olhandoBennet > 1.8 || this.tAviso > this.duracaoAviso) {
         if (jogador.modo === 'em_pe') return; // espera ele sentar (com limite acima)
-        if (this.medicado() && this.olhandoBennet < 1.8 && this.r.chance(0.45)) { this.terminouVisita(true); return; }
+        if (!this.visitaForcada && this.medicado() && this.olhandoBennet < 1.8 && this.r.chance(0.45)) { this.terminouVisita(true); return; }
         this.comecarAtaque();
       }
       return;
@@ -768,13 +916,17 @@ export class Jogo {
         }
       } else hud.remedio('');
       // falas soltas
-      if (this.fim === 'nao' && bennet.fase === 'ausente') {
+      if (this.reconectarEm > 0 && this.t >= this.reconectarEm && this.fim === 'nao') this.voltarLive();
+      if (this.fim === 'nao' && bennet.fase === 'ausente' && !this.ataqueAtivo && !chat.caiu) {
         this.proxFalaSolta -= dt;
         if (this.proxFalaSolta <= 0) {
           this.proxFalaSolta = this.r.entre(70, 120);
           const silencioso = chat.tempo - chat.ultimoJogador > 70;
           if (silencioso && this.t - this.ultimaFalaComigo > 120) { this.ultimaFalaComigo = this.t; this.falar('p_fala_comigo'); }
-          else this.falar(this.r.um(['p_obrigado', 'p_quem_chegou', 'p_to_bem', 'p_nao_e_loucura', 'p_respira']));
+          else {
+            if (!this.falasSoltas.length) this.falasSoltas = this.r.embaralhar([...FALAS_SOLTAS]);
+            this.falar(this.falasSoltas.pop()!);
+          }
         }
       }
       this.atualizarFalas();
@@ -789,7 +941,8 @@ export class Jogo {
     // jogador e corpos (a cadeira gira junto com o jogador sentado)
     jogador.atualizar(dt, this.tempoTotal);
     quarto.cadeira.rotation.y = jogador.cadeiraYaw;
-    pablo.nivelVoz = audio.nivelVoz();
+    // a boca do Pablo mexe com a voz dele (e com a do jogador no microfone)
+    pablo.nivelVoz = Math.max(audio.nivelVoz(), P.voz.parcial ? 0.22 + 0.3 * Math.abs(Math.sin(this.tempoTotal * 13)) : 0);
     pablo.atualizar(dt, jogador, this.tempoTotal);
     bennet.atualizar(dt, this.tempoTotal);
     // PC e luzes

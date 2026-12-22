@@ -10,6 +10,8 @@ import { Humano } from './personagens/humano';
 import { Pablo } from './jogo/pablo';
 import { Bennet } from './monstros/bennet';
 import { Chat } from './chat/chat';
+import { IA } from './chat/ia';
+import { Voz } from './chat/voz';
 import { ChatHud } from './ui/chatHud';
 import { Computador } from './pc/computador';
 import { Webcam } from './pc/webcam';
@@ -18,10 +20,11 @@ import { MotorAudio } from './audio/motor';
 import { Hud, painel, el } from './ui/hud';
 import { Jogo } from './jogo/jogo';
 
-// LAST HOUSE ONLINE — fase 1: o quarto, o PC, a live, o chat e o Bennet.
+// LAST HOUSE ONLINE — a casa, o PC, a live, o chat (com IA e microfone) e os monstros.
 
 const CREDITOS = `
-<p><b>LAST HOUSE ONLINE</b> — jogo original de terror. Fase 1 de 6.</p>
+<p><b>LAST HOUSE ONLINE</b> — jogo original de terror.</p>
+<p><b>Chat com IA:</b> Claude, da Anthropic (no Claude, pede ao Claude de quem joga; no site, por uma função de servidor). Sem IA, o chat usa respostas prontas.</p>
 <p><b>Móveis e objetos 3D:</b> Poly Haven (polyhaven.com), licença CC0.</p>
 <p><b>Texturas:</b> ambientCG (ambientcg.com), licença CC0.</p>
 <p><b>Personagens:</b> feitos no Blender com o MPFB / MakeHuman (recursos CC0).
@@ -100,10 +103,40 @@ async function principal(): Promise<void> {
   const hud = new Hud();
   const chatHud = new ChatHud(chat);
   chatHud.ligado = opcoes.chatNaTela;
+  // chat com IA e microfone
+  const ia = new IA();
+  chat.ia = ia;
+  const iaStatus = el('ia-status');
+  ia.aoMudar = () => { iaStatus.textContent = ia.descricao(); };
+  ia.iniciar();
+  ia.aoMudar();
+  const voz = new Voz();
+  const micStatus = el('mic-status');
+  const btnMic = el<HTMLButtonElement>('btn-mic');
+  let querMic = false;
+  const atualizarMic = (): void => {
+    const e = voz.estado;
+    pc.microfone = e === 'ouvindo' ? 'ouvindo' : e === 'parado' && querMic ? 'parado' : '';
+    pc.marcarSujo();
+    chatHud.microfone(e === 'ouvindo' ? 'ouvindo' : e === 'parado' && querMic ? 'parado' : '', voz.parcial);
+    micStatus.textContent = e === 'indisponivel' ? voz.motivo : e === 'negado' ? voz.motivo : e === 'ouvindo' ? 'ouvindo' : querMic ? 'pronto (tecla M liga e desliga)' : 'desligado';
+    btnMic.classList.toggle('escondido', e === 'indisponivel' || e === 'negado');
+    btnMic.textContent = querMic ? 'Desligar microfone' : 'Ativar microfone';
+  };
+  voz.aoMudar = atualizarMic;
+  btnMic.addEventListener('click', () => {
+    // o clique libera o microfone antes da noite; durante a noite, M liga e desliga
+    querMic = !querMic;
+    if (querMic) voz.ligar(); else voz.desligar();
+    atualizarMic();
+  });
+  atualizarMic();
   hud.reduzirFlashes = opcoes.reduzirFlashes;
   hud.legendasLigadas = opcoes.legendas;
 
-  const jogo = new Jogo({ rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, opcoes });
+  const jogo = new Jogo({ rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, voz, opcoes });
+  voz.aoFinal = (t) => { if (jogo.rodando && jogo.fim === 'nao') chat.jogadorEscreveu(t, true); };
+  voz.aoMudar = () => { if (voz.estado === 'ouvindo') querMic = true; atualizarMic(); };
   // primeiro quadro (compila os shaders antes do jogador começar)
   textoCarga.textContent = 'ligando o PC...';
   pc.atualizar(0, 21 * 60 + 30);
@@ -153,6 +186,7 @@ async function principal(): Promise<void> {
     painel('inicio', false);
     hud.mostrar(true);
     jogando = true;
+    if (querMic && voz.estado === 'parado') voz.ligar();
     jogo.iniciarNoite();
   });
 

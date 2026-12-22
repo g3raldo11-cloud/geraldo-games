@@ -156,3 +156,17 @@ button.mini { padding: 5px 12px; font-size: 13px; margin: 0; width: auto; }
 .qte.acerto .qte-anel { animation: qte-acerto .18s ease-out 1; }
 .qte.erro .qte-tecla { background: #8a1111; }
 @keyframes qte-acerto { 0% { transform: scale(1.18); } 100% { transform: scale(1); } }
+
+/* ---------- CLIPES DA LIVE (clipe em tela cheia) ---------- */
+.clipe-tela { position: fixed; inset: 0; background: #000; z-index: 40; overflow: hidden; }
+.clipe-tela video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; filter: contrast(1.35) saturate(1.5); animation: clipe-treme 0.13s steps(2) infinite; }
+.clipe-ruido { position: absolute; inset: 0; pointer-events: none; opacity: 0.18; mix-blend-mode: screen;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,0.18) 0 1px, transparent 1px 3px); animation: clipe-linhas 0.4s linear infinite; }
+.clipe-topo { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 18px; padding: 14px 22px;
+  background: linear-gradient(rgba(0,0,0,0.85), transparent); color: #fff; font: 600 clamp(16px, 2vw, 24px) "Segoe UI", Roboto, Arial, sans-serif; }
+.clipe-logo { color: #ffd43b; letter-spacing: 0.06em; }
+.clipe-de { opacity: 0.9; }
+.clipe-tempo { margin-left: auto; font-family: "Courier New", monospace; font-size: clamp(20px, 2.6vw, 32px); color: #ff6b6b; }
+@keyframes clipe-treme { 0% { transform: translate(0, 0) scale(1.02); } 50% { transform: translate(-3px, 2px) scale(1.03); } 100% { transform: translate(2px, -2px) scale(1.02); } }
+@keyframes clipe-linhas { from { background-position: 0 0; } to { background-position: 0 12px; } }
+@media (prefers-reduced-motion: reduce) { .clipe-tela video, .clipe-ruido { animation: none; } }

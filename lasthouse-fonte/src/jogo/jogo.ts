@@ -32,6 +32,9 @@ import { EventoNeex } from '../eventos/neex';
 import { EventoGeraldo } from '../eventos/geraldo';
 import { EventoCavalo } from '../eventos/cavalo';
 import { EventoDollzita } from '../eventos/dollzita';
+import { EventoRipDuck } from '../eventos/ripduck';
+import type { TelaClipe } from '../ui/clipe';
+import type { ExplosaoPC } from '../mundo/explosao';
 import type { Robloxo } from '../pc/robloxo';
 import type { DollzitaCabeca } from '../monstros/dollzita';
 import { EventoStef } from '../eventos/stef';
@@ -142,7 +145,7 @@ export interface Partes {
   jogador: Jogador; pablo: Pablo; bennet: Bennet; chat: Chat; pc: Computador; webcam: Webcam;
   audio: MotorAudio; hud: Hud; chatHud: ChatHud; voz: Voz; opcoes: Opcoes;
   casa: Casa; mundo: Mundo; nav: Navegacao; neex: Neex; geraldo: Geraldo; stef: Stef; lanterna: THREE.SpotLight;
-  cavalo: Cavalo; celular: Celular; qte: Qte; robloxo: Robloxo; dollzita: DollzitaCabeca;
+  cavalo: Cavalo; celular: Celular; qte: Qte; robloxo: Robloxo; dollzita: DollzitaCabeca; clipe: TelaClipe; explosao: ExplosaoPC;
 }
 
 export class Jogo {
@@ -150,7 +153,7 @@ export class Jogo {
   t = 0; // segundos reais de noite
   velocidade = 1;
   rodando = false;
-  fim: 'nao' | 'derrota' | 'amanheceu' = 'nao';
+  fim: 'nao' | 'derrota' | 'amanheceu' | 'secreto' = 'nao';
   private r = new Aleatorio(1);
   // remédio
   private remedioAte = -1;
@@ -257,7 +260,7 @@ export class Jogo {
     p.neex.chao = p.mundo.chao;
     p.neex.enxerga = (a, b) => p.mundo.enxerga(a, b);
     // o Cavalo vem primeiro: no QTE e com o celular tocando, as teclas são dele
-    this.eventos = [new EventoCavalo(this), new EventoDollzita(this), new EventoNeex(this), new EventoGeraldo(this), new EventoStef(this)];
+    this.eventos = [new EventoCavalo(this), new EventoDollzita(this), new EventoRipDuck(this), new EventoNeex(this), new EventoGeraldo(this), new EventoStef(this)];
     pc.aoAbrir = (oque) => this.abriuNoPC(oque);
     p.chat.contexto = () => ({ hora: formatarHora(this.minuto), evento: this.descreverEvento(), stef: p.chat.stefAtiva, aliado: p.chat.aliadoRipDuck });
     p.chat.aoCair = () => this.liveCaiu();
@@ -973,6 +976,36 @@ export class Jogo {
     return `Chegou até: <b>${formatarHora(this.minuto)}</b><br>Visitas do Bennet que você aguentou: <b>${this.aguentou}</b> de ${this.visitas}<br>Remédio tomado: <b>${this.doses}</b> ${this.doses === 1 ? 'vez' : 'vezes'}`;
   }
 
+  // ---------- final secreto: o PC explodiu e a live caiu ----------
+  finalSecreto(): void {
+    if (this.fim !== 'nao') return;
+    const { chat, audio } = this.p;
+    this.fim = 'secreto';
+    this.tFim = 0;
+    this.historia.pcExplodiu = true;
+    for (const ev of this.eventos) ev.encerrar();
+    this.filaFalas = [];
+    chat.caiu = true;
+    this.pararCoracao();
+    audio.volumeBus('musica', 0, 1);
+  }
+
+  private atualizarSecreto(dt: number): void {
+    this.tFim += dt;
+    const u = this.p.rend.u;
+    u.escuro.value = suave(1.5, 4.5, this.tFim);
+    this.p.explosao.atualizar(dt);
+    if (this.tFim > 5.5 && !this.ditas.has('painel_fim')) {
+      this.ditas.add('painel_fim');
+      el('fim-titulo').textContent = 'FINAL SECRETO';
+      el('fim-texto').textContent = `${formatarHora(this.minuto)}. O PC explodiu e a live caiu no meio da madrugada. O ripduck_clips não aceita crítica. Ninguém viu o resto da noite.`;
+      el('fim-stats').innerHTML = this.estatisticas();
+      this.rodando = false;
+      document.exitPointerLock();
+      painel('fim', true);
+    }
+  }
+
   // ---------- amanhecer ----------
   private amanhecer(): void {
     const { bennet, jogador, audio, chat, hud } = this.p;
@@ -1005,6 +1038,7 @@ export class Jogo {
     luzes.amanhecer = suave(0, 9, this.tFim);
     if (this.tFim > 13 && !this.ditas.has('painel_fim')) {
       this.ditas.add('painel_fim');
+      el('fim-titulo').textContent = '6:00';
       el('fim-texto').textContent = '6:00. O sol nasceu e a live acabou. Você aguentou a noite inteira, e o chat viu tudo.';
       el('fim-stats').innerHTML = this.estatisticas();
       this.rodando = false;
@@ -1035,6 +1069,7 @@ export class Jogo {
         this.atualizarBennet(dt);
         if (this.fim === 'nao') for (const ev of this.eventos) ev.atualizar(dt);
       } else if (this.fim === 'derrota') this.atualizarDerrota(dt);
+      else if (this.fim === 'secreto') this.atualizarSecreto(dt);
       else this.atualizarAmanhecer(dt);
       // remédio
       if (this.tomando >= 0) {

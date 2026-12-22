@@ -201,6 +201,50 @@ export class MotorAudio {
     this.bus[b].gain.setTargetAtTime(v, this.ctx.currentTime, tempo / 3);
   }
 
+  // som de um <video>/<audio> passando pelo motor (com distorção opcional).
+  // "Estourado" aqui é saturação, não volume: o ganho depois da distorção é baixo e o
+  // limitador do mestre segura o pico.
+  private midias = new Map<HTMLMediaElement, MediaElementAudioSourceNode>();
+  conectarMidia(el: HTMLMediaElement, op: { distorcao?: number; volume?: number; bus?: Barramento } = {}): { desligar(): void } | null {
+    if (!this.iniciado) return null;
+    const c = this.ctx;
+    let fonte = this.midias.get(el);
+    if (!fonte) { fonte = c.createMediaElementSource(el); this.midias.set(el, fonte); }
+    fonte.disconnect();
+    let no: AudioNode = fonte;
+    const k = op.distorcao ?? 0;
+    if (k > 0) {
+      const pre = c.createGain();
+      pre.gain.value = 1 + k * 0.6;
+      const ws = c.createWaveShaper();
+      const curva = new Float32Array(2049);
+      for (let i = 0; i < curva.length; i++) {
+        const x = i / 1024 - 1;
+        // dobra e corta: chiado de microfone estourado
+        curva[i] = Math.tanh(x * (2 + k * 9)) * 0.9 + 0.1 * Math.sin(x * k * 7);
+      }
+      ws.curve = curva;
+      ws.oversample = '4x';
+      // tira o agudo cortante (protege o ouvido)
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 5200;
+      const hp = c.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 90;
+      no.connect(pre).connect(ws).connect(lp).connect(hp);
+      no = hp;
+    }
+    const g = c.createGain();
+    g.gain.value = op.volume ?? 1;
+    no.connect(g).connect(this.bus[op.bus ?? 'efeitos']);
+    return {
+      desligar: () => { try { fonte!.disconnect(); g.disconnect(); } catch { /* já desligado */ } },
+    };
+  }
+
+  get rodandoAgora(): boolean { return this.iniciado && this.ctx.state === 'running'; }
+
   pausar(): void { if (this.iniciado && this.ctx.state === 'running') void this.ctx.suspend(); }
   continuar(): void { if (this.iniciado && this.ctx.state !== 'running') void this.ctx.resume(); }
 }

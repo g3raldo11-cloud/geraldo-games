@@ -16,7 +16,35 @@ const FONTE_CHAT = 22;
 const LINHA_CHAT = 28;
 const UI = '"Segoe UI", Roboto, Arial, sans-serif';
 
-export type App = 'live' | 'lixeira' | 'notas' | 'robloxo';
+export type App = 'live' | 'lixeira' | 'notas' | 'robloxo' | 'clipes';
+
+// CLIPES DA LIVE: a rede social dentro do PC (feed de clipes + conversa com o ripduck_clips)
+export interface DadosClipes {
+  conversa: { meu: boolean; texto: string }[];
+  digitandoPato: boolean;
+  pergunta: boolean; // "gostou?" esperando SIM ou NÃO
+  novoClipe: boolean; // tem clipe novo para assistir
+  aoAssistir(): void;
+  aoResponder(sim: boolean): void;
+  aoEnviar(texto: string): void;
+}
+
+const FEED = [
+  { titulo: 'b3nny gritando às 3h da manhã', dur: '0:14', views: '12 mil' },
+  { titulo: 'o chat descobriu a stef', dur: '0:31', views: '8,4 mil' },
+  { titulo: 'b3nny falando sozinho (de novo)', dur: '0:22', views: '5,1 mil' },
+  { titulo: 'o dia que a live caiu', dur: '0:09', views: '19 mil' },
+];
+
+// avatar do ripduck_clips: um patinho amarelo
+function patinho(c: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  c.fillStyle = '#ffd43b';
+  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#f08c00';
+  c.beginPath(); c.ellipse(x + r * 0.45, y + r * 0.18, r * 0.42, r * 0.2, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#1b1b1b';
+  c.beginPath(); c.arc(x + r * 0.05, y - r * 0.22, r * 0.12, 0, Math.PI * 2); c.fill();
+}
 interface Botao { x: number; y: number; w: number; h: number; acao: () => void; dica?: string }
 
 interface Arquivo { nome: string; tam: string; quando: string; texto: string; video: boolean }
@@ -147,6 +175,14 @@ export class Computador {
   podeFechar: ((app: App) => boolean) | null = null;
   // caixa de mensagem por cima de tudo (ex.: o jogo travou)
   dialogo: { titulo: string; texto: string } | null = null;
+  // CLIPES DA LIVE
+  clipes: DadosClipes | null = null;
+  notificacao: { texto: string; acao: () => void } | null = null;
+  private entrada: 'chat' | 'dm' = 'chat';
+  private avisoClipes = '';
+  // tela apagada (o PC explodiu); clarao = fogo/faísca iluminando o quarto
+  desligado = false;
+  clarao = 0;
 
   constructor(private chat: Chat, webcam: THREE.Texture, resCam: THREE.Vector2) {
     this.canvas.width = W;
@@ -209,6 +245,11 @@ export class Computador {
   reiniciar(): void {
     this.janelas = ['live'];
     this.dialogo = null;
+    this.notificacao = null;
+    this.desligado = false;
+    this.clarao = 0;
+    this.entrada = 'chat';
+    this.material.uniforms.brilho.value = 1.35;
     this.arquivoAberto = null;
     this.tituloLive = 'MADRUGADA ATÉ AS 6 | conversando com vcs 💬';
     this.tituloAlerta = false;
@@ -218,7 +259,9 @@ export class Computador {
   }
 
   focarChat(): void {
-    if (this.sobreposicao) return; // jogando com a Stef: não dá para digitar no chat
+    if (this.sobreposicao || this.desligado) return; // jogando com a Stef: não dá para digitar no chat
+    if (this.appAtivo === 'clipes' && this.clipes) { this.focarDM(); return; }
+    this.entrada = 'chat';
     this.abrir('live');
     this.digitando = true;
     this.input.value = this.textoDigitado;
@@ -232,9 +275,19 @@ export class Computador {
     this.sujo = true;
   }
 
+  focarDM(): void {
+    if (this.desligado) return;
+    this.entrada = 'dm';
+    this.digitando = true;
+    this.input.value = this.textoDigitado;
+    this.input.focus({ preventScroll: true });
+    this.sujo = true;
+  }
+
   private enviar(): void {
     const t = this.input.value.trim();
-    if (t) this.chat.jogadorEscreveu(t);
+    if (t && this.entrada === 'dm') this.clipes?.aoEnviar(t);
+    else if (t) this.chat.jogadorEscreveu(t);
     this.input.value = '';
     this.textoDigitado = '';
     this.sujo = true;
@@ -244,6 +297,8 @@ export class Computador {
     this.janelas = this.janelas.filter((j) => j !== app);
     this.janelas.push(app);
     if (app !== 'lixeira') this.arquivoAberto = null;
+    if (app !== 'clipes' && this.entrada === 'dm') this.pararDeDigitar();
+    if (app === 'clipes') this.avisoClipes = '';
     this.sujo = true;
     this.aoAbrir?.(app);
   }
@@ -281,6 +336,7 @@ export class Computador {
   private atualizarDica(): void { this.dicaAtual = this.sobreposicao ? '' : this.botaoSob()?.dica ?? ''; }
 
   clicar(): void {
+    if (this.desligado) return;
     if (this.sobreposicao) { this.sobreposicao.clicar(this.cursor.x, this.cursor.y); this.sujo = true; return; }
     const b = this.botaoSob();
     if (b) { b.acao(); this.sujo = true; }
@@ -346,6 +402,10 @@ export class Computador {
         c.fillStyle = '#f4f1e8'; c.fillRect(x + 14, y + 2, 36, 44); c.fillStyle = '#8b96a8';
         for (let i = 0; i < 5; i++) c.fillRect(x + 19, y + 10 + i * 7, 26, 2);
       }],
+      ['CLIPES DA LIVE', 'clipes', (x, y) => {
+        c.fillStyle = '#1b1b1b'; c.beginPath(); c.roundRect(x + 8, y + 4, 48, 40, 10); c.fill();
+        c.fillStyle = '#ffd43b'; c.beginPath(); c.moveTo(x + 25, y + 13); c.lineTo(x + 43, y + 24); c.lineTo(x + 25, y + 35); c.closePath(); c.fill();
+      }],
       ['ROBLOXO', 'robloxo', (x, y) => {
         c.save(); c.translate(x + 32, y + 24); c.rotate(-0.26);
         c.fillStyle = '#e8ecf2'; c.fillRect(-21, -21, 42, 42);
@@ -369,7 +429,7 @@ export class Computador {
     c.fillRect(0, H - 40, W, 40);
     c.fillStyle = '#6aa0ff';
     c.fillRect(14, H - 29, 8, 8); c.fillRect(24, H - 29, 8, 8); c.fillRect(14, H - 19, 8, 8); c.fillRect(24, H - 19, 8, 8);
-    const apps: [App, string][] = [['live', '● LIVE'], ['lixeira', 'Lixeira'], ['notas', 'anotações'], ['robloxo', 'ROBLOXO']];
+    const apps: [App, string][] = [['live', '● LIVE'], ['lixeira', 'Lixeira'], ['notas', 'anotações'], ['robloxo', 'ROBLOXO'], ['clipes', 'CLIPES']];
     let x = 56;
     for (const [app, nome] of apps) {
       if (!this.janelas.includes(app)) continue;
@@ -630,6 +690,128 @@ export class Computador {
     }
   }
 
+  private desenharClipes(): void {
+    const c = this.c;
+    const d = this.clipes;
+    this.moldura(0, 0, W, H - 40, 'CLIPES DA LIVE — os melhores momentos das lives', 'clipes');
+    c.fillStyle = '#121214';
+    c.fillRect(0, 30, W, H - 70);
+    // ----- feed -----
+    patinho(c, 40, 70, 16);
+    c.fillStyle = '#ffd43b'; c.font = 'bold 26px "Segoe UI", Roboto, Arial, sans-serif';
+    c.fillText('CLIPES DA LIVE', 66, 80);
+    c.fillStyle = '#8f96a3'; c.font = '14px "Segoe UI", Roboto, Arial, sans-serif';
+    c.fillText('postados por ripduck_clips', 290, 80);
+    let y0 = 110;
+    if (d?.novoClipe) {
+      c.fillStyle = '#2b2410'; c.fillRect(16, y0, 604, 90);
+      c.strokeStyle = '#ffd43b'; c.lineWidth = 3; c.strokeRect(16, y0, 604, 90);
+      c.fillStyle = '#000'; c.fillRect(28, y0 + 10, 124, 70);
+      c.fillStyle = '#ffd43b'; c.beginPath(); c.moveTo(78, y0 + 30); c.lineTo(102, y0 + 45); c.lineTo(78, y0 + 60); c.closePath(); c.fill();
+      c.fillStyle = '#ffd43b'; c.font = 'bold 15px "Segoe UI", Roboto, Arial, sans-serif'; c.fillText('NOVO · SÓ PRA VOCÊ', 168, y0 + 28);
+      c.fillStyle = '#fff'; c.font = 'bold 24px "Segoe UI", Roboto, Arial, sans-serif'; c.fillText('um clipe seu, b3nny 🦆', 168, y0 + 58);
+      c.fillStyle = '#c9ced6'; c.font = '17px "Segoe UI", Roboto, Arial, sans-serif'; c.fillText('clique para assistir', 168, y0 + 81);
+      this.botao(16, y0, 604, 90, () => d.aoAssistir(), 'Assistir o clipe');
+      y0 += 104;
+    }
+    FEED.forEach((f, i) => {
+      const x = 16 + (i % 2) * 308, y = y0 + Math.floor(i / 2) * 236;
+      const g = c.createLinearGradient(x, y, x + 296, y + 166);
+      g.addColorStop(0, ['#2c1b3a', '#14303a', '#3a2a14', '#1a1a2a'][i]); g.addColorStop(1, '#050507');
+      c.fillStyle = g; c.fillRect(x, y, 296, 166);
+      c.fillStyle = 'rgba(255,255,255,0.85)'; c.beginPath(); c.moveTo(x + 132, y + 60); c.lineTo(x + 168, y + 83); c.lineTo(x + 132, y + 106); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(0,0,0,0.7)'; c.fillRect(x + 244, y + 136, 46, 24);
+      c.fillStyle = '#fff'; c.font = '15px "Segoe UI", Roboto, Arial, sans-serif'; c.fillText(f.dur, x + 251, y + 154);
+      c.fillStyle = '#eef0f4'; c.font = 'bold 19px "Segoe UI", Roboto, Arial, sans-serif'; c.fillText(f.titulo, x + 2, y + 190);
+      c.fillStyle = '#8f96a3'; c.font = '15px "Segoe UI", Roboto, Arial, sans-serif'; c.fillText(`ripduck_clips · ${f.views} views`, x + 2, y + 213);
+      this.botao(x, y, 296, 220, () => { this.avisoClipes = 'Esse clipe foi removido pelo autor.'; this.sujo = true; }, 'Ver clipe');
+    });
+    if (this.avisoClipes) {
+      c.fillStyle = 'rgba(0,0,0,0.85)'; c.fillRect(110, 596, 420, 44);
+      c.fillStyle = '#ffb3b3'; c.font = '18px "Segoe UI", Roboto, Arial, sans-serif'; c.textAlign = 'center';
+      c.fillText(this.avisoClipes, 320, 625); c.textAlign = 'left';
+    }
+    // ----- conversa com o ripduck_clips -----
+    const dx = 636, dw = W - dx - 14, dy = 44, dh = H - 40 - 14 - dy;
+    c.fillStyle = '#1c1d21'; c.fillRect(dx, dy, dw, dh);
+    c.fillStyle = '#26272c'; c.fillRect(dx, dy, dw, 62);
+    patinho(c, dx + 34, dy + 31, 21);
+    c.fillStyle = '#fff'; c.font = 'bold 23px "Segoe UI", Roboto, Arial, sans-serif'; c.fillText('ripduck_clips', dx + 68, dy + 30);
+    c.fillStyle = '#51cf66'; c.beginPath(); c.arc(dx + 74, dy + 47, 5, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#9aa3b2'; c.font = '16px "Segoe UI", Roboto, Arial, sans-serif'; c.fillText('online agora', dx + 86, dy + 53);
+    const baseMsgs = dy + dh - 70 - (d?.pergunta ? 62 : 0);
+    c.save();
+    c.beginPath(); c.rect(dx, dy + 62, dw, baseMsgs - dy - 62); c.clip();
+    let by = baseMsgs - 10;
+    c.font = '23px "Segoe UI", Roboto, Arial, sans-serif';
+    if (d?.digitandoPato) {
+      c.fillStyle = '#2f3138'; c.beginPath(); c.roundRect(dx + 16, by - 36, 70, 34, 14); c.fill();
+      c.fillStyle = '#cfd3da';
+      for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(dx + 36 + k * 15, by - 19 + Math.sin(this.tempo * 8 + k) * 3, 4, 0, Math.PI * 2); c.fill(); }
+      by -= 46;
+    }
+    const msgs = d ? [...d.conversa].reverse() : [];
+    for (const m of msgs) {
+      const linhas = this.quebrar(m.texto, dw * 0.7);
+      const lw = Math.max(...linhas.map((l) => c.measureText(l).width)) + 32;
+      const lh = linhas.length * 31 + 18;
+      const x = m.meu ? dx + dw - 16 - lw : dx + 16;
+      c.fillStyle = m.meu ? '#2f6fdf' : '#2f3138';
+      c.beginPath(); c.roundRect(x, by - lh, lw, lh, 14); c.fill();
+      c.fillStyle = '#fff';
+      linhas.forEach((l, k) => c.fillText(l, x + 16, by - lh + 33 + k * 31));
+      by -= lh + 10;
+      if (by < dy + 70) break;
+    }
+    if (!msgs.length) {
+      c.fillStyle = '#7d8592'; c.font = '20px "Segoe UI", Roboto, Arial, sans-serif'; c.textAlign = 'center';
+      c.fillText('Mande uma mensagem para o ripduck_clips.', dx + dw / 2, dy + dh / 2); c.textAlign = 'left';
+    }
+    c.restore();
+    if (d?.pergunta) {
+      const py = dy + dh - 126;
+      c.fillStyle = '#2b8a3e'; c.beginPath(); c.roundRect(dx + 16, py, dw / 2 - 24, 48, 12); c.fill();
+      c.fillStyle = '#c92a2a'; c.beginPath(); c.roundRect(dx + dw / 2 + 8, py, dw / 2 - 24, 48, 12); c.fill();
+      c.fillStyle = '#fff'; c.font = 'bold 24px "Segoe UI", Roboto, Arial, sans-serif'; c.textAlign = 'center';
+      c.fillText('SIM, GOSTEI', dx + 16 + (dw / 2 - 24) / 2, py + 33);
+      c.fillText('NÃO', dx + dw / 2 + 8 + (dw / 2 - 24) / 2, py + 33);
+      c.textAlign = 'left';
+      this.botao(dx + 16, py, dw / 2 - 24, 48, () => d.aoResponder(true), 'Responder SIM');
+      this.botao(dx + dw / 2 + 8, py, dw / 2 - 24, 48, () => d.aoResponder(false), 'Responder NÃO');
+    }
+    // campo de texto
+    const iy = dy + dh - 60;
+    const ativo = this.digitando && this.entrada === 'dm';
+    c.fillStyle = ativo ? '#2a2c33' : '#24262b';
+    c.beginPath(); c.roundRect(dx + 14, iy, dw - 128, 44, 12); c.fill();
+    if (ativo) { c.strokeStyle = '#ffd43b'; c.lineWidth = 2; c.stroke(); }
+    c.font = '21px "Segoe UI", Roboto, Arial, sans-serif';
+    c.fillStyle = ativo || this.textoDigitado ? '#fff' : '#7d8592';
+    let txt = ativo ? this.textoDigitado + (Math.floor(this.tempo * 2) % 2 ? '|' : '') : 'Escreva para ripduck_clips... (clique ou Enter)';
+    while (c.measureText(txt).width > dw - 160) txt = txt.slice(1);
+    c.fillText(txt, dx + 28, iy + 30);
+    this.botao(dx + 14, iy, dw - 128, 44, () => this.focarDM(), 'Escrever');
+    c.fillStyle = '#ffd43b'; c.beginPath(); c.roundRect(dx + dw - 104, iy, 90, 44, 12); c.fill();
+    c.fillStyle = '#1b1b1b'; c.font = 'bold 20px "Segoe UI", Roboto, Arial, sans-serif'; c.textAlign = 'center';
+    c.fillText('Enviar', dx + dw - 59, iy + 30); c.textAlign = 'left';
+    this.botao(dx + dw - 104, iy, 90, 44, () => { if (this.entrada === 'dm') this.enviar(); else this.focarDM(); }, 'Enviar');
+  }
+
+  private desenharNotificacao(): void {
+    const n = this.notificacao;
+    if (!n) return;
+    const c = this.c;
+    const w = 500, h = 100, x = W - w - 16, y = 16;
+    c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x + 6, y + 8, w, h);
+    c.fillStyle = '#1c1d21'; c.fillRect(x, y, w, h);
+    c.strokeStyle = '#ffd43b'; c.lineWidth = 3; c.strokeRect(x, y, w, h);
+    patinho(c, x + 44, y + 50, 26);
+    c.fillStyle = '#ffd43b'; c.font = 'bold 19px "Segoe UI", Roboto, Arial, sans-serif'; c.fillText('CLIPES DA LIVE', x + 84, y + 32);
+    c.fillStyle = '#fff'; c.font = '18px "Segoe UI", Roboto, Arial, sans-serif';
+    this.quebrar(n.texto, w - 104).slice(0, 2).forEach((l, k) => c.fillText(l, x + 84, y + 60 + k * 24));
+    this.botao(x, y, w, h, () => { const a = n.acao; this.notificacao = null; a(); this.sujo = true; }, 'Abrir notificação');
+  }
+
   private desenharDialogo(): void {
     const d = this.dialogo;
     if (!d) return;
@@ -668,9 +850,11 @@ export class Computador {
       if (j === 'live') this.desenharLive();
       else if (j === 'lixeira') this.desenharLixeira();
       else if (j === 'robloxo') this.desenharRobloxo();
+      else if (j === 'clipes') this.desenharClipes();
       else this.desenharNotas();
     }
     this.desenharBarra();
+    this.desenharNotificacao();
     this.desenharDialogo();
     if (this.sobreposicao) this.sobreposicao.desenhar(this.c);
     this.textura.needsUpdate = true;
@@ -684,10 +868,16 @@ export class Computador {
     u.cursor.value.set(this.cursor.x / W, 1 - this.cursor.y / H);
     u.mostrarCursor.value = this.mostrarCursor && !this.sobreposicao?.cursorProprio() ? 1 : 0;
     u.jogoLigado.value = this.temJogo && this.appAtivo === 'robloxo' ? 1 : 0;
+    if (this.desligado) {
+      u.brilho.value = Math.max(0, u.brilho.value - dt * 6);
+      this.brilhoMedio = this.clarao;
+      this.corMedia.setRGB(1, 0.42, 0.12);
+      return;
+    }
     if (Math.floor(minuto) !== Math.floor(this.minuto)) this.sujo = true;
     this.minuto = minuto;
     this.tRedesenho -= dt;
-    if (this.tRedesenho <= 0 && (this.sujo || this.appAtivo === 'live' || this.appAtivo === 'robloxo' || this.sobreposicao)) {
+    if (this.tRedesenho <= 0 && (this.sujo || this.appAtivo === 'live' || this.appAtivo === 'robloxo' || (this.appAtivo === 'clipes' && (this.digitando || this.clipes?.digitandoPato)) || this.sobreposicao)) {
       this.tRedesenho = this.sobreposicao ? 1 / 30 : this.appAtivo === 'robloxo' ? 1 / 15 : this.appAtivo === 'live' ? 0.25 : 0.1;
       this.sujo = false;
       this.redesenhar();

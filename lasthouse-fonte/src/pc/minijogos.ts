@@ -369,6 +369,8 @@ class Ritmo extends MiniJogo {
     }
     this.notas.sort((a, b) => a.t - b.t);
     this.acertos = 0; this.erros = 0; this.proxBatida = this.inicio - this.batida * 4;
+    // o rosto dela já existe antes do primeiro quadro (a tela pode ser desenhada antes de atualizar)
+    this.rostos = [{ x: area.x + area.w - 150, y: area.y + 40, w: 130, h: 150 }];
     cx.som('cantarola', 0.7, 1);
   }
   private get meta(): number { return Math.ceil(this.notas.length * 0.7); }

@@ -680,11 +680,29 @@ const caixinha: Gerador = (sr) => {
   return mono(normalizar(a, 0.5));
 };
 
+// zumbido de capacitor subindo (o PC vai estourar): agudo abafado + estalos + 60 Hz
+const zumbidoPc: Gerador = (sr) => {
+  const n = Math.floor(sr * 2.6);
+  const a = new Float32Array(n);
+  const r = ruidoBranco(n, 311);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const f = 700 + 2300 * Math.pow(t / 2.6, 1.6);
+    ph += f / sr;
+    const tom = Math.sin(2 * Math.PI * ph) * (0.25 + 0.6 * (t / 2.6));
+    const zumbe = Math.sin(2 * Math.PI * 60 * t) * 0.35 + Math.sign(Math.sin(2 * Math.PI * 120 * t)) * 0.08;
+    const estalo = Math.abs(r[i]) > 0.997 - 0.004 * (t / 2.6) ? r[i] * 2.2 : 0;
+    a[i] = (tom + zumbe + estalo) * Math.min(1, t / 0.2);
+  }
+  return mono(normalizar(passaBaixa(a, 4200, sr), 0.55));
+};
+
 export const GERADORES: Record<string, Gerador> = {
   batida_janela: batidaJanela, batida_lenta: batidaLenta, batida_torta: batidaTorta,
   respiracao, coracao, engolir, comprimidos, rangido, cadeira: cadeiraPuxada, passo, tique, tecla, notificacao,
   grilos, vento, ventoinha, chiado, drone, susto, musica,
   porta_fecha: portaFecha, arrombar, interruptor, passo_mato: passoMato, perseguicao,
   telefone, vibrar, bip, erro, relincho, estatica, explosao, agua, quack, cantarola,
-  robloxo_musica: robloxoMusica, robloxo_pulo: robloxoPulo, robloxo_queda: robloxoQueda, caixinha,
+  robloxo_musica: robloxoMusica, robloxo_pulo: robloxoPulo, robloxo_queda: robloxoQueda, caixinha, zumbido_pc: zumbidoPc,
 };

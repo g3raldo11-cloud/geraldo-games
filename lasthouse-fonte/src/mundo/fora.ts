@@ -1,7 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { materialPBR, escalarUV, texturaCanvas } from './recursos';
+import { materialPBR, escalarUV, texturaCanvas, carregarGLB } from './recursos';
 import { Aleatorio } from '../util';
+import type { Circulo } from './colisao';
+
+// altura do chão de fora (plano perto da casa, ondulado na floresta)
+export function alturaTerreno(x: number, z: number): number {
+  const d = Math.hypot(x, z);
+  return (Math.sin(x * 0.11) * Math.cos(z * 0.09) * 0.8 + Math.sin(x * 0.31 + z * 0.17) * 0.25) * THREE.MathUtils.smoothstep(d, 8, 25) - 0.03;
+}
 
 // Lado de fora: chão de folhas, estrada de terra, pinheiros na neblina, céu, estrelas e lua.
 
@@ -12,6 +19,8 @@ export interface Fora {
   estrelas: THREE.Points;
   lua: THREE.Group;
   neblina: THREE.Mesh[];
+  troncos: Circulo[];
+  estrada: THREE.CatmullRomCurve3;
 }
 
 function texturaAgulhas(): THREE.CanvasTexture {
@@ -141,15 +150,18 @@ export function montarFora(cena: THREE.Scene, nArvores: number): Fora {
     return false;
   };
   let tent = 0;
+  const troncos: Circulo[] = [];
   while (porVariante.flat().length < nArvores && tent++ < nArvores * 30) {
     const ang = r.entre(0, Math.PI * 2);
     const dist = 7.5 + Math.pow(r.next(), 0.8) * 50;
     const x = Math.cos(ang) * dist, z = Math.sin(ang) * dist;
     if (naEstrada(x, z)) continue;
-    // a casa fica entre x -6..6, z -8..3 (resto da casa nas próximas fases)
-    if (x > -7 && x < 7 && z > -9 && z < 4.5) continue;
+    // a casa (com o telhado e a varanda) ocupa x -7.5..2.6, z -5.1..3
+    if (x > -10 && x < 7.5 && z > -8.5 && z < 5) continue;
+    if (troncos.some((t) => Math.hypot(t.x - x, t.z - z) < 1.6)) continue;
     const s = r.entre(0.75, 1.35);
-    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, -0.1, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(r.entre(-0.03, 0.03), r.entre(0, 6.28), r.entre(-0.03, 0.03))), new THREE.Vector3(s, s * r.entre(0.9, 1.15), s));
+    troncos.push({ x, z, r: 0.3 * s });
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, alturaTerreno(x, z) - 0.1, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(r.entre(-0.03, 0.03), r.entre(0, 6.28), r.entre(-0.03, 0.03))), new THREE.Vector3(s, s * r.entre(0.9, 1.15), s));
     porVariante[r.inteiro(0, 2)].push(m);
   }
   variantes.forEach((v, i) => {
@@ -261,10 +273,20 @@ export function montarFora(cena: THREE.Scene, nArvores: number): Fora {
     }
   });
   texNeb.wrapS = THREE.RepeatWrapping;
+  // máscara fixa (não rola com a neblina): some nas bordas do plano, sem linha reta no ar
+  const mascara = texturaCanvas(128, 64, (c) => {
+    const gv = c.createLinearGradient(0, 0, 0, 64);
+    gv.addColorStop(0, '#000'); gv.addColorStop(0.35, '#fff'); gv.addColorStop(0.7, '#fff'); gv.addColorStop(1, '#000');
+    c.fillStyle = gv; c.fillRect(0, 0, 128, 64);
+    c.globalCompositeOperation = 'multiply';
+    const gh = c.createLinearGradient(0, 0, 128, 0);
+    gh.addColorStop(0, '#000'); gh.addColorStop(0.2, '#fff'); gh.addColorStop(0.8, '#fff'); gh.addColorStop(1, '#000');
+    c.fillStyle = gh; c.fillRect(0, 0, 128, 64);
+  });
   const neblina: THREE.Mesh[] = [];
   for (let i = 0; i < 10; i++) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(40, 4), new THREE.MeshBasicMaterial({
-      map: texNeb.clone(), transparent: true, depthWrite: false, opacity: 0.55, color: 0x7d8aa3,
+      map: texNeb.clone(), alphaMap: mascara, transparent: true, depthWrite: false, opacity: 0.55, color: 0x7d8aa3,
     }));
     (m.material as THREE.MeshBasicMaterial).map!.wrapS = THREE.RepeatWrapping;
     (m.material as THREE.MeshBasicMaterial).map!.repeat.set(2, 1);
@@ -276,16 +298,87 @@ export function montarFora(cena: THREE.Scene, nArvores: number): Fora {
     grupo.add(m);
   }
 
-  return { grupo, ceu, ceuMat, estrelas, lua, neblina };
+  return { grupo, ceu, ceuMat, estrelas, lua, neblina, troncos, estrada: curva };
 }
 
-export function animarFora(f: Fora, t: number, amanhecer: number): void {
+const vNeb = new THREE.Vector3();
+export function animarFora(f: Fora, t: number, amanhecer: number, cam?: THREE.Vector3): void {
   f.neblina.forEach((m, i) => {
     const mapa = (m.material as THREE.MeshBasicMaterial).map!;
     mapa.offset.x = (t * 0.004 * (i % 2 ? 1 : -1) + i * 0.13) % 1;
-    (m.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - amanhecer * 0.6);
+    // quem anda lá fora atravessa a neblina: o plano some quando a câmera chega perto dele
+    let perto = 1;
+    if (cam) {
+      vNeb.set(0, 0, 1).applyQuaternion(m.quaternion);
+      const d = Math.abs(vNeb.dot(cam.clone().sub(m.position)));
+      perto = Math.min(1, Math.max(0, (d - 1.5) / 6));
+    }
+    (m.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - amanhecer * 0.6) * perto;
   });
   f.ceuMat.uniforms.amanhecer.value = amanhecer;
   (f.estrelas.material as THREE.PointsMaterial).opacity = 0.7 * (1 - amanhecer);
   f.lua.visible = amanhecer < 0.95;
+}
+
+// Samambaias e troncos caídos entre as árvores (o trecho de floresta da fuga)
+export async function enfeitarFloresta(f: Fora, quantidade: number): Promise<void> {
+  const r = new Aleatorio(4242);
+  const [samambaia, tronco] = await Promise.all([
+    carregarGLB('modelos/fern_02.glb').catch(() => null),
+    carregarGLB('modelos/dead_tree_trunk.glb').catch(() => null),
+  ]);
+  const livre = (x: number, z: number, folga: number): boolean =>
+    !(x > -9 && x < 6.5 && z > -7.5 && z < 4.2) && Math.hypot(x, z) < 40 && !f.troncos.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + folga);
+  // samambaias instanciadas (uma InstancedMesh por malha do modelo)
+  if (samambaia) {
+    samambaia.scene.updateMatrixWorld(true);
+    const malhas: THREE.Mesh[] = [];
+    samambaia.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) malhas.push(o as THREE.Mesh); });
+    const mats: THREE.Matrix4[] = [];
+    let tent = 0;
+    while (mats.length < quantidade && tent++ < quantidade * 20) {
+      const ang = r.entre(0, Math.PI * 2), dist = r.entre(7, 34);
+      const x = Math.cos(ang) * dist - 2, z = Math.sin(ang) * dist;
+      if (!livre(x, z, 0.4)) continue;
+      const s = r.entre(0.7, 1.3);
+      mats.push(new THREE.Matrix4().compose(new THREE.Vector3(x, alturaTerreno(x, z) - 0.02, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r.entre(0, 6.28), 0)), new THREE.Vector3(s, s, s)));
+    }
+    for (const m of malhas) {
+      const im = new THREE.InstancedMesh(m.geometry, m.material, mats.length);
+      mats.forEach((mt, i) => im.setMatrixAt(i, mt.clone().multiply(m.matrixWorld)));
+      im.receiveShadow = true;
+      f.grupo.add(im);
+    }
+  }
+  // troncos caídos (obstáculos)
+  if (tronco) {
+    const lugares: [number, number, number][] = [];
+    let tent = 0;
+    while (lugares.length < 6 && tent++ < 400) {
+      const ang = r.entre(0, Math.PI * 2), dist = r.entre(10, 26);
+      const x = Math.cos(ang) * dist - 2, z = Math.sin(ang) * dist;
+      if (!livre(x, z, 2.2)) continue;
+      lugares.push([x, z, r.entre(0, Math.PI)]);
+    }
+    const cena0 = tronco.scene;
+    const caixa = new THREE.Box3().setFromObject(cena0);
+    const tam = caixa.getSize(new THREE.Vector3());
+    const compr = Math.max(tam.x, tam.z), s = 3.2 / compr;
+    for (const [x, z, rot] of lugares) {
+      const c = cena0.clone(true);
+      c.scale.setScalar(s);
+      const g = new THREE.Group();
+      const centro = caixa.getCenter(new THREE.Vector3()).multiplyScalar(s);
+      c.position.set(-centro.x, -caixa.min.y * s - 0.05, -centro.z);
+      g.add(c);
+      g.position.set(x, alturaTerreno(x, z), z);
+      g.rotation.y = rot;
+      g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      f.grupo.add(g);
+      // colisão: círculos ao longo do tronco
+      const eixoX = tam.x >= tam.z;
+      const dir = new THREE.Vector3(eixoX ? 1 : 0, 0, eixoX ? 0 : 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
+      for (let k = -2; k <= 2; k++) f.troncos.push({ x: x + dir.x * k * 0.7, z: z + dir.z * k * 0.7, r: 0.32 });
+    }
+  }
 }

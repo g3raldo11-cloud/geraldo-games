@@ -102,7 +102,10 @@ export class Humano {
     h.modelo.traverse((o) => {
       const b = o as THREE.Bone;
       if (b.isBone) {
+        // o GLTFLoader tira o ponto do nome ("upperarm01.L" vira "upperarm01L"); guarda os dois
         h.ossos.set(b.name, b);
+        const original = b.userData.name as string | undefined;
+        if (original && original !== b.name) h.ossos.set(original, b);
         h.repouso.set(b, b.quaternion.clone());
       }
       const m = o as THREE.Mesh;
@@ -165,6 +168,22 @@ export class Humano {
     } else {
       orig.side = THREE.FrontSide;
       if (orig.roughness < 0.3 && !orig.metalness) orig.roughness = 0.3;
+    }
+  }
+
+  // acessório rígido (boné, chapéu): todos os vértices seguem só a cabeça, para a boca aberta não deformar
+  prenderNaCabeca(nomeMalha: string, osso = 'head'): void {
+    for (const m of this.malhas) {
+      if (m.name !== nomeMalha || !(m as THREE.SkinnedMesh).isSkinnedMesh) continue;
+      const sk = (m as THREE.SkinnedMesh).skeleton;
+      const alvo = this.ossos.get(osso);
+      const i = alvo ? sk.bones.indexOf(alvo) : -1;
+      if (i < 0) continue;
+      const ind = m.geometry.getAttribute('skinIndex') as THREE.BufferAttribute;
+      const pes = m.geometry.getAttribute('skinWeight') as THREE.BufferAttribute;
+      for (let v = 0; v < ind.count; v++) { ind.setXYZW(v, i, 0, 0, 0); pes.setXYZW(v, 1, 0, 0, 0); }
+      ind.needsUpdate = true;
+      pes.needsUpdate = true;
     }
   }
 

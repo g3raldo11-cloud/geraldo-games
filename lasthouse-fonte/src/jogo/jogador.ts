@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { CADEIRA_POS, SALA, TELA } from '../config';
+import { CADEIRA_POS, TELA } from '../config';
+import { Mundo } from '../mundo/colisao';
 import { amortecer, amortecerAngulo, anguloDif, clamp, suave } from '../util';
 
 // Controle em primeira pessoa: sentado na cadeira giratória, usando o PC ou andando pelo quarto.
@@ -27,7 +28,10 @@ export class Jogador {
   private teclas = new Set<string>();
   private zoom = false;
   sensibilidade = 1;
-  colisores: THREE.Box3[] = [];
+  mundo = new Mundo();
+  correndo = false;
+  lanterna = false;
+  travarPasso = false; // conversa na porta: dá para olhar, não para andar
   bloqueado = false; // pausa/telas
   respiracao = 0;
   tremor = 0;
@@ -57,7 +61,7 @@ export class Jogador {
       const k = e.key.toLowerCase();
       this.teclas.add(k);
       if (!e.repeat) this.aoTecla?.(k);
-      if (['w', 'a', 's', 'd', ' ', 'shift', 'e', 'q'].includes(k)) e.preventDefault();
+      if (['w', 'a', 's', 'd', ' ', 'shift', 'e', 'q', 'f'].includes(k)) e.preventDefault();
     });
     document.addEventListener('keyup', (e) => this.teclas.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.teclas.clear());
@@ -162,6 +166,15 @@ export class Jogador {
     this.modo = 'sentado';
   }
 
+  // põe o jogador em pé num lugar (usado pelos eventos e pelo modo teste)
+  colocarEmPe(x: number, z: number, yaw: number, suaveTransicao = true): void {
+    if (suaveTransicao) this.iniciarTransicao();
+    this.modo = 'em_pe';
+    this.pos.set(x, this.mundo.chao(x, z), z);
+    this.yawEmPe = yaw;
+    this.cadeiraTravada = false;
+  }
+
   pertoDaCadeira(): boolean {
     return this.modo === 'em_pe' && Math.hypot(this.pos.x - CADEIRA_POS.x, this.pos.z - CADEIRA_POS.z) < 1.05;
   }
@@ -173,33 +186,11 @@ export class Jogador {
   }
 
   private livre(p: THREE.Vector3, raio: number): boolean {
-    if (p.x < SALA.x0 + raio || p.x > SALA.x1 - raio || p.z < SALA.z0 + raio || p.z > SALA.z1 - raio) return false;
-    for (const b of this.colisores) {
-      if (b.min.y > 1.0) continue;
-      if (p.x > b.min.x - raio && p.x < b.max.x + raio && p.z > b.min.z - raio && p.z < b.max.z + raio) return false;
-    }
-    return true;
+    return this.mundo.livre(p, raio);
   }
 
   private colidir(p: THREE.Vector3, raio: number): void {
-    p.x = clamp(p.x, SALA.x0 + raio, SALA.x1 - raio);
-    p.z = clamp(p.z, SALA.z0 + raio, SALA.z1 - raio);
-    for (const b of this.colisores) {
-      if (b.min.y > 1.0) continue;
-      const cx = clamp(p.x, b.min.x, b.max.x), cz = clamp(p.z, b.min.z, b.max.z);
-      const dx = p.x - cx, dz = p.z - cz;
-      const d = Math.hypot(dx, dz);
-      if (d < raio) {
-        if (d > 1e-5) { p.x = cx + (dx / d) * raio; p.z = cz + (dz / d) * raio; }
-        else {
-          // dentro da caixa: empurra pela menor saída
-          const saidas = [p.x - b.min.x + raio, b.max.x - p.x + raio, p.z - b.min.z + raio, b.max.z - p.z + raio];
-          const m = Math.min(...saidas);
-          if (m === saidas[0]) p.x = b.min.x - raio; else if (m === saidas[1]) p.x = b.max.x + raio;
-          else if (m === saidas[2]) p.z = b.min.z - raio; else p.z = b.max.z + raio;
-        }
-      }
-    }
+    this.mundo.colidir(p, raio);
     // cadeira
     const dcx = p.x - CADEIRA_POS.x, dcz = p.z - CADEIRA_POS.z;
     const dc = Math.hypot(dcx, dcz);
@@ -239,9 +230,10 @@ export class Jogador {
       alvoQuat.setFromRotationMatrix(m);
     } else {
       // andar
-      const frente = (this.tecla('w') ? 1 : 0) - (this.tecla('s') ? 1 : 0);
-      const lado = (this.tecla('d') ? 1 : 0) - (this.tecla('a') ? 1 : 0);
+      const frente = this.travarPasso ? 0 : (this.tecla('w') ? 1 : 0) - (this.tecla('s') ? 1 : 0);
+      const lado = this.travarPasso ? 0 : (this.tecla('d') ? 1 : 0) - (this.tecla('a') ? 1 : 0);
       const correr = this.tecla('shift');
+      this.correndo = correr && (frente !== 0 || lado !== 0);
       const vel = correr ? 2.5 : 1.25;
       const y = this.yawEmPe;
       let mx = -Math.sin(y) * frente + Math.cos(y) * lado;
@@ -261,7 +253,8 @@ export class Jogador {
         this.ultimoPasso = Math.floor(this.passoFase * 2);
         this.aoPasso?.();
       }
-      alvoPos.set(this.pos.x, ALTURA_OLHO_EM_PE + bob, this.pos.z);
+      this.pos.y = this.mundo.chao(this.pos.x, this.pos.z);
+      alvoPos.set(this.pos.x, ALTURA_OLHO_EM_PE + bob + this.pos.y, this.pos.z);
       alvoQuat.setFromEuler(new THREE.Euler(this.pitch, y, Math.sin(this.passoFase * Math.PI) * 0.006 * this.velocidade, 'YXZ'));
     }
     if (this.transicao > 0) {

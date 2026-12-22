@@ -4,7 +4,10 @@ import { Renderizador } from './render/renderizador';
 import { gerenciador, definirAnisotropia } from './mundo/recursos';
 import { montarQuarto } from './mundo/quarto';
 import { Luzes } from './mundo/luzes';
-import { montarFora } from './mundo/fora';
+import { montarFora, enfeitarFloresta, alturaTerreno } from './mundo/fora';
+import { montarCasa, zonaDe } from './mundo/casa';
+import { Navegacao } from './jogo/navegacao';
+import { Neex } from './monstros/neex';
 import { Poeira } from './mundo/poeira';
 import { Humano } from './personagens/humano';
 import { Pablo } from './jogo/pablo';
@@ -81,20 +84,40 @@ async function principal(): Promise<void> {
   cena.environment = luzes.criarAmbiente(rend.renderer);
   const fora = montarFora(cena, preset.arvores);
   const poeira = new Poeira(cena, preset.poeira, quarto.abajur.posLuz);
+  // o resto da casa (corredor, banheiro, sala, telhado) e a floresta da fuga
+  textoCarga.textContent = 'abrindo a casa...';
+  const mundo = jogador.mundo;
+  mundo.chao = (x, z) => (zonaDe(x, z) === 'fora' ? Math.max(0, alturaTerreno(x, z)) : 0);
+  mundo.circulos = fora.troncos;
+  const casa = await montarCasa(cena, quarto, mundo);
+  await enfeitarFloresta(fora, Math.round(preset.arvores * 1.6));
+  const nav = new Navegacao(mundo, casa.portas);
+  // lanterna do celular (tecla F)
+  const lanterna = new THREE.SpotLight(0xfff1dc, 0, 18, 0.42, 0.45, 1.6);
+  lanterna.position.set(0.12, -0.12, 0);
+  lanterna.target.position.set(0.12, -0.2, -3);
+  lanterna.castShadow = opcoes.qualidade === 'alto' || opcoes.qualidade === 'ultra';
+  lanterna.shadow.mapSize.set(512, 512);
+  lanterna.shadow.camera.near = 0.2;
+  jogador.camera.add(lanterna, lanterna.target);
+  cena.add(jogador.camera);
 
   textoCarga.textContent = 'chamando o Pablo...';
-  const [hPablo, hBennet] = await Promise.all([
+  const [hPablo, hBennet, hNeex] = await Promise.all([
     Humano.carregar('personagens/pablo.glb', { camada: 1 }),
     Humano.carregar('personagens/bennet.glb', { camada: 0, rugosidadePele: 0.62 }),
+    Humano.carregar('personagens/neex.glb', { camada: 0 }),
   ]);
   // olhos do Bennet: buracos pretos, sem brilho
   const olhoPreto = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.9, metalness: 0 });
   hBennet.raiz.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.name.startsWith('olhos')) (o as THREE.Mesh).material = olhoPreto; });
-  cena.add(hPablo.raiz, hBennet.raiz);
+  cena.add(hPablo.raiz, hBennet.raiz, hNeex.raiz);
 
   const audio = new MotorAudio();
   const pablo = new Pablo(hPablo);
   const bennet = new Bennet(hBennet, audio);
+  const neex = new Neex(hNeex, audio);
+  neex.adicionarLuz(cena);
   const chat = new Chat();
   const webcam = new Webcam(preset);
   const pc = new Computador(chat, webcam.rt.texture, new THREE.Vector2(preset.webcamW, preset.webcamH));
@@ -134,7 +157,7 @@ async function principal(): Promise<void> {
   hud.reduzirFlashes = opcoes.reduzirFlashes;
   hud.legendasLigadas = opcoes.legendas;
 
-  const jogo = new Jogo({ rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, voz, opcoes });
+  const jogo = new Jogo({ rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, voz, opcoes, casa, mundo, nav, neex, lanterna });
   voz.aoFinal = (t) => { if (jogo.rodando && jogo.fim === 'nao') chat.jogadorEscreveu(t, true); };
   voz.aoMudar = () => { if (voz.estado === 'ouvindo') querMic = true; atualizarMic(); };
   // primeiro quadro (compila os shaders antes do jogador começar)
@@ -243,7 +266,7 @@ async function principal(): Promise<void> {
   };
   quadro();
   // para testes automáticos
-  (window as unknown as Record<string, unknown>).__lho = { teste, jogo, jogador, bennet, pablo, pc, chat, audio, hud, quarto, luzes, rend, cena, webcam };
+  (window as unknown as Record<string, unknown>).__lho = { teste, jogo, jogador, bennet, pablo, pc, chat, audio, hud, quarto, luzes, rend, cena, webcam, casa, mundo, neex, nav, fora, lanterna };
 }
 
 principal().catch((e: unknown) => {

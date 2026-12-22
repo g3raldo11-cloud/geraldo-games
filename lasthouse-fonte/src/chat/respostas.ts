@@ -171,6 +171,19 @@ export const R: Record<string, string[]> = {
   re_p_juro: ['acredito em vc', 'tô com medo agora', 'calma b3nny', 'se ele vier a gente avisa', 'não fala isso mano'],
   re_p_nao_e_loucura2: ['ninguém disse que é loucura', 'orgulho de vc tá tratando', 'a gente acredita', 'tá fazendo tudo certo', 'terapia é força'],
   defesa_fa: ['para com isso', 'o bennet humilhava as pessoas mano', 'o b3nny de hoje é bem melhor', 'deixa o cara em paz', 'ninguém quer o bennet de volta'],
+  // ---------- NEEX (o entregador) ----------
+  neex: ['bateram na porta??', 'três batidas... bem devagar', 'vc pediu pizza?', 'NÃO ABRE', 'abre, pode ser a pizza kkk', 'quem bate na porta às 2 da manhã',
+    'ninguém pediu pizza', 'é o entregador...', 'mano a porta da frente', 'eu ouvi, foi na sala', 'não deixa ele esperando', 'que medo dessa batida'],
+  neex_porta: ['é o entregador', 'é o neex... o do vídeo do portão', 'NEEX??', 'o cara do vídeo...', 'ele tá te encarando', 'fala com calma b3nny', 'pede desculpa mano', 'que pergunta é essa',
+    'eu lembro dele', 'ele não piscou nenhuma vez', 'a música parou sozinha??', 'responde direito', 'tô arrepiado'],
+  neex_bom: ['isso, com calma', 'boa resposta', 'ele relaxou um pouco', 'respeito', 'pede desculpa msm', 'falou bonito', 'continua assim'],
+  neex_ruim: ['NÃO FALA ASSIM', 'vc tá doido??', 'ele ficou bravo', 'pede desculpa agora', 'mano...', 'péssima resposta', 'o olho dele mudou'],
+  neex_paz: ['ele foi embora em paz', 'que alívio', 'vc pediu desculpa, isso foi bonito', 'come a pizza agora kkk', 'ufa', 'ele disse tá pago...', 'que bom'],
+  neex_raiva: ['ele ficou MUITO bravo', 'ele disse que volta', 'tranca as portas', 'antes das seis...', 'b3nny, se prepara', 'deu ruim', 'por que vc não abriu'],
+  neex_caca: ['CORRE', 'PELA FRENTE, SAI PELA FRENTE', 'ELE ENTROU', 'corre pro mato', 'NÃO PARA', 'ele tá atrás de vc', 'a porta dos fundos voou',
+    'SAI DE CASA', 'shift shift shift'],
+  neex_floresta: ['cadê vc??', 'só vejo neblina', 'a luz da janela, vai pela luz', 'volta pra casa', 'tá muito escuro', 'não vejo nada na cam', 'ele sumiu?'],
+  neex_casa: ['VOLTOU', 'tá em casa', 'tranca tudo', 'que noite...', 'respira mano', 'vc correu mt', 'meu coração não aguenta'],
 };
 
 // falas dos nicks fixos
@@ -185,6 +198,9 @@ export const F = {
     calmo: ['agora tá limpo. pode respirar.', 'por enquanto nada. mas fica perto do PC.', 'tá tranquilo. aproveita e bebe água.',
       'nada na cam. relaxa um pouco.', 'limpo.'],
     levantou: ['volta pra cadeira, ele quer ela.', 'não deixa a cadeira vazia muito tempo.'],
+    neex: ['3 batidas devagar = o entregador. ninguém pediu pizza.', 'é o entregador. abre e responde com calma e respeito.',
+      'se não abrir, ele volta. abre e fala direito com ele.'],
+    neex_caca: ['sai pela porta da FRENTE e aguenta 30 s no mato.', 'corre pro mato. depois volta seguindo a luz da janela.'],
   },
   troll: {
     falso: ['ATRÁS DE VC', 'tem alguém na janela kkkkk', 'OLHA O CANTO', 'ele tá embaixo da mesa', 'b3nny tem uma mão no seu ombro',

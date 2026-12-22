@@ -18,6 +18,13 @@ import type { MotorAudio, Som } from '../audio/motor';
 import type { Hud } from '../ui/hud';
 import type { ChatHud } from '../ui/chatHud';
 import type { Voz } from '../chat/voz';
+import type { Casa } from '../mundo/casa';
+import { animarCasa, zonaDe } from '../mundo/casa';
+import type { Mundo } from '../mundo/colisao';
+import type { Neex } from '../monstros/neex';
+import type { Navegacao } from './navegacao';
+import type { Evento } from '../eventos/evento';
+import { EventoNeex } from '../eventos/neex';
 import { painel, el } from '../ui/hud';
 import { Aleatorio, anguloDif, clamp, formatarHora, lerp, suave, amortecer } from '../util';
 
@@ -78,19 +85,19 @@ export const FALAS: Record<string, string> = {
 
 // falas dos outros (legenda com o nome de quem fala)
 export const FALAS_OUTROS: Record<string, [string, string]> = {
-  n_pizza: ['Entregador', 'boa noite. pizza.'],
-  n_q1: ['Entregador', 'você mora sozinho?'],
-  n_q2: ['Entregador', 'não lembra de mim, né?'],
-  n_q3: ['Entregador', 'se alguém gritar aqui, quem escuta?'],
-  n_q4: ['Entregador', 'quanto tempo você riu daquele vídeo?'],
-  n_q5: ['Entregador', 'você sabe quanto tempo eu fiquei naquele portão?'],
-  n_q6: ['Entregador', 'você ainda faz pegadinha com entregador?'],
-  n_q7: ['Entregador', 'o Bennet tá aí dentro?'],
-  n_q8: ['Entregador', 'você ia abrir a porta se soubesse que era eu?'],
-  n_q9: ['Entregador', 'por que a sua janela é a única acesa na estrada?'],
-  n_q10: ['Entregador', 'você já pediu desculpa pra alguém?'],
-  n_bom: ['Entregador', 'hm.'],
-  n_ruim: ['Entregador', 'resposta errada.'],
+  n_pizza: ['Neex', 'boa noite. pizza.'],
+  n_q1: ['Neex', 'você mora sozinho?'],
+  n_q2: ['Neex', 'não lembra de mim, né?'],
+  n_q3: ['Neex', 'se alguém gritar aqui, quem escuta?'],
+  n_q4: ['Neex', 'quanto tempo você riu daquele vídeo?'],
+  n_q5: ['Neex', 'você sabe quanto tempo eu fiquei naquele portão?'],
+  n_q6: ['Neex', 'você ainda faz pegadinha com entregador?'],
+  n_q7: ['Neex', 'o Bennet tá aí dentro?'],
+  n_q8: ['Neex', 'você ia abrir a porta se soubesse que era eu?'],
+  n_q9: ['Neex', 'por que a sua janela é a única acesa na estrada?'],
+  n_q10: ['Neex', 'você já pediu desculpa pra alguém?'],
+  n_bom: ['Neex', 'hm.'],
+  n_ruim: ['Neex', 'resposta errada.'],
   n_paz: ['Neex', 'tá pago. boa noite, Pablo.'],
   n_raiva: ['Neex', 'eu volto antes das seis.'],
   n_voltei: ['Neex', 'voltei.'],
@@ -110,12 +117,21 @@ const FALAS_SOLTAS = ['p_obrigado', 'p_quem_chegou', 'p_to_bem', 'p_respira', 'p
   'p_conversa_comida', 'p_conversa_jogo', 'p_conversa_sono', 'p_conversa_bennet', 'p_juro', 'p_nao_e_loucura2', 'p_nao_e_loucura'];
 
 const EFEITO_REMEDIO = 60; // segundos reais
-type Motivo = 'puxou' | 'olhou' | 'cadeira';
+type Motivo = 'puxou' | 'olhou' | 'cadeira' | 'monstro';
+
+// derrota por outro monstro: quem dá o susto e o que o painel diz
+export interface AlvoSusto { mostrarSusto(cam: THREE.Camera, dist: number, t: number): void; sumir(): void }
+export interface InfoDerrota { titulo: string; texto: string; dica: string; alvo: AlvoSusto | null; taxaGrito?: number; somExtra?: string }
+
+// o que aconteceu na noite (decide os finais)
+export interface Historia { neexCalmo: boolean; neexFugiu: boolean; dollzitaVencida: boolean; ripDuckAliado: boolean; pcExplodiu: boolean }
+const historiaNova = (): Historia => ({ neexCalmo: false, neexFugiu: false, dollzitaVencida: false, ripDuckAliado: false, pcExplodiu: false });
 
 export interface Partes {
   rend: Renderizador; cena: THREE.Scene; quarto: Quarto; luzes: Luzes; fora: Fora; poeira: Poeira;
   jogador: Jogador; pablo: Pablo; bennet: Bennet; chat: Chat; pc: Computador; webcam: Webcam;
   audio: MotorAudio; hud: Hud; chatHud: ChatHud; voz: Voz; opcoes: Opcoes;
+  casa: Casa; mundo: Mundo; nav: Navegacao; neex: Neex; lanterna: THREE.SpotLight;
 }
 
 export class Jogo {
@@ -151,6 +167,7 @@ export class Jogo {
   private tFim = 0;
   private motivo: Motivo = 'puxou';
   private camSusto = new THREE.Vector3();
+  private camQuat = new THREE.Quaternion();
   // falas
   private falando: Som | null = null;
   private filaFalas: { id: string; prio: boolean }[] = [];
@@ -174,10 +191,27 @@ export class Jogo {
   private visitaForcada = false;
   private reconectarEm = -1;
   private falasSoltas: string[] = [];
+  // casa, floresta e os outros monstros
+  historia: Historia = historiaNova();
+  eventos: Evento[] = [];
+  neblinaAlvo = 0.05;
+  private infoDerrota: InfoDerrota | null = null;
+  private ambFora: Som[] = [];
+  private foraAgora = 0;
 
-  constructor(private p: Partes) {
-    const { jogador, quarto, pc } = p;
-    jogador.colisores = quarto.colisores;
+  get rnd(): Aleatorio { return this.r; }
+
+  constructor(readonly p: Partes) {
+    const { jogador, quarto, pc, casa, audio } = p;
+    p.mundo.caixas.push(...quarto.colisores);
+    // portas: rangem ao abrir e batem ao fechar
+    for (const porta of Object.values(casa.portas)) {
+      porta.aoMexer = (abrindo) => {
+        if (abrindo) audio.tocar('rangido', { pos: porta.centro, volume: 0.45, taxa: 0.75 + Math.random() * 0.1 });
+        else audio.tocar('porta_fecha', { pos: porta.centro, volume: 0.7, atraso: 0.42 });
+      };
+    }
+    window.addEventListener('interruptor', () => audio.tocar('interruptor', { pos: jogador.camera.position.clone(), volume: 0.6 }));
     // interações extras: PC e cadeira
     quarto.interacoes.adicionar({
       alvo: quarto.tela, nome: 'pc', alcance: 1.7,
@@ -199,15 +233,24 @@ export class Jogo {
     };
     jogador.aoMoverMousePC = (dx, dy) => pc.moverCursor(dx * 0.9, dy * 0.9);
     jogador.aoTecla = (k) => this.tecla(k);
-    jogador.aoPasso = () => p.audio.tocar('passo', { pos: new THREE.Vector3(jogador.pos.x, 0.05, jogador.pos.z), volume: 0.35, taxa: 0.9 + Math.random() * 0.2 });
+    jogador.aoPasso = () => {
+      const fora = zonaDe(jogador.pos.x, jogador.pos.z) === 'fora';
+      p.audio.tocar(fora ? 'passo_mato' : 'passo', { pos: new THREE.Vector3(jogador.pos.x, jogador.pos.y + 0.05, jogador.pos.z), volume: fora ? 0.5 : 0.35, taxa: 0.9 + Math.random() * 0.2 });
+    };
+    p.neex.aoPasso = (pos, correndo) => {
+      const fora = zonaDe(pos.x, pos.z) === 'fora';
+      p.audio.tocar(fora ? 'passo_mato' : 'passo', { pos: new THREE.Vector3(pos.x, pos.y + 0.05, pos.z), volume: correndo ? 0.95 : 0.6, taxa: 0.7 + Math.random() * 0.1, distRef: 1.4 });
+    };
+    p.neex.chao = p.mundo.chao;
+    p.neex.enxerga = (a, b) => p.mundo.enxerga(a, b);
+    this.eventos = [new EventoNeex(this)];
     pc.aoAbrir = (oque) => this.abriuNoPC(oque);
     p.chat.contexto = () => ({ hora: formatarHora(this.minuto), evento: this.descreverEvento(), stef: p.chat.stefAtiva, aliado: p.chat.aliadoRipDuck });
     p.chat.aoCair = () => this.liveCaiu();
     window.addEventListener('tomarRemedio', () => this.tomarRemedio());
     window.addEventListener('falaPablo', (e) => {
       const d = (e as CustomEvent).detail as string;
-      if (d === 'porta') p.hud.legenda('Pablo', 'a porta fica fechada hoje. ninguém entra, ninguém sai.', 3);
-      else if (d === 'janela') p.hud.legenda('Pablo', 'lá fora é só mato e a estrada de terra. a minha janela é a única luz.', 4);
+      if (d === 'janela') p.hud.legenda('Pablo', 'lá fora é só mato e a estrada de terra. a minha janela é a única luz.', 4);
     });
     window.addEventListener('abajur', (e) => {
       p.luzes.abajurLigado = (e as CustomEvent).detail as boolean;
@@ -255,6 +298,25 @@ export class Jogo {
     this.reconectarEm = -1;
     this.falasSoltas = this.r.embaralhar([...FALAS_SOLTAS]);
     pc.aoVivo = true;
+    // casa: portas fechadas, luzes como no começo, neblina normal, sem pizza na mesa
+    const { casa, lanterna } = this.p;
+    for (const porta of Object.values(casa.portas)) { porta.aberta = 0; porta.alvo = 0; porta.trancada = false; porta.atualizar(0); }
+    for (const l of casa.luzes) { l.ligada = l.nome === 'sala'; l.tremer = 0; }
+    casa.farolForca = 0;
+    casa.caixaPizzaMesa.visible = false;
+    casa.vaso.abertura = 0;
+    this.neblinaAlvo = 0.05;
+    if (this.p.cena.fog instanceof THREE.FogExp2) this.p.cena.fog.density = 0.05;
+    lanterna.intensity = 0;
+    jogador.lanterna = false;
+    jogador.travarPasso = false;
+    jogador.pos.set(CADEIRA_POS.x, 0, CADEIRA_POS.z);
+    this.historia = historiaNova();
+    this.infoDerrota = null;
+    hud.objetivo(null);
+    hud.barra(null);
+    hud.dialogo(null);
+    for (const ev of this.eventos) ev.reiniciar();
     // primeira visita do Bennet entre 22:30 e 22:50
     this.proxVisita = (BENNET_INICIO_MIN - INICIO_MIN) * SEG_POR_MIN + this.r.entre(0, 40);
     bennet.sumir();
@@ -295,6 +357,10 @@ export class Jogo {
       const v = audio.tocar('vento', { loop: true, volume: 0.5, bus: 'ambiente', filtro: 900 });
       const f = audio.tocar('ventoinha', { loop: true, volume: 0.3, bus: 'ambiente', pos: new THREE.Vector3(MESA_X + 0.62, 0.3, SALA.z0 + 0.43), distRef: 0.4 });
       for (const s of [g, v, f]) if (s) this.ambiente.push(s);
+      // lado de fora: grilos e vento sem o abafado das paredes (volume segue onde o jogador está)
+      const gf = audio.tocar('grilos', { loop: true, volume: 0, bus: 'ambiente', taxa: 1.04 });
+      const vf = audio.tocar('vento', { loop: true, volume: 0, bus: 'ambiente', filtro: 2400 });
+      for (const s of [gf, vf]) if (s) this.ambFora.push(s);
     }
     if (!this.musica) this.musica = audio.tocar('musica', { loop: true, volume: 0.7, bus: 'musica', pos: new THREE.Vector3(TELA.x, TELA.centroY, TELA.z + 0.05), distRef: 0.9 });
     audio.volumeBus('musica', 0.22, 1);
@@ -322,7 +388,13 @@ export class Jogo {
   private tecla(k: string): void {
     if (!this.rodando) return;
     const { jogador, bennet, hud, opcoes } = this.p;
+    if (this.fim === 'nao') for (const ev of this.eventos) if (ev.tecla(k)) return;
     if (k === 'q') { this.tomarRemedio(); return; }
+    if (k === 'f' && this.fim === 'nao') {
+      jogador.lanterna = !jogador.lanterna;
+      this.p.audio.tocar('interruptor', { volume: 0.4, taxa: 1.3 });
+      return;
+    }
     if (k === 'm') { this.p.voz.alternar(); if (this.p.voz.estado === 'indisponivel' || this.p.voz.estado === 'negado') hud.aviso('Microfone indisponível aqui: ' + this.p.voz.motivo, 3.5); return; }
     if (k === 'enter' && jogador.modo === 'pc' && this.fim === 'nao') { this.p.pc.focarChat(); return; }
     if (k === 'e') {
@@ -332,10 +404,12 @@ export class Jogo {
       return;
     }
     if (!opcoes.modoTeste || this.fim !== 'nao') return;
+    const shift = jogador.tecla('shift');
+    const porTecla: Record<string, string> = { '2': 'neex', '3': 'geraldo', '4': 'stef', '5': 'cavalo', '6': 'dollzita', '7': 'ripduck' };
     if (k === '1') this.chamarBennet();
-    else if ('234567'.includes(k) && k.length === 1) {
-      const fase: Record<string, string> = { '2': 'Neex chega na fase 3', '3': 'Geraldo chega na fase 4', '4': 'Stef chega na fase 4', '5': 'Cavalo chega na fase 5', '6': 'Dollzita chega na fase 5', '7': 'Rip Duck chega na fase 5' };
-      hud.aviso(`Modo teste: ${fase[k]}.`, 2.5);
+    else if (porTecla[k]) {
+      const ev = this.eventos.find((e) => e.nome === porTecla[k]);
+      if (ev) { ev.forcar(shift); hud.aviso(`Modo teste: ${ev.nome}${shift ? ' (parte perigosa)' : ''}`, 1.5); }
     } else if (k === 't') { this.minuto = Math.min(FIM_MIN, this.minuto + 30); hud.aviso('Modo teste: +30 minutos', 1.5); }
     else if (k === '0') { this.velocidade = this.velocidade === 1 ? 10 : 1; hud.aviso(`Modo teste: relógio ${this.velocidade}×`, 1.5); }
   }
@@ -421,6 +495,7 @@ export class Jogo {
   descreverEvento(): string {
     const { bennet, chat } = this.p;
     if (chat.caiu) return 'a live caiu, ninguém está vendo';
+    for (const ev of this.eventos) { const d = ev.descrever(); if (d) return d; }
     if (bennet.fase === 'aviso') return bennet.tipo === 'janela' ? 'uma criatura alta, magra e sorridente está na janela, olhando para dentro' : 'uma criatura alta e sorridente está parada no canto do quarto, perto da porta';
     if (bennet.fase === 'puxando') return 'a criatura agarrou a cadeira do B3NNY e está puxando ele para longe do PC';
     if (bennet.fase === 'atras') return 'a criatura está atrás do B3NNY sussurrando no ouvido dele; ele não pode olhar para trás';
@@ -734,22 +809,39 @@ export class Jogo {
   }
 
   // ---------- derrota ----------
+  // outro monstro pegou o jogador: o susto é dele, o painel fala dele
+  derrotaMonstro(info: InfoDerrota): void {
+    if (this.fim !== 'nao') return;
+    this.infoDerrota = info;
+    this.derrota('monstro');
+  }
+
   derrota(motivo: Motivo): void {
     const { jogador, bennet, audio, hud, pc, rend, opcoes, chat } = this.p;
     if (this.fim !== 'nao') return;
     this.fim = 'derrota';
     this.motivo = motivo;
     this.tFim = 0;
+    for (const ev of this.eventos) ev.encerrar();
     pc.pararDeDigitar();
+    if (jogador.modo === 'pc') jogador.sairDoPC();
     jogador.modo = 'cinematica';
     jogador.cadeiraTravada = true;
     this.camSusto.copy(jogador.camera.position);
+    this.camQuat.copy(jogador.camera.quaternion);
     bennet.pararRespiracao(0.1);
-    bennet.fase = 'susto';
-    bennet.mostrarSusto(jogador.camera, 1.1);
-    bennet.olharPara(jogador.camera.position);
-    bennet.queixo = 0.66;
-    audio.tocar('susto', { volume: 1, bus: 'efeitos' });
+    if (motivo === 'monstro') {
+      bennet.sumir();
+      this.infoDerrota?.alvo?.mostrarSusto(jogador.camera, 1.0, 0);
+      audio.tocar('susto', { volume: 1, bus: 'efeitos', taxa: this.infoDerrota?.taxaGrito ?? 1 });
+      if (this.infoDerrota?.somExtra) audio.tocar(this.infoDerrota.somExtra, { volume: 0.9, bus: 'efeitos' });
+    } else {
+      bennet.fase = 'susto';
+      bennet.mostrarSusto(jogador.camera, 1.1);
+      bennet.olharPara(jogador.camera.position);
+      bennet.queixo = 0.66;
+      audio.tocar('susto', { volume: 1, bus: 'efeitos' });
+    }
     audio.volumeBus('musica', 0, 0.1);
     hud.flash(0.7);
     hud.limparLegenda();
@@ -767,6 +859,27 @@ export class Jogo {
     const t = this.tFim;
     const u = rend.u;
     const cam = jogador.camera;
+    if (this.motivo === 'monstro') {
+      const alvo = this.infoDerrota?.alvo ?? null;
+      if (t < 1.3) {
+        cam.position.copy(this.camSusto);
+        cam.quaternion.copy(this.camQuat);
+        alvo?.mostrarSusto(cam, lerp(1.0, 0.34, suave(0, 0.22, t)), t);
+        const treme = (opcoes.reduzirFlashes ? 0.004 : 0.016) * (1 - t / 1.3);
+        cam.position.add(new THREE.Vector3((Math.random() - 0.5) * treme, (Math.random() - 0.5) * treme, 0));
+        return;
+      }
+      u.escuro.value = 1;
+      u.falha.value = 0;
+      u.vermelho.value = 0;
+      alvo?.sumir();
+      if (t > 3.0 && !this.ditas.has('painel_derrota')) {
+        this.ditas.add('painel_derrota');
+        audio.volumeBus('ambiente', 0.2, 1);
+        this.mostrarDerrota();
+      }
+      return;
+    }
     if (t < 1.3) {
       // o bote: ele avança até o rosto, de boca aberta
       cam.position.copy(this.camSusto);
@@ -825,9 +938,15 @@ export class Jogo {
       puxou: 'Você não voltou para o PC a tempo. Ele queria a cadeira, e agora ela é dele.',
       olhou: 'Você olhou para ele. Uma vez já bastou.',
       cadeira: 'Você deixou a cadeira vazia. Ele sentou.',
+      monstro: '',
     };
-    el('derrota-titulo').textContent = 'BENNET VOLTOU';
-    el('derrota-texto').textContent = textos[this.motivo] + ' Dica: Q toma o remédio. Depois aperte E várias vezes para voltar ao PC e olhe só para a tela até a respiração sumir.';
+    if (this.motivo === 'monstro' && this.infoDerrota) {
+      el('derrota-titulo').textContent = this.infoDerrota.titulo;
+      el('derrota-texto').textContent = `${this.infoDerrota.texto} ${this.infoDerrota.dica} Ao recomeçar, os sustos da noite são sorteados de novo.`;
+    } else {
+      el('derrota-titulo').textContent = 'BENNET VOLTOU';
+      el('derrota-texto').textContent = textos[this.motivo] + ' Dica: Q toma o remédio. Depois aperte E várias vezes para voltar ao PC e olhe só para a tela até a respiração sumir.';
+    }
     el('derrota-stats').innerHTML = this.estatisticas();
     this.rodando = false;
     document.exitPointerLock();
@@ -843,6 +962,9 @@ export class Jogo {
     const { bennet, jogador, audio, chat, hud } = this.p;
     this.fim = 'amanheceu';
     this.tFim = 0;
+    for (const ev of this.eventos) ev.encerrar();
+    this.neblinaAlvo = 0.05;
+    this.p.casa.farolForca = 0;
     bennet.sumir();
     jogador.cadeiraTravada = false;
     jogador.tremor = 0;
@@ -893,8 +1015,10 @@ export class Jogo {
         hud.hora(formatarHora(hora * 60));
         chat.grupo('hora', this.r.inteiro(1, 2), 0.5, 4, formatarHora(hora * 60));
       }
-      if (this.fim === 'nao') this.atualizarBennet(dt);
-      else if (this.fim === 'derrota') this.atualizarDerrota(dt);
+      if (this.fim === 'nao') {
+        this.atualizarBennet(dt);
+        if (this.fim === 'nao') for (const ev of this.eventos) ev.atualizar(dt);
+      } else if (this.fim === 'derrota') this.atualizarDerrota(dt);
       else this.atualizarAmanhecer(dt);
       // remédio
       if (this.tomando >= 0) {
@@ -953,7 +1077,17 @@ export class Jogo {
     luzes.brilhoMonitor = pc.brilhoMedio;
     quarto.abajur.ligado = luzes.abajurLigado;
     animarQuarto(quarto, this.minuto, this.t, dt);
-    animarFora(fora, this.tempoTotal, luzes.amanhecer);
+    animarFora(fora, this.tempoTotal, luzes.amanhecer, jogador.camera.position);
+    // casa: portas, lâmpadas, luz da janela vista de fora; neblina e som do lado de fora
+    const zonaJog = jogador.modo === 'em_pe' ? zonaDe(jogador.pos.x, jogador.pos.z) : 'quarto';
+    const estaFora = zonaJog === 'fora';
+    animarCasa(P.casa, dt, this.tempoTotal, opcoes.reduzirFlashes, estaFora);
+    if (P.cena.fog instanceof THREE.FogExp2) P.cena.fog.density = amortecer(P.cena.fog.density, this.neblinaAlvo, 0.6, dt);
+    this.foraAgora = amortecer(this.foraAgora, estaFora ? 1 : 0, 2.5, dt);
+    for (const s of this.ambFora) s.ganho.gain.value = this.foraAgora * (s === this.ambFora[0] ? 0.55 : 0.5);
+    // lanterna do celular (F)
+    P.lanterna.intensity = amortecer(P.lanterna.intensity, jogador.lanterna && this.fim === 'nao' ? 14 : 0, 18, dt);
+    P.neex.atualizar(dt, this.tempoTotal);
     poeira.atualizar(dt, this.tempoTotal, luzes.corMonitor, luzes.brilhoMonitor, luzes.abajurLigado ? 1 : 0, window.innerHeight);
     if (quarto.ventilador) quarto.ventilador.rotation.y += dt * 0.0;
     // mira e dica
@@ -973,7 +1107,7 @@ export class Jogo {
     hud.atualizar(dt);
     P.chatHud.atualizar(dt, this.rodando && this.fim === 'nao' && jogador.modo !== 'pc', chat.espectadores, pc.aoVivo);
     if (opcoes.modoTeste) {
-      hud.teste(`${formatarHora(this.minuto)}  relógio ${this.velocidade}×\nBennet: ${bennet.fase}${bennet.fase === 'ausente' ? `  próxima em ${Math.max(0, Math.round(this.proxVisita - this.t))} s` : ''}\nremédio: ${this.medicado() ? 'ativo' : 'não'}  modo: ${jogador.modo}\n1 Bennet · 2-7 outros · T +30min · 0 rápido`);
+      hud.teste(`${formatarHora(this.minuto)}  relógio ${this.velocidade}×  ataque: ${this.ataqueAtivo ?? '-'}\nBennet: ${bennet.fase}${bennet.fase === 'ausente' ? `  próxima em ${Math.max(0, Math.round(this.proxVisita - this.t))} s` : ''}\n${this.eventos.map((e) => e.estado()).join('\n')}\nremédio: ${this.medicado() ? 'ativo' : 'não'}  modo: ${jogador.modo}  lugar: ${zonaJog}\n1 Bennet · 2-7 outros (shift = perigo) · T +30min · 0 rápido`);
     } else hud.teste(null);
     void CADEIRA_POS;
   }

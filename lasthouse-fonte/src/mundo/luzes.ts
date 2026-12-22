@@ -31,12 +31,14 @@ export class Luzes {
     this.lua = new THREE.DirectionalLight(0x9db4e6, 1.1);
     const dirLua = new THREE.Vector3(0.28, 0.52, 0.81).normalize();
     const centroJanela = new THREE.Vector3((JANELA.x0 + JANELA.x1) / 2, (JANELA.y0 + JANELA.y1) / 2, SALA.z1);
-    this.lua.position.copy(centroJanela).addScaledVector(dirLua, 12);
-    this.lua.target.position.copy(centroJanela).addScaledVector(dirLua, -2.5);
-    this.lua.castShadow = preset.sombraLua;
-    this.lua.shadow.mapSize.set(preset.sombra, preset.sombra);
+    // a sombra cobre a casa inteira (senão o luar atravessa o telhado dos outros cômodos)
+    const centroCasa = new THREE.Vector3(-2.45, 1.2, -1.4);
+    this.lua.position.copy(centroCasa).addScaledVector(dirLua, 16);
+    this.lua.target.position.copy(centroCasa);
+    this.lua.castShadow = true;
+    this.lua.shadow.mapSize.set(preset.sombraLua ? preset.sombra : 512, preset.sombraLua ? preset.sombra : 512);
     const sc = this.lua.shadow.camera;
-    sc.left = -4; sc.right = 4; sc.top = 4; sc.bottom = -4; sc.near = 4; sc.far = 22;
+    sc.left = -6.8; sc.right = 6.8; sc.top = 6.2; sc.bottom = -6.2; sc.near = 6; sc.far = 28;
     this.lua.shadow.bias = -0.0006;
     this.lua.shadow.normalBias = 0.02;
     this.lua.shadow.radius = 3;
@@ -72,7 +74,10 @@ export class Luzes {
     // abajur
     this.abajur = new THREE.PointLight(0xffa860, 1.6, 6, 2);
     this.abajur.position.copy(posAbajur);
-    this.abajur.castShadow = preset.sombra >= 2048 && preset.msaa >= 4 && preset.dprMax >= 2;
+    // com sombra a luz do abajur não atravessa a parede para o banheiro; no médio e no alto a sombra
+    // é refeita algumas vezes por segundo (mais leve), no ultra a cada quadro
+    this.abajur.castShadow = preset.sombra >= 1024;
+    this.abajur.shadow.autoUpdate = preset.sombra >= 2048 && preset.dprMax >= 2;
     this.abajur.shadow.mapSize.set(512, 512);
     this.abajur.shadow.bias = -0.002;
     this.abajur.shadow.radius = 3;
@@ -117,7 +122,13 @@ export class Luzes {
     return rt.texture;
   }
 
+  private tSombraAbajur = 0;
   atualizar(dt: number, tempo: number, reduzirFlashes: boolean): void {
+    this.tSombraAbajur += dt;
+    if (this.abajur.castShadow && !this.abajur.shadow.autoUpdate && this.tSombraAbajur > 0.16) {
+      this.tSombraAbajur = 0;
+      this.abajur.shadow.needsUpdate = true;
+    }
     // monitor
     const lum = Math.max(0.05, this.brilhoMonitor);
     const fade = 1 - this.amanhecer * 0.6;

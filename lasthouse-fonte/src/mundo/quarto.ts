@@ -209,10 +209,7 @@ export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
   grupo.add(caixa(0.016, PORTA.altura + 0.07, 0.07, mMadeiraPintada, gx, (PORTA.altura + 0.07) / 2, PORTA.z0 - 0.035));
   grupo.add(caixa(0.016, PORTA.altura + 0.07, 0.07, mMadeiraPintada, gx, (PORTA.altura + 0.07) / 2, PORTA.z1 + 0.035));
   grupo.add(caixa(0.016, 0.07, PORTA.z1 - PORTA.z0 + 0.14, mMadeiraPintada, gx, PORTA.altura + 0.035, (PORTA.z0 + PORTA.z1) / 2));
-  interacoes.adicionar({
-    alvo: folha, nome: 'porta', alcance: 1.6,
-    dica: () => 'A porta fica fechada hoje.', acao: () => window.dispatchEvent(new CustomEvent('falaPablo', { detail: 'porta' })),
-  });
+  porta.userData.folha = folha;
   // interruptor e tomadas
   const placa = caixaArred(0.075, 0.115, 0.012, 0.004, mPlasticoClaro);
   placa.position.set(SALA.x0 + 0.006, 1.15, PORTA.z0 - 0.14);

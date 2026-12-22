@@ -348,8 +348,227 @@ const musica: Gerador = (sr) => {
   return [normalizar(e, 0.6), normalizar(d, 0.6)];
 };
 
+// ---------- casa: portas, interruptor, passos no mato ----------
+const portaFecha: Gerador = (sr) => {
+  const out = new Float32Array(Math.floor(sr * 0.6));
+  somar(out, toqueMadeira(sr, 131, 0.55), 0, 1.0);
+  somar(out, toqueMadeira(sr, 132, 1.4).subarray(0, Math.floor(sr * 0.05)), Math.floor(sr * 0.06), 0.35);
+  // trinco
+  const tr = passaAlta(ruidoBranco(Math.floor(sr * 0.015), 133), 3000, sr);
+  for (let i = 0; i < tr.length; i++) tr[i] *= Math.exp(-i / (sr * 0.002));
+  somar(out, tr, Math.floor(sr * 0.08), 0.5);
+  return mono(normalizar(out, 0.8));
+};
+
+const arrombar: Gerador = (sr) => {
+  const n = Math.floor(sr * 1.6);
+  const out = new Float32Array(n);
+  const ruido = passaBaixa(ruidoBranco(n, 141), 2600, sr);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const boom = Math.sin(2 * Math.PI * (48 + 30 * Math.exp(-t / 0.05)) * t) * Math.exp(-t / 0.28);
+    out[i] = boom * 1.6 + ruido[i] * Math.exp(-t / 0.18) * 1.2;
+  }
+  // lascas de madeira
+  for (let k = 0; k < 9; k++) somar(out, toqueMadeira(sr, 150 + k, 1.6 + k * 0.2).subarray(0, Math.floor(sr * 0.09)), Math.floor(sr * (0.04 + k * 0.05 + (k % 3) * 0.02)), 0.5);
+  // a porta bate na parede
+  somar(out, toqueMadeira(sr, 161, 0.5), Math.floor(sr * 0.42), 0.9);
+  for (let i = 0; i < n; i++) out[i] = Math.tanh(out[i] * 1.8);
+  return mono(normalizar(out, 0.85));
+};
+
+const interruptor: Gerador = (sr) => {
+  const out = new Float32Array(Math.floor(sr * 0.12));
+  for (const [t0, f] of [[0, 2900], [0.045, 2300]] as const) {
+    const m = Math.floor(sr * 0.02);
+    const r = ruidoBranco(m, 171 + f);
+    const a = new Float32Array(m);
+    for (let i = 0; i < m; i++) { const t = i / sr; a[i] = (r[i] * 0.6 + Math.sin(2 * Math.PI * f * t)) * Math.exp(-t / 0.0025); }
+    somar(out, a, Math.floor(t0 * sr), t0 ? 0.5 : 1);
+  }
+  return mono(normalizar(out, 0.7));
+};
+
+const passoMato: Gerador = (sr) => {
+  const n = Math.floor(sr * 0.32);
+  const out = new Float32Array(n);
+  const base = passaFaixa(ruidoBranco(n, 181), 1800, 0.6, sr);
+  for (let i = 0; i < n; i++) { const t = i / sr; out[i] = base[i] * Math.exp(-t / 0.07) * 0.8; }
+  // estalos de folha seca e graveto
+  for (let k = 0; k < 14; k++) {
+    const m = Math.floor(sr * 0.006);
+    const r = passaAlta(ruidoBranco(m, 190 + k), 2500, sr);
+    for (let i = 0; i < m; i++) r[i] *= Math.exp(-i / (sr * 0.0012));
+    somar(out, r, Math.floor(sr * (0.005 + Math.abs(Math.sin(k * 7.3)) * 0.16)), 0.5 + (k % 4) * 0.15);
+  }
+  somar(out, toqueMadeira(sr, 205, 0.6).subarray(0, Math.floor(sr * 0.1)), 0, 0.35);
+  return mono(normalizar(out, 0.7));
+};
+
+// ---------- perseguição: tambor pesado e cordas que raspam (loop de 6,4 s) ----------
+const perseguicao: Gerador = (sr) => {
+  const dur = 6.4;
+  const n = Math.floor(sr * dur);
+  const e = new Float32Array(n), d = new Float32Array(n);
+  const batida = 0.4;
+  const tom = new Float32Array(Math.floor(sr * 0.5));
+  for (let i = 0; i < tom.length; i++) { const t = i / sr; tom[i] = Math.sin(2 * Math.PI * (62 + 70 * Math.exp(-t / 0.025)) * t) * Math.exp(-t / 0.16); }
+  const estalo = passaBaixa(ruidoBranco(Math.floor(sr * 0.12), 211), 1800, sr);
+  for (let i = 0; i < estalo.length; i++) estalo[i] *= Math.exp(-i / (sr * 0.03));
+  for (let b = 0; b * batida < dur - 0.01; b++) {
+    const i0 = Math.floor(b * batida * sr);
+    const forte = b % 4 === 0 ? 1 : 0.7;
+    somar(e, tom, i0, forte); somar(d, tom, i0, forte);
+    if (b % 2 === 1) { somar(e, estalo, i0, 0.35); somar(d, estalo, i0, 0.3); }
+    if (b % 8 === 7) { const i1 = Math.floor((b * batida + batida / 2) * sr); somar(e, tom, i1, 0.6); somar(d, tom, i1, 0.6); }
+  }
+  // cordas dissonantes (segunda menor), arco áspero
+  const notas = [110, 116.5, 164.8, 174.6];
+  const ph = [0, 0, 0, 0];
+  const rr = ruidoBranco(n, 222);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    let v = 0;
+    notas.forEach((f, k) => {
+      ph[k] += (f * (1 + 0.004 * Math.sin(2 * Math.PI * (5 + k) * t))) / sr;
+      v += (2 * (ph[k] % 1) - 1) * (k < 2 ? 0.5 : 0.3);
+    });
+    const arco = 0.6 + 0.4 * Math.sin((2 * Math.PI * t) / dur) ** 2;
+    const x = (v * 0.16 + rr[i] * 0.02) * arco;
+    e[i] += x; d[i] += x * 0.9;
+  }
+  passaBaixa(e, 3800, sr); passaBaixa(d, 3800, sr);
+  const m = Math.floor(sr * 0.01);
+  for (let i = 0; i < m; i++) { const k = i / m; e[i] *= k; d[i] *= k; e[n - 1 - i] *= k; d[n - 1 - i] *= k; }
+  return [normalizar(e, 0.6), normalizar(d, 0.6)];
+};
+
+// ---------- telefone, bipes, cavalo, estática e explosão ----------
+const telefone: Gerador = (sr) => {
+  const n = Math.floor(sr * 2.4);
+  const a = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const liga = (t < 0.45 || (t > 0.6 && t < 1.05)) ? 1 : 0;
+    const trino = Math.sign(Math.sin(2 * Math.PI * 22 * t)) > 0 ? 1 : 0.55;
+    a[i] = liga * trino * (Math.sin(2 * Math.PI * 1046 * t) * 0.6 + Math.sin(2 * Math.PI * 1318 * t) * 0.4 + Math.sin(2 * Math.PI * 2092 * t) * 0.15);
+  }
+  const m = Math.floor(sr * 0.004);
+  for (let i = 0; i < n - 1; i++) if ((a[i] === 0) !== (a[i + 1] === 0)) for (let j = 0; j < m && i - j >= 0; j++) a[i - j] *= j / m;
+  return mono(normalizar(a, 0.55));
+};
+
+const vibrar: Gerador = (sr) => {
+  const n = Math.floor(sr * 0.7);
+  const a = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const env = t < 0.5 ? Math.min(1, t / 0.02) : Math.max(0, 1 - (t - 0.5) / 0.05);
+    a[i] = (Math.sign(Math.sin(2 * Math.PI * 168 * t)) * 0.5 + Math.sin(2 * Math.PI * 336 * t) * 0.3) * env * (0.8 + 0.2 * Math.sin(2 * Math.PI * 9 * t));
+  }
+  return mono(normalizar(passaBaixa(a, 900, sr), 0.6));
+};
+
+const bip: Gerador = (sr) => {
+  const n = Math.floor(sr * 0.09);
+  const a = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const t = i / sr; a[i] = Math.sign(Math.sin(2 * Math.PI * 880 * t)) * 0.4 * Math.min(1, t / 0.003) * Math.min(1, (0.09 - t) / 0.01); }
+  return mono(normalizar(passaBaixa(a, 4000, sr), 0.5));
+};
+
+const erro: Gerador = (sr) => {
+  const n = Math.floor(sr * 0.3);
+  const a = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const t = i / sr; a[i] = (Math.sign(Math.sin(2 * Math.PI * 130 * t)) * 0.5 + Math.sign(Math.sin(2 * Math.PI * 138 * t)) * 0.5) * Math.min(1, t / 0.005) * Math.min(1, (0.3 - t) / 0.03); }
+  return mono(normalizar(passaBaixa(a, 2500, sr), 0.55));
+};
+
+// relincho: tom que sobe e treme (trinado), cai rouco no fim; ar e bufo por baixo
+const relincho: Gerador = (sr) => {
+  const n = Math.floor(sr * 1.9);
+  const a = new Float32Array(n);
+  const ar = passaFaixa(ruidoBranco(n, 241), 1400, 0.7, sr);
+  let f1 = 0, f2 = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const curva = t < 0.25 ? 500 + (t / 0.25) * 650 : 1150 - (t - 0.25) * 420;
+    const trino = 1 + 0.09 * Math.sin(2 * Math.PI * (11 - t * 3) * t);
+    const f = curva * trino;
+    f1 += f / sr; f2 += (f * 2.02) / sr;
+    const env = Math.min(1, t / 0.04) * (t > 1.55 ? Math.max(0, 1 - (t - 1.55) / 0.35) : 1);
+    const voz = Math.tanh(Math.sin(2 * Math.PI * f1) * 2.2) * 0.6 + Math.sin(2 * Math.PI * f2) * 0.25;
+    a[i] = (voz * (1 - Math.min(1, t / 1.6) * 0.5) + ar[i] * 0.35) * env;
+  }
+  // bufo no fim
+  const buf = passaBaixa(ruidoBranco(Math.floor(sr * 0.35), 251), 900, sr);
+  for (let i = 0; i < buf.length; i++) buf[i] *= Math.sin((i / buf.length) * Math.PI) * 1.4;
+  somar(a, buf, Math.floor(sr * 1.5), 1);
+  return mono(normalizar(passaFaixa(a, 1100, 0.5, sr), 0.75));
+};
+
+const estatica: Gerador = (sr) => {
+  const n = Math.floor(sr * 1.2);
+  const a = ruidoBranco(n, 261);
+  const g = ruidoBranco(Math.ceil(n / 400) + 1, 262);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const porta = g[Math.floor(i / 400)] > -0.1 ? 1 : 0.15;
+    a[i] *= porta * (0.7 + 0.3 * Math.sin(2 * Math.PI * 60 * t)) * Math.min(1, t / 0.01) * Math.min(1, (1.2 - t) / 0.05);
+  }
+  passaAlta(a, 400, sr);
+  return mono(normalizar(a, 0.6));
+};
+
+const explosao: Gerador = (sr) => {
+  const n = Math.floor(sr * 3.2);
+  const a = new Float32Array(n);
+  const ronco = passaBaixa(ruidoBranco(n, 271), 380, sr);
+  const estilh = passaAlta(ruidoBranco(n, 272), 2000, sr);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const boom = Math.sin(2 * Math.PI * (38 + 40 * Math.exp(-t / 0.08)) * t) * Math.exp(-t / 0.6);
+    a[i] = Math.tanh((boom * 1.5 + ronco[i] * 3.0 * Math.exp(-t / 1.1) + estilh[i] * 0.5 * Math.exp(-t / 0.15)) * 2.2);
+  }
+  // vidro e plástico caindo
+  for (let k = 0; k < 10; k++) somar(a, toqueVidro(sr, 280 + k), Math.floor(sr * (0.35 + k * 0.17)), 0.25);
+  return mono(normalizar(a, 0.85));
+};
+
+const agua: Gerador = (sr) => {
+  const n = Math.floor(sr * 1.4);
+  const a = new Float32Array(n);
+  const r = ruidoBranco(200, 291);
+  for (let k = 0; k < 40; k++) {
+    const t0 = Math.abs(r[k]) * 1.2;
+    const f0 = 300 + Math.abs(r[k + 50]) * 900;
+    const m = Math.floor(sr * 0.06);
+    const b = new Float32Array(m);
+    let ph = 0;
+    for (let i = 0; i < m; i++) { const t = i / sr; ph += (f0 * (1 + t * 12)) / sr; b[i] = Math.sin(2 * Math.PI * ph) * Math.exp(-t / 0.015); }
+    somar(a, b, Math.floor(t0 * sr), 0.3 + Math.abs(r[k + 100]) * 0.5);
+  }
+  const sh = passaBaixa(ruidoBranco(n, 299), 1200, sr);
+  for (let i = 0; i < n; i++) a[i] += sh[i] * 0.25 * Math.sin((i / n) * Math.PI);
+  return mono(normalizar(a, 0.6));
+};
+
+const quack: Gerador = (sr) => {
+  const n = Math.floor(sr * 0.32);
+  const a = new Float32Array(n);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    ph += (520 - t * 500) / sr;
+    const x = 2 * (ph % 1) - 1;
+    a[i] = x * Math.min(1, t / 0.01) * Math.exp(-t / 0.18);
+  }
+  return mono(normalizar(passaFaixa(a, 1250, 1.4, sr), 0.6));
+};
+
 export const GERADORES: Record<string, Gerador> = {
   batida_janela: batidaJanela, batida_lenta: batidaLenta, batida_torta: batidaTorta,
   respiracao, coracao, engolir, comprimidos, rangido, cadeira: cadeiraPuxada, passo, tique, tecla, notificacao,
   grilos, vento, ventoinha, chiado, drone, susto, musica,
+  porta_fecha: portaFecha, arrombar, interruptor, passo_mato: passoMato, perseguicao,
+  telefone, vibrar, bip, erro, relincho, estatica, explosao, agua, quack,
 };

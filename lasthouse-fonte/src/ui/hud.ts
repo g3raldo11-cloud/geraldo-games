@@ -62,6 +62,50 @@ export class Hud {
     if (texto !== null) this.testeEl.textContent = texto;
   }
 
+  // linha de objetivo fixa no topo da tela
+  objetivo(texto: string | null, perigo = false): void {
+    const o = $('objetivo');
+    o.classList.toggle('escondido', !texto);
+    o.classList.toggle('perigo', perigo);
+    if (texto && o.textContent !== texto) o.textContent = texto;
+  }
+
+  // barra vertical do lado direito (0..1); null esconde
+  private barraValor = -1;
+  barra(rotulo: string | null, valor = 0): void {
+    const b = $('barra-lado');
+    b.classList.toggle('escondido', rotulo === null);
+    if (rotulo === null) { this.barraValor = -1; return; }
+    $('bl-rotulo').textContent = rotulo;
+    const v = Math.max(0, Math.min(1, valor));
+    if (this.barraValor >= 0 && v - this.barraValor > 0.15) { b.classList.remove('tremendo'); void b.offsetWidth; b.classList.add('tremendo'); }
+    this.barraValor = v;
+    $('bl-cheio').style.height = `${Math.round(v * 100)}%`;
+    $('bl-valor').textContent = `${Math.round(v * 100)}%`;
+  }
+
+  // caixa de respostas (opções 1, 2, 3); null esconde
+  aoEscolher: ((i: number) => void) | null = null;
+  dialogo(pergunta: string | null, opcoes: string[] = []): void {
+    const d = $('dialogo');
+    d.classList.toggle('escondido', pergunta === null);
+    if (pergunta === null) return;
+    $('dl-pergunta').textContent = pergunta;
+    const lista = $('dl-opcoes');
+    lista.innerHTML = '';
+    opcoes.forEach((t, i) => {
+      const li = document.createElement('li');
+      const n = document.createElement('b');
+      n.textContent = String(i + 1);
+      li.append(n, document.createTextNode(t));
+      li.addEventListener('click', () => this.aoEscolher?.(i));
+      lista.append(li);
+    });
+    this.dialogoTempo(1);
+  }
+
+  dialogoTempo(frac: number): void { $('dl-tempo-cheio').style.width = `${Math.max(0, Math.min(1, frac)) * 100}%`; }
+
   // flash branco (susto). Com "reduzir flashes", vira um escurecimento rápido.
   flash(forca = 1): void { this.flashV = Math.max(this.flashV, forca); }
 

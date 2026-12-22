@@ -10,6 +10,7 @@ import { Humano } from './personagens/humano';
 import { Pablo } from './jogo/pablo';
 import { Bennet } from './monstros/bennet';
 import { Chat } from './chat/chat';
+import { ChatHud } from './ui/chatHud';
 import { Computador } from './pc/computador';
 import { Webcam } from './pc/webcam';
 import { Jogador } from './jogo/jogador';
@@ -37,6 +38,7 @@ function lerFormulario(o: Opcoes): void {
   o.volume = Number(el<HTMLInputElement>('op-volume').value);
   o.sensibilidade = Number(el<HTMLInputElement>('op-sens').value);
   o.modoTeste = el<HTMLInputElement>('op-teste').checked;
+  o.chatNaTela = el<HTMLInputElement>('op-chat').checked;
 }
 
 function preencherFormulario(o: Opcoes): void {
@@ -46,6 +48,7 @@ function preencherFormulario(o: Opcoes): void {
   el<HTMLInputElement>('op-volume').value = String(o.volume);
   el<HTMLInputElement>('op-sens').value = String(o.sensibilidade);
   el<HTMLInputElement>('op-teste').checked = o.modoTeste;
+  el<HTMLInputElement>('op-chat').checked = o.chatNaTela;
   el('teste-ajuda').classList.toggle('escondido', !o.modoTeste);
 }
 
@@ -95,10 +98,12 @@ async function principal(): Promise<void> {
   quarto.tela.material = pc.material;
   quarto.tela.layers.set(2); // a webcam não vê a própria tela
   const hud = new Hud();
+  const chatHud = new ChatHud(chat);
+  chatHud.ligado = opcoes.chatNaTela;
   hud.reduzirFlashes = opcoes.reduzirFlashes;
   hud.legendasLigadas = opcoes.legendas;
 
-  const jogo = new Jogo({ rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, opcoes });
+  const jogo = new Jogo({ rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, opcoes });
   // primeiro quadro (compila os shaders antes do jogador começar)
   textoCarga.textContent = 'ligando o PC...';
   pc.atualizar(0, 21 * 60 + 30);
@@ -135,6 +140,7 @@ async function principal(): Promise<void> {
     salvarOpcoes(opcoes);
     hud.reduzirFlashes = opcoes.reduzirFlashes;
     hud.legendasLigadas = opcoes.legendas;
+    chatHud.ligado = opcoes.chatNaTela;
     jogador.sensibilidade = opcoes.sensibilidade;
     travar();
     const botao = el<HTMLButtonElement>('btn-comecar');

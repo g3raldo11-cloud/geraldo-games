@@ -6,7 +6,7 @@ import { filtrar, normalizar, MSG_APOIO, MSG_REMOVIDA } from './filtro';
 // respondendo ao que o B3NNY escreve e os quatro nicks fixos (o que acerta, o troll,
 // o que acha que é teatro e o fã do Bennet).
 
-export type TipoMsg = 'normal' | 'pablo' | 'mod' | 'fixo';
+export type TipoMsg = 'normal' | 'pablo' | 'mod' | 'fixo' | 'stef';
 export interface Msg { id: number; nick: string; cor: string; texto: string; tipo: TipoMsg }
 interface Agendada { t: number; nick: string; cor: string; texto: string; tipo: TipoMsg }
 
@@ -29,7 +29,7 @@ export class Chat {
   private r = new Aleatorio(1);
   tensao: Tensao = 'calmo';
   ultimoJogador = 0;
-  aoNova: ((m: Msg) => void) | null = null;
+  private ouvintes: ((m: Msg) => void)[] = [];
   removerUltimoJogador = false;
 
   reiniciar(semente: number): void {
@@ -219,12 +219,15 @@ export class Chat {
         const m: Msg = { id: ++this.id, nick: a.nick, cor: a.cor, texto: a.texto, tipo: a.tipo };
         this.msgs.push(m);
         novas.push(m);
-        this.aoNova?.(m);
+        for (const f of this.ouvintes) f(m);
       }
       if (this.msgs.length > 80) this.msgs.splice(0, this.msgs.length - 80);
     }
     return novas;
   }
+
+  // avisa quem quiser (tela do PC, chat na tela do jogo) a cada mensagem nova
+  ouvir(f: (m: Msg) => void): void { this.ouvintes.push(f); }
 
   get tempo(): number { return this.t; }
 }

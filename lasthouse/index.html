@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LAST HOUSE ONLINE</title>
 <meta name="claude:search" content="Jogo de terror em primeira pessoa no navegador: você é um streamer que passa a noite inteira fazendo live no quarto, das 21:30 às 6:00, de olho na webcam e no chat. Quarto escuro iluminado pela tela do PC, com uma criatura alta de sorriso cheio de dentes que aparece na janela, no canto e puxa a sua cadeira. Jogo de sobreviver à noite, com sustos e chat que responde.">
-  <script type="module" crossorigin src="./assets/index-v-tlYrWD.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-FfsLGm4U.css">
+  <script type="module" crossorigin src="./assets/index-kmLW2eJ5.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D_vjwwZ_.css">
 </head>
 <body>
 <canvas id="tela3d"></canvas>
@@ -19,6 +19,11 @@
   <div id="remedio-status"></div>
   <div id="aviso-toast"></div>
   <div id="teste-info" class="escondido"></div>
+  <div id="chat-hud" class="escondido" aria-live="off">
+    <div class="ch-topo"><span id="ch-vivo" class="vivo">● AO VIVO</span><span id="ch-espect">👁 0</span><span id="ch-tend"></span><span id="ch-mic"></span></div>
+    <div id="ch-lista"></div>
+    <div id="ch-parcial" class="escondido"></div>
+  </div>
   <div id="flash"></div>
 </div>
 
@@ -47,6 +52,7 @@
     <div class="opcoes">
       <label class="linha"><input type="checkbox" id="op-flash"> Reduzir flashes e luzes piscando</label>
       <label class="linha"><input type="checkbox" id="op-legenda" checked> Legendas</label>
+      <label class="linha"><input type="checkbox" id="op-chat" checked> Chat grande na tela (além do monitor)</label>
       <label class="linha">Gráficos
         <select id="op-qualidade">
           <option value="baixo">Baixo</option>

@@ -7,8 +7,12 @@ import { formatarHora, clamp } from '../util';
 // juntada com a imagem da webcam num shader (a webcam entra direto da GPU).
 
 const W = 1280, H = 720;
-const CAM = { x: 16, y: 84, w: 832, h: 468 };
-const CHAT = { x: 862, y: 84, w: 402, h: 584 };
+// webcam menor e chat bem largo, com letra grande (o chat precisa ser lido de longe)
+const CAM = { x: 16, y: 84, w: 720, h: 405 };
+const CHAT = { x: 750, y: 84, w: 514, h: 584 };
+const FONTE_CHAT = 22;
+const LINHA_CHAT = 28;
+const UI = '"Segoe UI", Roboto, Arial, sans-serif';
 
 type App = 'live' | 'lixeira' | 'notas';
 interface Botao { x: number; y: number; w: number; h: number; acao: () => void; dica?: string }
@@ -121,6 +125,7 @@ export class Computador {
   private amostra = document.createElement('canvas');
   private tAmostra = 0;
   aoAbrir: ((oque: string) => void) | null = null;
+  microfone: '' | 'ouvindo' | 'parado' = '';
   dicaAtual = '';
 
   constructor(private chat: Chat, webcam: THREE.Texture, resCam: THREE.Vector2) {
@@ -167,7 +172,7 @@ export class Computador {
     });
     this.input.addEventListener('keyup', (e) => e.stopPropagation());
     this.input.addEventListener('blur', () => { this.digitando = false; this.sujo = true; });
-    chat.aoNova = () => { this.sujo = true; };
+    chat.ouvir(() => { this.sujo = true; });
   }
 
   get uniforms(): Record<string, THREE.IUniform> { return this.material.uniforms; }
@@ -374,19 +379,19 @@ export class Computador {
     const pisca = Math.floor(this.tempo * 2) % 2 === 0;
     c.fillStyle = this.aoVivo ? '#e03131' : '#495057';
     c.beginPath(); c.roundRect(16, 42, 104, 30, 6); c.fill();
-    c.fillStyle = '#fff'; c.font = 'bold 15px "Segoe UI", Roboto, Arial, sans-serif';
-    c.fillText(this.aoVivo ? (pisca ? '● AO VIVO' : '   AO VIVO') : 'OFFLINE', 26, 63);
-    c.font = this.tituloAlerta ? 'bold 19px "Courier New", monospace' : '17px "Segoe UI", Roboto, Arial, sans-serif';
+    c.fillStyle = '#fff'; c.font = `bold 18px ${UI}`;
+    c.fillText(this.aoVivo ? (pisca ? '● AO VIVO' : '   AO VIVO') : 'OFFLINE', 26, 64);
+    c.font = this.tituloAlerta ? 'bold 21px "Courier New", monospace' : `19px ${UI}`;
     c.fillStyle = this.tituloAlerta ? '#ff4d4d' : '#eef1f6';
     c.fillText(this.tituloLive, 134, 64);
     c.textAlign = 'right';
     c.fillStyle = '#ff8787';
-    c.font = 'bold 16px "Segoe UI", Roboto, Arial, sans-serif';
-    c.fillText(`👁 ${Math.round(this.chat.espectadores)}`, W - 150, 64);
+    c.font = `bold 21px ${UI}`;
+    c.fillText(`👁 ${Math.round(this.chat.espectadores)}`, W - 178, 65);
     const dur = Math.max(0, this.minuto - (21 * 60 + 30));
     const hh = Math.floor(dur / 60), mm = Math.floor(dur % 60), ss = Math.floor((dur * 60) % 60);
     c.fillStyle = '#adb5bd';
-    c.font = '15px "Courier New", monospace';
+    c.font = '17px "Courier New", monospace';
     c.fillText(`${hh}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`, W - 18, 64);
     c.textAlign = 'left';
     // área da webcam (transparente: a imagem real entra no shader)
@@ -424,69 +429,77 @@ export class Computador {
     c.fillStyle = '#151820';
     c.fillRect(CHAT.x, CHAT.y, CHAT.w, CHAT.h);
     c.fillStyle = '#20242e';
-    c.fillRect(CHAT.x, CHAT.y, CHAT.w, 34);
-    c.fillStyle = '#dfe3ea'; c.font = 'bold 14px "Segoe UI", Roboto, Arial, sans-serif';
-    c.fillText('CHAT DA LIVE', CHAT.x + 12, CHAT.y + 22);
-    const entradaY = CHAT.y + CHAT.h - 48;
-    this.desenharMensagens(CHAT.x + 10, CHAT.y + 42, CHAT.w - 20, entradaY - 8);
+    c.fillRect(CHAT.x, CHAT.y, CHAT.w, 40);
+    c.fillStyle = '#dfe3ea'; c.font = `bold 19px ${UI}`;
+    c.fillText('CHAT DA LIVE', CHAT.x + 12, CHAT.y + 27);
+    if (this.microfone) {
+      c.fillStyle = this.microfone === 'ouvindo' ? '#ff6b5e' : '#8a919c';
+      c.font = `bold 17px ${UI}`;
+      c.textAlign = 'right';
+      c.fillText(this.microfone === 'ouvindo' ? '🎤 ouvindo (M)' : '🎤 desligado (M)', CHAT.x + CHAT.w - 12, CHAT.y + 27);
+      c.textAlign = 'left';
+    }
+    const entradaY = CHAT.y + CHAT.h - 54;
+    this.desenharMensagens(CHAT.x + 12, CHAT.y + 48, CHAT.w - 24, entradaY - 8);
     // campo de digitar
     c.fillStyle = this.digitando ? '#262b36' : '#1d212a';
-    c.fillRect(CHAT.x + 8, entradaY, CHAT.w - 86, 38);
+    c.fillRect(CHAT.x + 8, entradaY, CHAT.w - 100, 46);
     c.strokeStyle = this.digitando ? '#e03131' : '#343a46'; c.lineWidth = 2;
-    c.strokeRect(CHAT.x + 8, entradaY, CHAT.w - 86, 38);
-    c.font = '15px "Segoe UI", Roboto, Arial, sans-serif';
+    c.strokeRect(CHAT.x + 8, entradaY, CHAT.w - 100, 46);
+    c.font = `20px ${UI}`;
     c.save();
-    c.beginPath(); c.rect(CHAT.x + 10, entradaY, CHAT.w - 92, 38); c.clip();
+    c.beginPath(); c.rect(CHAT.x + 10, entradaY, CHAT.w - 106, 46); c.clip();
     if (this.textoDigitado || this.digitando) {
       c.fillStyle = '#fff';
       const t = this.textoDigitado + (this.digitando && Math.floor(this.tempo * 2.5) % 2 === 0 ? '|' : '');
       const larg = c.measureText(t).width;
-      c.fillText(t, CHAT.x + 16 - Math.max(0, larg - (CHAT.w - 106)), entradaY + 25);
+      c.fillText(t, CHAT.x + 16 - Math.max(0, larg - (CHAT.w - 122)), entradaY + 30);
     } else {
       c.fillStyle = '#6c7380';
-      c.fillText('Diga algo para o chat...', CHAT.x + 16, entradaY + 25);
+      c.fillText('Diga algo para o chat...', CHAT.x + 16, entradaY + 30);
     }
     c.restore();
-    this.botao(CHAT.x + 8, entradaY, CHAT.w - 86, 38, () => this.focarChat(), 'Clique para escrever');
+    this.botao(CHAT.x + 8, entradaY, CHAT.w - 100, 46, () => this.focarChat(), 'Clique para escrever');
     c.fillStyle = '#b3261e';
-    c.fillRect(CHAT.x + CHAT.w - 72, entradaY, 64, 38);
-    c.fillStyle = '#fff'; c.font = 'bold 14px "Segoe UI", Roboto, Arial, sans-serif';
-    c.fillText('Enviar', CHAT.x + CHAT.w - 63, entradaY + 24);
-    this.botao(CHAT.x + CHAT.w - 72, entradaY, 64, 38, () => { if (this.textoDigitado.trim()) { this.input.value = this.textoDigitado; this.enviar(); } else this.focarChat(); }, 'Enviar');
+    c.fillRect(CHAT.x + CHAT.w - 86, entradaY, 78, 46);
+    c.fillStyle = '#fff'; c.font = `bold 18px ${UI}`;
+    c.fillText('Enviar', CHAT.x + CHAT.w - 75, entradaY + 29);
+    this.botao(CHAT.x + CHAT.w - 86, entradaY, 78, 46, () => { if (this.textoDigitado.trim()) { this.input.value = this.textoDigitado; this.enviar(); } else this.focarChat(); }, 'Enviar');
   }
 
   private desenharMensagens(x: number, yTopo: number, w: number, yBase: number): void {
     const c = this.c;
-    c.font = '14px "Segoe UI", Roboto, Arial, sans-serif';
-    const lh = 19;
+    const fN = `bold ${FONTE_CHAT}px ${UI}`;
+    const fT = `${FONTE_CHAT}px ${UI}`;
+    const lh = LINHA_CHAT;
     let y = yBase;
     const msgs: Msg[] = this.chat.msgs;
-    for (let i = msgs.length - 1; i >= 0 && y > yTopo + lh; i--) {
+    c.save();
+    c.beginPath(); c.rect(x - 6, yTopo, w + 12, yBase - yTopo); c.clip();
+    for (let i = msgs.length - 1; i >= 0 && y > yTopo; i--) {
       const m = msgs[i];
-      const prefixo = m.nick + ': ';
-      c.font = 'bold 14px "Segoe UI", Roboto, Arial, sans-serif';
-      const lp = c.measureText(prefixo).width;
-      c.font = '14px "Segoe UI", Roboto, Arial, sans-serif';
+      c.font = fN;
+      const lp = c.measureText(m.nick + ': ').width;
+      c.font = fT;
       const linhas = this.quebrar(m.texto, w - 6, lp + 4);
-      const alt = linhas.length * lh + 4;
+      const alt = linhas.length * lh + 6;
       y -= alt;
-      if (m.tipo === 'pablo' || m.tipo === 'mod') {
-        c.fillStyle = m.tipo === 'pablo' ? 'rgba(224,49,49,0.18)' : 'rgba(32,201,151,0.14)';
-        c.fillRect(x - 4, y - 2, w + 4, alt);
+      if (m.tipo === 'pablo' || m.tipo === 'mod' || m.tipo === 'stef') {
+        c.fillStyle = m.tipo === 'pablo' ? 'rgba(224,49,49,0.2)' : m.tipo === 'stef' ? 'rgba(240,240,255,0.1)' : 'rgba(32,201,151,0.15)';
+        c.fillRect(x - 6, y - 2, w + 8, alt);
       }
-      linhas.forEach((l, k) => {
-        c.fillStyle = m.tipo === 'mod' ? '#c3fae8' : '#e9ecef';
-        c.font = '14px "Segoe UI", Roboto, Arial, sans-serif';
-        c.fillText(l, x + (k === 0 ? lp + 4 : 0), y + 14 + k * lh);
-      });
-      c.font = 'bold 14px "Segoe UI", Roboto, Arial, sans-serif';
+      c.font = fT;
+      c.fillStyle = m.tipo === 'mod' ? '#c3fae8' : m.tipo === 'stef' ? '#f1f3f5' : '#f1f3f5';
+      linhas.forEach((l, k) => c.fillText(l, x + (k === 0 ? lp + 4 : 0), y + FONTE_CHAT - 1 + k * lh));
+      c.font = fN;
       c.fillStyle = m.tipo === 'pablo' ? '#ff6b5e' : m.cor;
-      c.fillText(m.nick + ':', x, y + 14);
+      c.fillText(m.nick + ':', x, y + FONTE_CHAT - 1);
       if (m.tipo === 'fixo') {
-        c.fillStyle = hexA(m.cor, 0.5);
-        c.fillRect(x - 6, y, 2, alt - 4);
+        c.fillStyle = hexA(m.cor, 0.6);
+        c.fillRect(x - 6, y, 3, alt - 6);
       }
     }
+    c.restore();
   }
 
   private desenharLixeira(): void {

@@ -9,6 +9,7 @@ export interface Opcoes {
   volume: number;
   sensibilidade: number;
   modoTeste: boolean;
+  chatNaTela: boolean;
 }
 
 export const BASE = import.meta.env.BASE_URL;
@@ -55,7 +56,7 @@ export const PRESETS: Record<Qualidade, PresetQualidade> = {
 const CHAVE = 'lho_opcoes_v1';
 
 export function carregarOpcoes(): Opcoes {
-  const padrao: Opcoes = { qualidade: 'alto', reduzirFlashes: false, legendas: true, volume: 0.8, sensibilidade: 1, modoTeste: false };
+  const padrao: Opcoes = { qualidade: 'alto', reduzirFlashes: false, legendas: true, volume: 0.8, sensibilidade: 1, modoTeste: false, chatNaTela: true };
   try {
     const s = localStorage.getItem(CHAVE);
     if (s) return { ...padrao, ...JSON.parse(s) };

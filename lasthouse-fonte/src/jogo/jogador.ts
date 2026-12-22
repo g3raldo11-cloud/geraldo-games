@@ -113,7 +113,12 @@ export class Jogador {
     return alvo;
   }
 
-  posPC(alvo = new THREE.Vector3()): THREE.Vector3 { return alvo.set(TELA.x, TELA.centroY + 0.015, TELA.z + 0.5); }
+  // no PC a tela ocupa a visão inteira (dá para ler o chat em qualquer monitor)
+  posPC(alvo = new THREE.Vector3()): THREE.Vector3 {
+    const t = Math.tan(THREE.MathUtils.degToRad(52) / 2);
+    const d = Math.max(TELA.altura / 2 / t, TELA.largura / 2 / (t * Math.max(0.5, this.camera.aspect))) * 1.05;
+    return alvo.set(TELA.x, TELA.centroY + 0.003, TELA.z + d);
+  }
 
   entrarNoPC(): void {
     if (this.modo !== 'sentado') return;

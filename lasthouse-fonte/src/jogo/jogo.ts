@@ -16,6 +16,7 @@ import type { Computador } from '../pc/computador';
 import type { Webcam } from '../pc/webcam';
 import type { MotorAudio, Som } from '../audio/motor';
 import type { Hud } from '../ui/hud';
+import type { ChatHud } from '../ui/chatHud';
 import { painel, el } from '../ui/hud';
 import { Aleatorio, anguloDif, clamp, formatarHora, lerp, suave, amortecer } from '../util';
 
@@ -54,7 +55,7 @@ type Motivo = 'puxou' | 'olhou' | 'cadeira';
 export interface Partes {
   rend: Renderizador; cena: THREE.Scene; quarto: Quarto; luzes: Luzes; fora: Fora; poeira: Poeira;
   jogador: Jogador; pablo: Pablo; bennet: Bennet; chat: Chat; pc: Computador; webcam: Webcam;
-  audio: MotorAudio; hud: Hud; opcoes: Opcoes;
+  audio: MotorAudio; hud: Hud; chatHud: ChatHud; opcoes: Opcoes;
 }
 
 export class Jogo {
@@ -191,6 +192,7 @@ export class Jogo {
     pablo.medo = 0;
     pablo.sorriso = 0;
     chat.reiniciar(semente);
+    this.p.chatHud.limpar();
     pc.reiniciar();
     luzes.amanhecer = 0;
     luzes.abajurLigado = true;
@@ -816,6 +818,7 @@ export class Jogo {
     } else hud.dica(null, false);
     audio.ouvinte(jogador.camera);
     hud.atualizar(dt);
+    P.chatHud.atualizar(dt, this.rodando && this.fim === 'nao' && jogador.modo !== 'pc', chat.espectadores, pc.aoVivo);
     if (opcoes.modoTeste) {
       hud.teste(`${formatarHora(this.minuto)}  relógio ${this.velocidade}×\nBennet: ${bennet.fase}${bennet.fase === 'ausente' ? `  próxima em ${Math.max(0, Math.round(this.proxVisita - this.t))} s` : ''}\nremédio: ${this.medicado() ? 'ativo' : 'não'}  modo: ${jogador.modo}\n1 Bennet · 2-7 outros · T +30min · 0 rápido`);
     } else hud.teste(null);

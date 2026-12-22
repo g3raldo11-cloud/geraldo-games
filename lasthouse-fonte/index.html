@@ -18,6 +18,11 @@
   <div id="remedio-status"></div>
   <div id="aviso-toast"></div>
   <div id="teste-info" class="escondido"></div>
+  <div id="chat-hud" class="escondido" aria-live="off">
+    <div class="ch-topo"><span id="ch-vivo" class="vivo">● AO VIVO</span><span id="ch-espect">👁 0</span><span id="ch-tend"></span><span id="ch-mic"></span></div>
+    <div id="ch-lista"></div>
+    <div id="ch-parcial" class="escondido"></div>
+  </div>
   <div id="flash"></div>
 </div>
 
@@ -46,6 +51,7 @@
     <div class="opcoes">
       <label class="linha"><input type="checkbox" id="op-flash"> Reduzir flashes e luzes piscando</label>
       <label class="linha"><input type="checkbox" id="op-legenda" checked> Legendas</label>
+      <label class="linha"><input type="checkbox" id="op-chat" checked> Chat grande na tela (além do monitor)</label>
       <label class="linha">Gráficos
         <select id="op-qualidade">
           <option value="baixo">Baixo</option>

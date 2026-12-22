@@ -115,3 +115,44 @@ button.mini { padding: 5px 12px; font-size: 13px; margin: 0; width: auto; }
 #dialogo .dl-tempo { height: 5px; background: rgba(255,255,255,.12); border-radius: 3px; margin-top: 12px; overflow: hidden; }
 #dialogo #dl-tempo-cheio { height: 100%; width: 100%; background: #f2c45a; }
 #dialogo .dl-ajuda { font-size: 13px; color: #aaa; margin-top: 6px; text-align: right; }
+
+/* ---------- celular (ligações do CAVALO) ---------- */
+.celular { position: absolute; right: 34px; bottom: 30px; width: 236px; height: 452px; border-radius: 34px; background: #050608;
+  border: 3px solid #2a2d33; box-shadow: 0 18px 50px rgba(0,0,0,.75), inset 0 0 0 2px #000; padding: 12px; z-index: 8;
+  transform: rotate(-4deg); transition: transform .25s ease; }
+.celular.tocando { animation: cel-vibra .09s linear infinite; }
+.celular.glitch { animation: cel-glitch .35s steps(2) 1, cel-vibra .09s linear .35s infinite; }
+.cel-tela { position: relative; height: 100%; border-radius: 24px; overflow: hidden; color: #fff; text-align: center;
+  background: radial-gradient(120% 70% at 50% 0%, #3a2418 0%, #140c09 55%, #060403 100%); font-family: "Segoe UI", Roboto, Arial, sans-serif; }
+.cel-hora { padding-top: 12px; font-size: 13px; color: #d8d2cc; letter-spacing: 1px; }
+.cel-foto { margin: 34px auto 10px; width: 92px; height: 92px; border-radius: 50%; background: #2b1d15; font-size: 54px; line-height: 92px;
+  box-shadow: 0 0 0 4px rgba(255,255,255,.08); filter: saturate(.6) contrast(1.2); }
+.cel-nome { font-size: 25px; font-weight: 800; letter-spacing: 3px; }
+.cel-status { margin-top: 6px; font-size: 14px; color: #c9bfb6; }
+.cel-botoes { position: absolute; left: 0; right: 0; bottom: 26px; display: flex; justify-content: space-around; }
+.cel-b { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 92px; }
+.cel-bola { width: 62px; height: 62px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.cel-b.atender .cel-bola { background: #22b14c; box-shadow: 0 0 18px rgba(34,177,76,.55); }
+.cel-b.recusar .cel-bola { background: #e03131; box-shadow: 0 0 18px rgba(224,49,49,.55); }
+.cel-b.recusar .cel-bola svg { transform: rotate(135deg); }
+.cel-rot { font-size: 13px; color: #eee; }
+.cel-b kbd { font: 700 16px/1 "Courier New", monospace; color: #111; background: #e9ecef; border-radius: 5px; padding: 4px 9px; box-shadow: 0 2px 0 #868e96; }
+.celular.em-chamada .cel-botoes { display: none; }
+.celular.em-chamada .cel-status { color: #ff6b5e; font-weight: 700; }
+.cel-aviso { position: absolute; right: 40px; bottom: 34px; z-index: 8; padding: 10px 16px; border-radius: 12px; background: rgba(10,10,12,.86);
+  color: #f1f3f5; font: 600 15px "Segoe UI", Roboto, Arial, sans-serif; border-left: 4px solid #e03131; }
+@keyframes cel-vibra { 0% { transform: rotate(-4deg) translate(0, 0); } 25% { transform: rotate(-3deg) translate(2px, -1px); }
+  50% { transform: rotate(-5deg) translate(-2px, 1px); } 75% { transform: rotate(-4deg) translate(1px, 1px); } 100% { transform: rotate(-4deg) translate(0, 0); } }
+@keyframes cel-glitch { 0% { filter: invert(1) hue-rotate(90deg); transform: rotate(-4deg) translate(-8px, 3px) skewX(8deg); }
+  100% { filter: none; transform: rotate(-4deg) translate(6px, -2px); } }
+
+/* ---------- QTE (empurrar a cabeça de volta) ---------- */
+.qte { position: absolute; left: 50%; top: 54%; transform: translate(-50%, -50%); z-index: 7; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.qte-rotulo { font: 800 22px/1 "Courier New", monospace; letter-spacing: 4px; color: #ffe3a3; text-shadow: 0 2px 6px #000; }
+.qte-anel { width: 132px; height: 132px; border-radius: 50%; padding: 9px; box-shadow: 0 0 30px rgba(0,0,0,.7); }
+.qte-tecla { width: 100%; height: 100%; border-radius: 50%; background: #0d0d10; display: flex; align-items: center; justify-content: center;
+  font: 800 62px/1 "Courier New", monospace; color: #fff; }
+.qte-conta { font: 700 15px/1 "Courier New", monospace; color: #ced4da; text-shadow: 0 1px 3px #000; }
+.qte.acerto .qte-anel { animation: qte-acerto .18s ease-out 1; }
+.qte.erro .qte-tecla { background: #8a1111; }
+@keyframes qte-acerto { 0% { transform: scale(1.18); } 100% { transform: scale(1); } }

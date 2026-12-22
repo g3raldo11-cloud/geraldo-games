@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { carregarOpcoes, salvarOpcoes, PRESETS, type Opcoes, type Qualidade } from './config';
 import { Renderizador } from './render/renderizador';
-import { gerenciador, definirAnisotropia } from './mundo/recursos';
+import { gerenciador, definirAnisotropia, carregarGLB } from './mundo/recursos';
 import { montarQuarto } from './mundo/quarto';
 import { Luzes } from './mundo/luzes';
 import { montarFora, enfeitarFloresta, alturaTerreno } from './mundo/fora';
@@ -10,6 +10,8 @@ import { Navegacao } from './jogo/navegacao';
 import { Neex } from './monstros/neex';
 import { Geraldo } from './monstros/geraldo';
 import { Stef } from './monstros/stef';
+import { Cavalo } from './monstros/cavalo';
+import { Celular, Qte } from './ui/celular';
 import { Poeira } from './mundo/poeira';
 import { Humano } from './personagens/humano';
 import { Pablo } from './jogo/pablo';
@@ -105,12 +107,13 @@ async function principal(): Promise<void> {
   cena.add(jogador.camera);
 
   textoCarga.textContent = 'chamando o Pablo...';
-  const [hPablo, hBennet, hNeex, hGeraldo, hStef] = await Promise.all([
+  const [hPablo, hBennet, hNeex, hGeraldo, hStef, gCavalo] = await Promise.all([
     Humano.carregar('personagens/pablo.glb', { camada: 1 }),
     Humano.carregar('personagens/bennet.glb', { camada: 0, rugosidadePele: 0.62 }),
     Humano.carregar('personagens/neex.glb', { camada: 0 }),
     Humano.carregar('personagens/geraldo.glb', { camada: 0 }),
     Humano.carregar('personagens/stef.glb', { camada: 0, tinge: new THREE.Color(0.93, 0.93, 0.96) }),
+    carregarGLB('personagens/cavalo.glb'),
   ]);
   // olhos do Bennet: buracos pretos, sem brilho
   const olhoPreto = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.9, metalness: 0 });
@@ -128,6 +131,8 @@ async function principal(): Promise<void> {
   geraldo.adicionarLuz(cena);
   mundo.circulos.push(geraldo.colisor);
   const stef = new Stef(hStef, audio);
+  const cavalo = new Cavalo(gCavalo);
+  cena.add(cavalo.raiz);
   const chat = new Chat();
   const webcam = new Webcam(preset);
   const pc = new Computador(chat, webcam.rt.texture, new THREE.Vector2(preset.webcamW, preset.webcamH));
@@ -135,6 +140,8 @@ async function principal(): Promise<void> {
   quarto.tela.layers.set(2); // a webcam não vê a própria tela
   const hud = new Hud();
   const chatHud = new ChatHud(chat);
+  const celular = new Celular();
+  const qte = new Qte();
   chatHud.ligado = opcoes.chatNaTela;
   // chat com IA e microfone
   const ia = new IA();
@@ -167,7 +174,7 @@ async function principal(): Promise<void> {
   hud.reduzirFlashes = opcoes.reduzirFlashes;
   hud.legendasLigadas = opcoes.legendas;
 
-  const jogo = new Jogo({ rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, voz, opcoes, casa, mundo, nav, neex, geraldo, stef, lanterna });
+  const jogo = new Jogo({ rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, voz, opcoes, casa, mundo, nav, neex, geraldo, stef, lanterna, cavalo, celular, qte });
   voz.aoFinal = (t) => { if (jogo.rodando && jogo.fim === 'nao') chat.jogadorEscreveu(t, true); };
   voz.aoMudar = () => { if (voz.estado === 'ouvindo') querMic = true; atualizarMic(); };
   // primeiro quadro (compila os shaders antes do jogador começar)
@@ -175,7 +182,11 @@ async function principal(): Promise<void> {
   pc.atualizar(0, 21 * 60 + 30);
   jogo.atualizar(0);
   webcam.render(rend.renderer, cena, 0, true);
+  // o que começa escondido também precisa ter o shader pronto (senão trava quando aparece)
+  cavalo.raiz.visible = true;
+  cavalo.raiz.position.set(0, -40, 0);
   rend.renderer.compile(cena, jogador.camera);
+  cavalo.raiz.visible = false;
   rend.render(jogador.camera, 0);
 
   // ---------- telas ----------
@@ -276,7 +287,7 @@ async function principal(): Promise<void> {
   };
   quadro();
   // para testes automáticos
-  (window as unknown as Record<string, unknown>).__lho = { teste, jogo, jogador, bennet, pablo, pc, chat, audio, hud, quarto, luzes, rend, cena, webcam, casa, mundo, neex, geraldo, stef, nav, fora, lanterna };
+  (window as unknown as Record<string, unknown>).__lho = { teste, jogo, jogador, bennet, pablo, pc, chat, audio, hud, quarto, luzes, rend, cena, webcam, casa, mundo, neex, geraldo, stef, nav, fora, lanterna, cavalo, celular, qte };
 }
 
 principal().catch((e: unknown) => {

@@ -24,10 +24,13 @@ import type { Mundo } from '../mundo/colisao';
 import type { Neex } from '../monstros/neex';
 import type { Geraldo } from '../monstros/geraldo';
 import type { Stef } from '../monstros/stef';
+import type { Cavalo } from '../monstros/cavalo';
+import type { Celular, Qte } from '../ui/celular';
 import type { Navegacao } from './navegacao';
 import type { Evento } from '../eventos/evento';
 import { EventoNeex } from '../eventos/neex';
 import { EventoGeraldo } from '../eventos/geraldo';
+import { EventoCavalo } from '../eventos/cavalo';
 import { EventoStef } from '../eventos/stef';
 import { painel, el } from '../ui/hud';
 import { Aleatorio, anguloDif, clamp, formatarHora, lerp, suave, amortecer } from '../util';
@@ -136,6 +139,7 @@ export interface Partes {
   jogador: Jogador; pablo: Pablo; bennet: Bennet; chat: Chat; pc: Computador; webcam: Webcam;
   audio: MotorAudio; hud: Hud; chatHud: ChatHud; voz: Voz; opcoes: Opcoes;
   casa: Casa; mundo: Mundo; nav: Navegacao; neex: Neex; geraldo: Geraldo; stef: Stef; lanterna: THREE.SpotLight;
+  cavalo: Cavalo; celular: Celular; qte: Qte;
 }
 
 export class Jogo {
@@ -249,7 +253,8 @@ export class Jogo {
     };
     p.neex.chao = p.mundo.chao;
     p.neex.enxerga = (a, b) => p.mundo.enxerga(a, b);
-    this.eventos = [new EventoNeex(this), new EventoGeraldo(this), new EventoStef(this)];
+    // o Cavalo vem primeiro: no QTE e com o celular tocando, as teclas são dele
+    this.eventos = [new EventoCavalo(this), new EventoNeex(this), new EventoGeraldo(this), new EventoStef(this)];
     pc.aoAbrir = (oque) => this.abriuNoPC(oque);
     p.chat.contexto = () => ({ hora: formatarHora(this.minuto), evento: this.descreverEvento(), stef: p.chat.stefAtiva, aliado: p.chat.aliadoRipDuck });
     p.chat.aoCair = () => this.liveCaiu();
@@ -1098,6 +1103,7 @@ export class Jogo {
     P.neex.atualizar(dt, this.tempoTotal);
     P.geraldo.atualizar(dt, this.tempoTotal);
     P.stef.atualizar(dt, this.tempoTotal, jogador.camera);
+    P.cavalo.atualizar(dt);
     pc.mostrarCursor = this.rodando && this.fim === 'nao' && jogador.modo === 'pc';
     poeira.atualizar(dt, this.tempoTotal, luzes.corMonitor, luzes.brilhoMonitor, luzes.abajurLigado ? 1 : 0, window.innerHeight);
     if (quarto.ventilador) quarto.ventilador.rotation.y += dt * 0.0;

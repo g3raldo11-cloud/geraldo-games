@@ -340,7 +340,7 @@ export class Humano {
 // ----------------- poses prontas (direções no espaço do personagem) -----------------
 export type Pose = [string, number, number, number][];
 
-function espelhar(p: Pose): Pose {
+export function espelhar(p: Pose): Pose {
   const out: Pose = [];
   for (const [n, x, y, z] of p) {
     out.push([n, x, y, z]);

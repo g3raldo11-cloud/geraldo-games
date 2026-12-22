@@ -71,6 +71,8 @@ export class Chat {
     this.caiu = false;
     this.pausarSilencio = false;
     this.stefAtiva = false;
+    this.banidos.clear();
+    this.ultimaMsgStef = '';
     this.aliadoRipDuck = false;
     this.avisouPoucos = false;
     this.falasDoJogador = 0;
@@ -82,7 +84,25 @@ export class Chat {
     return CORES[h % CORES.length];
   }
 
-  private nickAleatorio(): string { return this.r.um(NICKS); }
+  private nickAleatorio(): string {
+    for (let i = 0; i < 12; i++) { const n = this.r.um(NICKS); if (!this.banidos.has(n)) return n; }
+    return this.r.um(NICKS);
+  }
+
+  // a Stef some com quem xinga o B3NNY: o nick sai da lista e não fala mais nada
+  private banidos = new Set<string>();
+  banir(nick: string): void {
+    if (this.banidos.has(nick)) return;
+    this.banidos.add(nick);
+    this.fila = this.fila.filter((a) => a.nick !== nick);
+    this.alvoEspect = Math.max(0, this.alvoEspect - 1);
+    this.espectadores = Math.max(0, this.espectadores - 1);
+  }
+  banido(nick: string): boolean { return this.banidos.has(nick); }
+  // um nick qualquer da plateia (para os eventos)
+  qualquerNick(): string { return this.nickAleatorio(); }
+  // tira e põe gente na live (eventos)
+  mudarPublico(delta: number): void { this.alvoEspect = Math.max(0, this.alvoEspect + delta); }
 
   // escolhe uma frase do grupo sem repetir as últimas usadas
   escolher(grupo: string, lista?: string[]): string {
@@ -350,6 +370,7 @@ export class Chat {
       this.fila.sort((a, b) => a.t - b.t);
       while (this.fila.length && this.fila[0].t <= this.t) {
         const a = this.fila.shift()!;
+        if (this.banidos.has(a.nick)) continue;
         const m: Msg = { id: ++this.id, nick: a.nick, cor: a.cor, texto: a.texto, tipo: a.tipo };
         this.msgs.push(m);
         novas.push(m);

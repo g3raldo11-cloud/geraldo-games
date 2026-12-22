@@ -565,10 +565,40 @@ const quack: Gerador = (sr) => {
   return mono(normalizar(passaFaixa(a, 1250, 1.4, sr), 0.6));
 };
 
+// cantarola: uma voz fina cantando de boca fechada ("hmm hm hmmm"), fora do tempo e meio desafinada
+const cantarola: Gerador = (sr) => {
+  const notas: [number, number, number][] = [
+    [0.0, 0.55, 0], [0.66, 0.3, 3.2], [1.07, 0.85, 1], [2.2, 0.4, -2.3], [2.5, 0.35, 0.2], [3.15, 1.15, -4],
+    [4.62, 0.45, 3], [5.0, 0.28, 5.3], [5.52, 0.95, 1.2], [6.85, 1.2, -2.1],
+  ];
+  const n = Math.floor(sr * 8.4);
+  const a = new Float32Array(n);
+  const base = 311;
+  for (const [t0, d, st] of notas) {
+    const i0 = Math.floor(t0 * sr), i1 = Math.min(n, Math.floor((t0 + d + 0.16) * sr));
+    let ph = 0;
+    for (let i = i0; i < i1; i++) {
+      const t = (i - i0) / sr;
+      const scoop = -1.1 * Math.exp(-t / 0.07);
+      const vib = 0.35 * Math.sin(2 * Math.PI * 5.3 * t) * Math.min(1, t / 0.25);
+      const f = base * Math.pow(2, (st + scoop + vib) / 12);
+      ph += (2 * Math.PI * f) / sr;
+      let x = 0;
+      for (let k = 1; k <= 6; k++) x += Math.sin(k * ph) / Math.pow(k, 1.35);
+      const env = Math.min(1, t / 0.06) * (t > d ? Math.max(0, 1 - (t - d) / 0.16) : 1);
+      a[i] += x * env;
+    }
+  }
+  passaBaixa(a, 1100, sr);
+  const ar = passaFaixa(ruidoBranco(n, 333), 900, 0.8, sr);
+  for (let i = 0; i < n; i++) a[i] += ar[i] * 0.05 * Math.abs(a[i]);
+  return mono(normalizar(a, 0.6));
+};
+
 export const GERADORES: Record<string, Gerador> = {
   batida_janela: batidaJanela, batida_lenta: batidaLenta, batida_torta: batidaTorta,
   respiracao, coracao, engolir, comprimidos, rangido, cadeira: cadeiraPuxada, passo, tique, tecla, notificacao,
   grilos, vento, ventoinha, chiado, drone, susto, musica,
   porta_fecha: portaFecha, arrombar, interruptor, passo_mato: passoMato, perseguicao,
-  telefone, vibrar, bip, erro, relincho, estatica, explosao, agua, quack,
+  telefone, vibrar, bip, erro, relincho, estatica, explosao, agua, quack, cantarola,
 };

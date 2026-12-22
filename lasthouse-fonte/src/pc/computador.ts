@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Chat, Msg } from '../chat/chat';
 import { formatarHora, clamp } from '../util';
+import type { Sobreposicao } from './minijogos';
 
 // O PC do Pablo: área de trabalho, o app da live (webcam + chat), a Lixeira com os vídeos
 // apagados do canal antigo e as anotações da terapia. A tela é desenhada num canvas 2D e
@@ -127,6 +128,10 @@ export class Computador {
   aoAbrir: ((oque: string) => void) | null = null;
   microfone: '' | 'ouvindo' | 'parado' = '';
   dicaAtual = '';
+  // janela por cima de tudo (os minijogos da Stef): recebe os cliques e o mouse
+  sobreposicao: Sobreposicao | null = null;
+  // o jogo liga a seta do mouse só quando o jogador está usando o PC
+  mostrarCursor = false;
 
   constructor(private chat: Chat, webcam: THREE.Texture, resCam: THREE.Vector2) {
     this.canvas.width = W;
@@ -188,6 +193,7 @@ export class Computador {
   }
 
   focarChat(): void {
+    if (this.sobreposicao) return; // jogando com a Stef: não dá para digitar no chat
     this.abrir('live');
     this.digitando = true;
     this.input.value = this.textoDigitado;
@@ -227,6 +233,7 @@ export class Computador {
 
   // ---------- entrada ----------
   moverCursor(dx: number, dy: number): void {
+    this.sobreposicao?.mexeuMouse(dx, dy);
     this.cursor.x = clamp(this.cursor.x + dx, 0, W - 2);
     this.cursor.y = clamp(this.cursor.y + dy, 0, H - 2);
     this.atualizarDica();
@@ -245,9 +252,10 @@ export class Computador {
     return null;
   }
 
-  private atualizarDica(): void { this.dicaAtual = this.botaoSob()?.dica ?? ''; }
+  private atualizarDica(): void { this.dicaAtual = this.sobreposicao ? '' : this.botaoSob()?.dica ?? ''; }
 
   clicar(): void {
+    if (this.sobreposicao) { this.sobreposicao.clicar(this.cursor.x, this.cursor.y); this.sujo = true; return; }
     const b = this.botaoSob();
     if (b) { b.acao(); this.sujo = true; }
     else if (this.digitando) this.pararDeDigitar();
@@ -579,6 +587,7 @@ export class Computador {
       else this.desenharNotas();
     }
     this.desenharBarra();
+    if (this.sobreposicao) this.sobreposicao.desenhar(this.c);
     this.textura.needsUpdate = true;
     this.atualizarDica();
   }
@@ -588,11 +597,12 @@ export class Computador {
     const u = this.material.uniforms;
     u.tempo.value = this.tempo;
     u.cursor.value.set(this.cursor.x / W, 1 - this.cursor.y / H);
+    u.mostrarCursor.value = this.mostrarCursor && !this.sobreposicao?.cursorProprio() ? 1 : 0;
     if (Math.floor(minuto) !== Math.floor(this.minuto)) this.sujo = true;
     this.minuto = minuto;
     this.tRedesenho -= dt;
-    if (this.tRedesenho <= 0 && (this.sujo || this.appAtivo === 'live')) {
-      this.tRedesenho = this.appAtivo === 'live' ? 0.25 : 0.1;
+    if (this.tRedesenho <= 0 && (this.sujo || this.appAtivo === 'live' || this.sobreposicao)) {
+      this.tRedesenho = this.sobreposicao ? 1 / 30 : this.appAtivo === 'live' ? 0.25 : 0.1;
       this.sujo = false;
       this.redesenhar();
     }

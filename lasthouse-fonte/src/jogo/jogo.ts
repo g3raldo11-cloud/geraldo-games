@@ -23,10 +23,12 @@ import { animarCasa, zonaDe } from '../mundo/casa';
 import type { Mundo } from '../mundo/colisao';
 import type { Neex } from '../monstros/neex';
 import type { Geraldo } from '../monstros/geraldo';
+import type { Stef } from '../monstros/stef';
 import type { Navegacao } from './navegacao';
 import type { Evento } from '../eventos/evento';
 import { EventoNeex } from '../eventos/neex';
 import { EventoGeraldo } from '../eventos/geraldo';
+import { EventoStef } from '../eventos/stef';
 import { painel, el } from '../ui/hud';
 import { Aleatorio, anguloDif, clamp, formatarHora, lerp, suave, amortecer } from '../util';
 
@@ -133,7 +135,7 @@ export interface Partes {
   rend: Renderizador; cena: THREE.Scene; quarto: Quarto; luzes: Luzes; fora: Fora; poeira: Poeira;
   jogador: Jogador; pablo: Pablo; bennet: Bennet; chat: Chat; pc: Computador; webcam: Webcam;
   audio: MotorAudio; hud: Hud; chatHud: ChatHud; voz: Voz; opcoes: Opcoes;
-  casa: Casa; mundo: Mundo; nav: Navegacao; neex: Neex; geraldo: Geraldo; lanterna: THREE.SpotLight;
+  casa: Casa; mundo: Mundo; nav: Navegacao; neex: Neex; geraldo: Geraldo; stef: Stef; lanterna: THREE.SpotLight;
 }
 
 export class Jogo {
@@ -196,6 +198,8 @@ export class Jogo {
   // casa, floresta e os outros monstros
   historia: Historia = historiaNova();
   eventos: Evento[] = [];
+  // cena em andamento que não deixa entrar no PC (a Stef saindo da tela)
+  pcBloqueado = false;
   neblinaAlvo = 0.05;
   private infoDerrota: InfoDerrota | null = null;
   private ambFora: Som[] = [];
@@ -216,7 +220,7 @@ export class Jogo {
     window.addEventListener('interruptor', () => audio.tocar('interruptor', { pos: jogador.camera.position.clone(), volume: 0.6 }));
     // interações extras: PC e cadeira
     quarto.interacoes.adicionar({
-      alvo: quarto.tela, nome: 'pc', alcance: 1.7,
+      alvo: quarto.tela, nome: 'pc', alcance: 1.7, ativo: () => !this.pcBloqueado,
       dica: () => (jogador.modo === 'sentado' ? 'Usar o PC' : 'Sente na cadeira para usar o PC'),
       acao: () => {
         if (jogador.modo !== 'sentado') return;
@@ -245,7 +249,7 @@ export class Jogo {
     };
     p.neex.chao = p.mundo.chao;
     p.neex.enxerga = (a, b) => p.mundo.enxerga(a, b);
-    this.eventos = [new EventoNeex(this), new EventoGeraldo(this)];
+    this.eventos = [new EventoNeex(this), new EventoGeraldo(this), new EventoStef(this)];
     pc.aoAbrir = (oque) => this.abriuNoPC(oque);
     p.chat.contexto = () => ({ hora: formatarHora(this.minuto), evento: this.descreverEvento(), stef: p.chat.stefAtiva, aliado: p.chat.aliadoRipDuck });
     p.chat.aoCair = () => this.liveCaiu();
@@ -328,6 +332,7 @@ export class Jogo {
     jogador.cabecaYaw = 0;
     jogador.pitch = -0.08;
     jogador.cadeiraTravada = false;
+    this.pcBloqueado = false;
     jogador.tremor = 0;
     jogador.limparTeclas();
     pablo.definir('normal');
@@ -1092,6 +1097,8 @@ export class Jogo {
     P.lanterna.intensity = amortecer(P.lanterna.intensity, jogador.lanterna && this.fim === 'nao' ? 14 : 0, 18, dt);
     P.neex.atualizar(dt, this.tempoTotal);
     P.geraldo.atualizar(dt, this.tempoTotal);
+    P.stef.atualizar(dt, this.tempoTotal, jogador.camera);
+    pc.mostrarCursor = this.rodando && this.fim === 'nao' && jogador.modo === 'pc';
     poeira.atualizar(dt, this.tempoTotal, luzes.corMonitor, luzes.brilhoMonitor, luzes.abajurLigado ? 1 : 0, window.innerHeight);
     if (quarto.ventilador) quarto.ventilador.rotation.y += dt * 0.0;
     // mira e dica

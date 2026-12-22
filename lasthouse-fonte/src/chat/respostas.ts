@@ -190,6 +190,37 @@ export const R: Record<string, string[]> = {
     'ele tava esperando desde aquela live', 'achou!!!', 'que medo, ele só sumiu', 'demorou mesmo kkkk', 'arrepiei'],
   geraldo_perdeu: ['b3nny???', 'ATRÁS DE VC', 'a respiração parou', 'não vira', 'ele achou vc'],
   neex_casa: ['VOLTOU', 'tá em casa', 'tranca tudo', 'que noite...', 'respira mano', 'vc correu mt', 'meu coração não aguenta'],
+  // ----- Stef (stef_sempre_aqui) -----
+  stef_oi: ['oi B3NNY!! cheguei ❤', 'primeira a chegar, como sempre 🥰', 'boa noite B3NNY ❤ nunca perdi uma live sua', 'cheguei!! guardei meu lugar aqui ❤'],
+  stef_amiga: [
+    'vc tá bem? eu me preocupo com vc', 'eu fico aqui até as seis com vc ❤', 'ninguém vai falar mal de vc enquanto eu estiver aqui',
+    'eu sou a primeira seguidora, lembra? desde o começo ❤', 'eu assisti todas. todas mesmo.', 'a gente podia ser amigos de verdade né 🥺',
+    'vc nunca responde minhas mensagens. mas tudo bem ❤', 'eu guardei todos os seus clipes numa pasta', 'vc fica tão bonito com essa luz do monitor',
+    'não liga pro chat, eu tô aqui', 'eu deixo a sua live aberta até quando eu durmo', 'se alguém xingar vc eu cuido disso ❤',
+  ],
+  // as perguntas vão ficando estranhas (em ordem); a última é a do VOCÊ É GADO?
+  stef_estranha: [
+    'B3NNY, qual é a sua comida favorita? quero saber tudo de vc', 'vc mora sozinho né? 🙂', 'por que você dorme virado pra parede?',
+    'vc deixou a luz do corredor acesa ontem. esqueceu?', 'sua janela fica aberta de noite? dá pra ver vc melhor assim',
+    'se eu aparecer aí vc abre a porta pra mim?',
+  ],
+  stef_reage_bem: ['hehe ❤', 'eu sabia 🥰', 'vc é tão fofo', 'anotei ❤', 'viu? a gente combina'],
+  stef_reage_mal: ['por que vc fala assim comigo?', 'tá bom. 🙂', 'eu só perguntei.', 'vc tá estranho hoje', 'tudo bem. eu espero.'],
+  stef_protege: ['@{nick} não fala assim do B3NNY', '@{nick} pede desculpa pra ele.', '@{nick} ninguém fala assim dele.', '@{nick} então por que vc tá aqui?'],
+  stef_insiste: ['joga comigo B3NNY ❤', 'se vc ganhar 3 eu vou embora', 'olha pra mim', 'por que vc não olha pra mim?', 'eu tô bem aqui do seu lado', 'só uma olhadinha 🥺', 'de novo. de novo. de novo.'],
+  // um espectador xinga o B3NNY (bobo, sem palavrão); a Stef "cuida disso"
+  xinga_b3nny: ['b3nny é muito chato kkk', 'live horrível', 'esse b3nny é um palhaço', 'que live ruim mano', 'b3nny fake demais', 'vc é muito sem graça b3nny', 'canal fraco demais', 'b3nny chato pra caramba'],
+  sumiu_da_lista: ['cadê o {nick}?', 'o {nick} sumiu da lista de espectadores', 'gente o {nick} saiu do nada', 'ué, o {nick} sumiu', 'o {nick} parou de responder...'],
+  stef_chat: ['a stef de novo kkk ela tá em toda live', 'stef sempre a primeira', 'quem é essa stef?', 'essa stef é meio intensa né', 'stef fã número 1 kkkk', 'alguém mais acha a stef estranha?'],
+  stef_gado: ['VOCÊ É GADO? kkkkkk', 'responde b3nny', 'eita', 'ela quer saber kkk', 'cuidado com a resposta mano', 'a stef perguntou em caps... medo'],
+  stef_agradou: ['ela gostou kkkk', 'gado confirmado', 'eita b3nny', 'que medo dessa stef', 'a stef tá muito feliz kkk'],
+  stef_saindo: ['O MONITOR', 'O QUE É ISSO', 'TEM ALGUÉM SAINDO DA TELA', 'SAIU DO PC', 'b3nny SAI DAÍ', 'eu não tô vendo isso', 'é a stef??', 'QUE ISSO MANO'],
+  stef_jogos: ['não olha pra ela', 'joga b3nny joga', 'ela tá do seu lado', 'eu tô vendo ela na cam', 'ganha logo', 'não vira a cabeça', 'que jogo é esse??', 'ela tá encostando em vc'],
+  stef_jogo_ganhou: ['ISSOOO', 'mais um!!', 'boa b3nny', 'ganhou', 'vai vai vai'],
+  stef_jogo_perdeu: ['perdeu kkkk', 'de novo', 'foco b3nny', 'nãoooo', 'ela riu'],
+  stef_foi: ['ela voltou pra tela??', 'sumiu', 'graças a deus', 'b3nny vc tá bem?', 'o monitor tá normal de novo', 'eu tremi inteiro'],
+  stef_porta: ['quem bate assim?', 'essas batidas são estranhas', 'é a doutora?', 'doutora de madrugada? estranho', 'não abre', 'que batida torta', 'abre não b3nny'],
+  stef_porta_foi: ['parou de bater', 'ufa', 'a stef saiu da live??', 'cadê a stef', 'foi embora', 'que alívio'],
 };
 
 // falas dos nicks fixos

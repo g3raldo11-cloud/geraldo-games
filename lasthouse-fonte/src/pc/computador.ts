@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Chat, Msg } from '../chat/chat';
 import { formatarHora, clamp } from '../util';
 import type { Sobreposicao } from './minijogos';
+import { JOGO_RECT } from './robloxo';
 
 // O PC do Pablo: área de trabalho, o app da live (webcam + chat), a Lixeira com os vídeos
 // apagados do canal antigo e as anotações da terapia. A tela é desenhada num canvas 2D e
@@ -15,7 +16,7 @@ const FONTE_CHAT = 22;
 const LINHA_CHAT = 28;
 const UI = '"Segoe UI", Roboto, Arial, sans-serif';
 
-type App = 'live' | 'lixeira' | 'notas';
+export type App = 'live' | 'lixeira' | 'notas' | 'robloxo';
 interface Botao { x: number; y: number; w: number; h: number; acao: () => void; dica?: string }
 
 interface Arquivo { nome: string; tam: string; quando: string; texto: string; video: boolean }
@@ -59,8 +60,9 @@ const SHADER_V = /* glsl */ `
   void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
 `;
 const SHADER_F = /* glsl */ `
-  uniform sampler2D tUI, tCam, tCursor;
-  uniform vec4 camRect;
+  uniform sampler2D tUI, tCam, tCursor, tJogo;
+  uniform vec4 camRect, jogoRect;
+  uniform float jogoLigado;
   uniform vec2 cursor, resCam;
   uniform float brilho, tempo, falha, camLigada, camGanho, mostrarCursor, ruidoCam;
   varying vec2 vUv;
@@ -87,6 +89,12 @@ const SHADER_F = /* glsl */ `
       cam += n * (0.035 + ruidoCam * 0.12) * (1.0 - l);
       cam *= camLigada;
       cor = mix(cam, ui.rgb, ui.a);
+    }
+    // janela do ROBLOXO: a cena 3D do jogo aparece por baixo da interface
+    vec2 gj = (uv - jogoRect.xy) / (jogoRect.zw - jogoRect.xy);
+    if (jogoLigado > 0.5 && gj.x >= 0.0 && gj.x <= 1.0 && gj.y >= 0.0 && gj.y <= 1.0) {
+      vec3 jg = aces(texture2D(tJogo, gj).rgb * 1.15);
+      cor = mix(jg, ui.rgb, ui.a);
     }
     if (mostrarCursor > 0.5) {
       vec2 d = (uv - cursor) * vec2(1280.0, -720.0) / 32.0;
@@ -132,6 +140,13 @@ export class Computador {
   sobreposicao: Sobreposicao | null = null;
   // o jogo liga a seta do mouse só quando o jogador está usando o PC
   mostrarCursor = false;
+  // ROBLOXO: textura da cena 3D, interface por cima e trava do botão de fechar
+  private temJogo = false;
+  jogoHud: ((c: CanvasRenderingContext2D) => void) | null = null;
+  tituloJogo = 'ROBLOXO — Servidor: Baseplate (1/50)';
+  podeFechar: ((app: App) => boolean) | null = null;
+  // caixa de mensagem por cima de tudo (ex.: o jogo travou)
+  dialogo: { titulo: string; texto: string } | null = null;
 
   constructor(private chat: Chat, webcam: THREE.Texture, resCam: THREE.Vector2) {
     this.canvas.width = W;
@@ -156,6 +171,8 @@ export class Computador {
         cursor: { value: new THREE.Vector2() }, resCam: { value: resCam },
         brilho: { value: 1.35 }, tempo: { value: 0 }, falha: { value: 0 }, camLigada: { value: 1 }, camGanho: { value: 1.7 },
         mostrarCursor: { value: 0 }, ruidoCam: { value: 0 },
+        tJogo: { value: null }, jogoLigado: { value: 0 },
+        jogoRect: { value: new THREE.Vector4(JOGO_RECT.x / W, 1 - (JOGO_RECT.y + JOGO_RECT.h) / H, (JOGO_RECT.x + JOGO_RECT.w) / W, 1 - JOGO_RECT.y / H) },
       },
       vertexShader: SHADER_V, fragmentShader: SHADER_F, toneMapped: false,
     });
@@ -182,8 +199,16 @@ export class Computador {
 
   get uniforms(): Record<string, THREE.IUniform> { return this.material.uniforms; }
 
+  definirJogo(textura: THREE.Texture): void {
+    this.material.uniforms.tJogo.value = textura;
+    this.temJogo = true;
+  }
+
+  aberto(app: App): boolean { return this.janelas.includes(app); }
+
   reiniciar(): void {
     this.janelas = ['live'];
+    this.dialogo = null;
     this.arquivoAberto = null;
     this.tituloLive = 'MADRUGADA ATÉ AS 6 | conversando com vcs 💬';
     this.tituloAlerta = false;
@@ -223,7 +248,8 @@ export class Computador {
     this.aoAbrir?.(app);
   }
 
-  fechar(app: App): void {
+  fechar(app: App, forcado = false): void {
+    if (!forcado && this.podeFechar && !this.podeFechar(app)) { this.sujo = true; return; }
     this.janelas = this.janelas.filter((j) => j !== app);
     if (app === 'live') this.pararDeDigitar();
     this.sujo = true;
@@ -320,6 +346,13 @@ export class Computador {
         c.fillStyle = '#f4f1e8'; c.fillRect(x + 14, y + 2, 36, 44); c.fillStyle = '#8b96a8';
         for (let i = 0; i < 5; i++) c.fillRect(x + 19, y + 10 + i * 7, 26, 2);
       }],
+      ['ROBLOXO', 'robloxo', (x, y) => {
+        c.save(); c.translate(x + 32, y + 24); c.rotate(-0.26);
+        c.fillStyle = '#e8ecf2'; c.fillRect(-21, -21, 42, 42);
+        c.fillStyle = '#d6332b'; c.fillRect(-15, -15, 30, 30);
+        c.fillStyle = '#e8ecf2'; c.fillRect(-5, -5, 10, 10);
+        c.restore();
+      }],
     ];
     icones.forEach(([nome, app, desenha], i) => {
       const x = 22, y = 22 + i * 96;
@@ -336,7 +369,7 @@ export class Computador {
     c.fillRect(0, H - 40, W, 40);
     c.fillStyle = '#6aa0ff';
     c.fillRect(14, H - 29, 8, 8); c.fillRect(24, H - 29, 8, 8); c.fillRect(14, H - 19, 8, 8); c.fillRect(24, H - 19, 8, 8);
-    const apps: [App, string][] = [['live', '● LIVE'], ['lixeira', 'Lixeira'], ['notas', 'anotações']];
+    const apps: [App, string][] = [['live', '● LIVE'], ['lixeira', 'Lixeira'], ['notas', 'anotações'], ['robloxo', 'ROBLOXO']];
     let x = 56;
     for (const [app, nome] of apps) {
       if (!this.janelas.includes(app)) continue;
@@ -578,15 +611,67 @@ export class Computador {
     for (const l of this.quebrar(NOTAS, w - 40)) { c.fillText(l, x + 20, ty); ty += 21; }
   }
 
+  private desenharRobloxo(): void {
+    const c = this.c;
+    const r = JOGO_RECT;
+    this.moldura(0, 0, W, H - 40, this.tituloJogo, 'robloxo');
+    if (this.appAtivo === 'robloxo' && this.temJogo) {
+      // buraco transparente: o shader põe a cena 3D aqui
+      c.clearRect(r.x, r.y, r.w, r.h);
+      this.jogoHud?.(c);
+    } else {
+      c.fillStyle = '#20232b';
+      c.fillRect(r.x, r.y, r.w, r.h);
+      c.fillStyle = '#9aa3b2';
+      c.font = 'bold 28px "Segoe UI", Roboto, Arial, sans-serif';
+      c.textAlign = 'center';
+      c.fillText('ROBLOXO (pausado)', r.x + r.w / 2, r.y + r.h / 2);
+      c.textAlign = 'left';
+    }
+  }
+
+  private desenharDialogo(): void {
+    const d = this.dialogo;
+    if (!d) return;
+    const c = this.c;
+    const w = 520, h = 230, x = (W - w) / 2, y = (H - 40 - h) / 2;
+    c.fillStyle = 'rgba(0,0,0,0.5)';
+    c.fillRect(x + 8, y + 10, w, h);
+    c.fillStyle = '#f3f4f6';
+    c.fillRect(x, y, w, h);
+    c.fillStyle = '#232835';
+    c.fillRect(x, y, w, 30);
+    c.fillStyle = '#d8dde6';
+    c.font = '13px "Segoe UI", Roboto, Arial, sans-serif';
+    c.fillText(d.titulo, x + 12, y + 20);
+    c.fillStyle = '#c0392b';
+    c.beginPath(); c.arc(x + 46, y + 84, 22, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#fff'; c.font = 'bold 30px "Segoe UI", Roboto, Arial, sans-serif'; c.textAlign = 'center';
+    c.fillText('!', x + 46, y + 95); c.textAlign = 'left';
+    c.fillStyle = '#20242c';
+    c.font = '16px "Segoe UI", Roboto, Arial, sans-serif';
+    let ty = y + 70;
+    for (const l of this.quebrar(d.texto, w - 110)) { c.fillText(l, x + 86, ty); ty += 22; }
+    const bx = x + w - 120, by = y + h - 52;
+    c.fillStyle = '#2f6fdf';
+    c.fillRect(bx, by, 100, 36);
+    c.fillStyle = '#fff'; c.font = 'bold 15px "Segoe UI", Roboto, Arial, sans-serif'; c.textAlign = 'center';
+    c.fillText('OK', bx + 50, by + 23); c.textAlign = 'left';
+    this.botao(x, y, w, h, () => { /* a caixa bloqueia o que está atrás */ });
+    this.botao(bx, by, 100, 36, () => { this.dialogo = null; this.sujo = true; }, 'OK');
+  }
+
   private redesenhar(): void {
     this.botoes = [];
     this.desenharDesktop();
     for (const j of this.janelas) {
       if (j === 'live') this.desenharLive();
       else if (j === 'lixeira') this.desenharLixeira();
+      else if (j === 'robloxo') this.desenharRobloxo();
       else this.desenharNotas();
     }
     this.desenharBarra();
+    this.desenharDialogo();
     if (this.sobreposicao) this.sobreposicao.desenhar(this.c);
     this.textura.needsUpdate = true;
     this.atualizarDica();
@@ -598,11 +683,12 @@ export class Computador {
     u.tempo.value = this.tempo;
     u.cursor.value.set(this.cursor.x / W, 1 - this.cursor.y / H);
     u.mostrarCursor.value = this.mostrarCursor && !this.sobreposicao?.cursorProprio() ? 1 : 0;
+    u.jogoLigado.value = this.temJogo && this.appAtivo === 'robloxo' ? 1 : 0;
     if (Math.floor(minuto) !== Math.floor(this.minuto)) this.sujo = true;
     this.minuto = minuto;
     this.tRedesenho -= dt;
-    if (this.tRedesenho <= 0 && (this.sujo || this.appAtivo === 'live' || this.sobreposicao)) {
-      this.tRedesenho = this.sobreposicao ? 1 / 30 : this.appAtivo === 'live' ? 0.25 : 0.1;
+    if (this.tRedesenho <= 0 && (this.sujo || this.appAtivo === 'live' || this.appAtivo === 'robloxo' || this.sobreposicao)) {
+      this.tRedesenho = this.sobreposicao ? 1 / 30 : this.appAtivo === 'robloxo' ? 1 / 15 : this.appAtivo === 'live' ? 0.25 : 0.1;
       this.sujo = false;
       this.redesenhar();
     }

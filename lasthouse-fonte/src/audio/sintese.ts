@@ -595,10 +595,96 @@ const cantarola: Gerador = (sr) => {
   return mono(normalizar(a, 0.6));
 };
 
+// ---------- ROBLOXO (o jogo de blocos bugado do PC) ----------
+// musiquinha alegre de 8 compassos... tocada ao contrário (o buffer é invertido no fim)
+const robloxoMusica: Gerador = (sr) => {
+  const bpm = 132, batida = 60 / bpm, dur = batida * 32;
+  const n = Math.floor(sr * dur);
+  const a = new Float32Array(n);
+  const nota = (st: number): number => 440 * Math.pow(2, (st - 9) / 12);
+  // melodia em dó maior (semitons a partir do dó 4), meia batida cada
+  const mel = [12, 16, 19, 16, 12, 16, 19, 24, 21, 19, 16, 19, 17, 16, 14, 12,
+    14, 17, 21, 17, 14, 17, 21, 26, 24, 21, 19, 16, 14, 12, 7, 12,
+    12, 16, 19, 16, 12, 16, 19, 24, 21, 19, 16, 19, 17, 16, 14, 12,
+    14, 17, 21, 19, 17, 16, 14, 16, 12, 11, 12, 14, 16, 14, 12, 12];
+  const baixo = [0, 0, 5, 5, 7, 7, 0, 0, 2, 2, 5, 5, 7, 7, 0, 0];
+  for (let k = 0; k < mel.length; k++) {
+    const t0 = k * batida / 2, f = nota(mel[k] + 12), d = batida / 2 * 0.85;
+    const i0 = Math.floor(t0 * sr), m = Math.floor(d * sr);
+    for (let i = 0; i < m && i0 + i < n; i++) {
+      const t = i / sr;
+      const q = (t * f) % 1;
+      const onda = q < 0.25 ? 1 : -1; // pulso de 25%
+      a[i0 + i] += onda * 0.22 * Math.min(1, t / 0.004) * Math.exp(-t / 0.22);
+    }
+  }
+  for (let k = 0; k < baixo.length; k++) {
+    const t0 = k * batida * 2, f = nota(baixo[k] - 12), d = batida * 1.9;
+    const i0 = Math.floor(t0 * sr), m = Math.floor(d * sr);
+    for (let i = 0; i < m && i0 + i < n; i++) {
+      const t = i / sr;
+      const tri = 1 - 4 * Math.abs(((t * f) % 1) - 0.5);
+      a[i0 + i] += tri * 0.3 * Math.min(1, t / 0.01) * Math.min(1, (d - t) / 0.05);
+    }
+  }
+  // chimbal de ruído em cada batida
+  const r = ruidoBranco(Math.floor(sr * 0.05), 77);
+  passaAlta(r, 6000, sr);
+  for (let k = 0; k < 32; k++) {
+    const i0 = Math.floor(k * batida * sr);
+    for (let i = 0; i < r.length && i0 + i < n; i++) a[i0 + i] += r[i] * 0.18 * Math.exp(-i / sr / 0.012);
+  }
+  passaBaixa(a, 5200, sr);
+  a.reverse();
+  return mono(normalizar(a, 0.55));
+};
+
+const robloxoPulo: Gerador = (sr) => {
+  const n = Math.floor(sr * 0.16);
+  const a = new Float32Array(n);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    ph += (2 * Math.PI * (300 + 900 * (t / 0.16))) / sr;
+    a[i] = Math.sign(Math.sin(ph)) * 0.4 * Math.min(1, t / 0.003) * Math.min(1, (0.16 - t) / 0.03);
+  }
+  return mono(normalizar(passaBaixa(a, 3500, sr), 0.45));
+};
+
+const robloxoQueda: Gerador = (sr) => {
+  const n = Math.floor(sr * 0.9);
+  const a = new Float32Array(n);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    ph += (2 * Math.PI * (1200 * Math.pow(0.18, t / 0.9))) / sr;
+    a[i] = Math.sin(ph) * 0.5 * Math.min(1, t / 0.01) * Math.min(1, (0.9 - t) / 0.1);
+  }
+  return mono(normalizar(a, 0.45));
+};
+
+// caixinha de música desafinada (a Dollzita se aproximando)
+const caixinha: Gerador = (sr) => {
+  const n = Math.floor(sr * 2.6);
+  const a = new Float32Array(n);
+  const notas: [number, number][] = [[0, 88], [0.32, 91], [0.64, 95], [0.96, 91], [1.28, 100], [1.6, 98], [1.92, 95]];
+  for (const [t0, midi] of notas) {
+    const f = 440 * Math.pow(2, (midi - 69) / 12) * (1 + 0.012 * Math.sin(t0 * 9));
+    const i0 = Math.floor(t0 * sr);
+    for (let i = 0; i + i0 < n; i++) {
+      const t = i / sr;
+      const env = Math.exp(-t / 0.5) * Math.min(1, t / 0.002);
+      a[i0 + i] += (Math.sin(2 * Math.PI * f * t) + 0.35 * Math.sin(2 * Math.PI * f * 2.76 * t) * Math.exp(-t / 0.12) + 0.2 * Math.sin(2 * Math.PI * f * 5.4 * t) * Math.exp(-t / 0.05)) * env * 0.3;
+    }
+  }
+  return mono(normalizar(a, 0.5));
+};
+
 export const GERADORES: Record<string, Gerador> = {
   batida_janela: batidaJanela, batida_lenta: batidaLenta, batida_torta: batidaTorta,
   respiracao, coracao, engolir, comprimidos, rangido, cadeira: cadeiraPuxada, passo, tique, tecla, notificacao,
   grilos, vento, ventoinha, chiado, drone, susto, musica,
   porta_fecha: portaFecha, arrombar, interruptor, passo_mato: passoMato, perseguicao,
   telefone, vibrar, bip, erro, relincho, estatica, explosao, agua, quack, cantarola,
+  robloxo_musica: robloxoMusica, robloxo_pulo: robloxoPulo, robloxo_queda: robloxoQueda, caixinha,
 };

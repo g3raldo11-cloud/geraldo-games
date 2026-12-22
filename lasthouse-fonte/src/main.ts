@@ -11,6 +11,8 @@ import { Neex } from './monstros/neex';
 import { Geraldo } from './monstros/geraldo';
 import { Stef } from './monstros/stef';
 import { Cavalo } from './monstros/cavalo';
+import { DollzitaCabeca } from './monstros/dollzita';
+import { Robloxo } from './pc/robloxo';
 import { Celular, Qte } from './ui/celular';
 import { Poeira } from './mundo/poeira';
 import { Humano } from './personagens/humano';
@@ -142,6 +144,9 @@ async function principal(): Promise<void> {
   const chatHud = new ChatHud(chat);
   const celular = new Celular();
   const qte = new Qte();
+  const robloxo = new Robloxo();
+  const dollzita = new DollzitaCabeca();
+  cena.add(dollzita.raiz);
   chatHud.ligado = opcoes.chatNaTela;
   // chat com IA e microfone
   const ia = new IA();
@@ -174,7 +179,7 @@ async function principal(): Promise<void> {
   hud.reduzirFlashes = opcoes.reduzirFlashes;
   hud.legendasLigadas = opcoes.legendas;
 
-  const jogo = new Jogo({ rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, voz, opcoes, casa, mundo, nav, neex, geraldo, stef, lanterna, cavalo, celular, qte });
+  const jogo = new Jogo({ rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, voz, opcoes, casa, mundo, nav, neex, geraldo, stef, lanterna, cavalo, celular, qte, robloxo, dollzita });
   voz.aoFinal = (t) => { if (jogo.rodando && jogo.fim === 'nao') chat.jogadorEscreveu(t, true); };
   voz.aoMudar = () => { if (voz.estado === 'ouvindo') querMic = true; atualizarMic(); };
   // primeiro quadro (compila os shaders antes do jogador começar)
@@ -185,8 +190,15 @@ async function principal(): Promise<void> {
   // o que começa escondido também precisa ter o shader pronto (senão trava quando aparece)
   cavalo.raiz.visible = true;
   cavalo.raiz.position.set(0, -40, 0);
+  dollzita.raiz.visible = true;
+  dollzita.raiz.position.set(2, -40, 0);
   rend.renderer.compile(cena, jogador.camera);
   cavalo.raiz.visible = false;
+  dollzita.raiz.visible = false;
+  // o mundo do ROBLOXO também (labirinto e boneca inclusos)
+  robloxo.mostrarTudo();
+  rend.renderer.compile(robloxo.cena, robloxo.camera);
+  robloxo.reiniciar();
   rend.render(jogador.camera, 0);
 
   // ---------- telas ----------
@@ -287,7 +299,7 @@ async function principal(): Promise<void> {
   };
   quadro();
   // para testes automáticos
-  (window as unknown as Record<string, unknown>).__lho = { teste, jogo, jogador, bennet, pablo, pc, chat, audio, hud, quarto, luzes, rend, cena, webcam, casa, mundo, neex, geraldo, stef, nav, fora, lanterna, cavalo, celular, qte };
+  (window as unknown as Record<string, unknown>).__lho = { teste, jogo, jogador, bennet, pablo, pc, chat, audio, hud, quarto, luzes, rend, cena, webcam, casa, mundo, neex, geraldo, stef, nav, fora, lanterna, cavalo, celular, qte, robloxo, dollzita };
 }
 
 principal().catch((e: unknown) => {

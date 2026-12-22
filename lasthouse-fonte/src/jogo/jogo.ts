@@ -31,6 +31,9 @@ import type { Evento } from '../eventos/evento';
 import { EventoNeex } from '../eventos/neex';
 import { EventoGeraldo } from '../eventos/geraldo';
 import { EventoCavalo } from '../eventos/cavalo';
+import { EventoDollzita } from '../eventos/dollzita';
+import type { Robloxo } from '../pc/robloxo';
+import type { DollzitaCabeca } from '../monstros/dollzita';
 import { EventoStef } from '../eventos/stef';
 import { painel, el } from '../ui/hud';
 import { Aleatorio, anguloDif, clamp, formatarHora, lerp, suave, amortecer } from '../util';
@@ -139,7 +142,7 @@ export interface Partes {
   jogador: Jogador; pablo: Pablo; bennet: Bennet; chat: Chat; pc: Computador; webcam: Webcam;
   audio: MotorAudio; hud: Hud; chatHud: ChatHud; voz: Voz; opcoes: Opcoes;
   casa: Casa; mundo: Mundo; nav: Navegacao; neex: Neex; geraldo: Geraldo; stef: Stef; lanterna: THREE.SpotLight;
-  cavalo: Cavalo; celular: Celular; qte: Qte;
+  cavalo: Cavalo; celular: Celular; qte: Qte; robloxo: Robloxo; dollzita: DollzitaCabeca;
 }
 
 export class Jogo {
@@ -193,7 +196,7 @@ export class Jogo {
   testeTexto = '';
   // um ataque mortal por vez, com respiro entre eles
   ataqueAtivo: string | null = null;
-  private respiroAte = 0;
+  respiroAte = 0;
   // público: a live cai com zero espectadores e o Bennet entra
   private bennetForcado = false;
   private visitaForcada = false;
@@ -254,7 +257,7 @@ export class Jogo {
     p.neex.chao = p.mundo.chao;
     p.neex.enxerga = (a, b) => p.mundo.enxerga(a, b);
     // o Cavalo vem primeiro: no QTE e com o celular tocando, as teclas são dele
-    this.eventos = [new EventoCavalo(this), new EventoNeex(this), new EventoGeraldo(this), new EventoStef(this)];
+    this.eventos = [new EventoCavalo(this), new EventoDollzita(this), new EventoNeex(this), new EventoGeraldo(this), new EventoStef(this)];
     pc.aoAbrir = (oque) => this.abriuNoPC(oque);
     p.chat.contexto = () => ({ hora: formatarHora(this.minuto), evento: this.descreverEvento(), stef: p.chat.stefAtiva, aliado: p.chat.aliadoRipDuck });
     p.chat.aoCair = () => this.liveCaiu();

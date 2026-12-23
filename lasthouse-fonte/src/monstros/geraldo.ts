@@ -209,7 +209,7 @@ export class Geraldo {
     if (this.fala) this.fala.mover(this.cabeca(this.vTmp));
     const cab = this.cabeca(this.vTmp);
     this.luz.position.set(cab.x + Math.sin(this.rumo) * 0.35, cab.y + 0.25, cab.z + Math.cos(this.rumo) * 0.35);
-    const alvoLuz = this.modo === 'achado' ? 0.35 : this.modo === 'escondido' ? 0.06 : susto ? 0.8 : 0;
+    const alvoLuz = this.modo === 'achado' ? 0.35 : this.modo === 'escondido' ? 0.06 : susto ? 0.12 : 0;
     this.luz.intensity += (alvoLuz - this.luz.intensity) * Math.min(1, dt * 5);
   }
 }

@@ -36,7 +36,8 @@ export class Pablo {
 
   constructor(public h: Humano) {
     h.definirCamada(1);
-    for (const m of h.malhas) if (m.name.startsWith('dentes')) m.visible = false; // o Pablo não mostra os dentes
+    // a luz do monitor vem de frente e entra na boca dele: sem a sombra do lábio dá para ver a língua na webcam
+    for (const m of h.malhas) if (m.name.startsWith('boca')) m.receiveShadow = false;
     h.expressao({ browInnerUp: 0.12, mouthFrownLeft: 0.1, mouthFrownRight: 0.1 }, true);
   }
 

@@ -111,7 +111,7 @@ function prepararFios(geo: THREE.BufferGeometry): boolean {
 
 export class Stef {
   modo: ModoStef = 'oculto';
-  // abre uma fresta no cabelo na frente do olho esquerdo dela (0 = fechado, 1 = aberto)
+  // abre uma fresta no cabelo na frente do olho esquerdo dela (0 = fechado, 1 = aberto; 2 = aparece também a boca, no susto)
   fresta = 0;
   private uFresta = { value: 0 };
   private uRosto = { value: new THREE.Vector3(0, 1.45, 0.1) };
@@ -211,11 +211,12 @@ export class Stef {
         .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
         if (uFresta > 0.001) {
           vec3 dr = vPosCabelo - uRosto;
-          float borda = 0.017 * uFresta + 0.005 * sin(dr.y * 160.0 + dr.x * 40.0) * uFresta;
-          if (dr.z > -0.012 && abs(dr.x - 0.034) < borda && dr.y > -0.11 && dr.y < 0.045) discard;
+          float olho = min(uFresta, 1.0), grito = clamp(uFresta - 1.0, 0.0, 1.0) * smoothstep(-0.015, -0.05, dr.y);
+          float borda = 0.017 * olho + 0.022 * grito + 0.005 * sin(dr.y * 160.0 + dr.x * 40.0) * olho;
+          if (dr.z > -0.012 && abs(dr.x - 0.034 + 0.026 * grito) < borda && dr.y > -0.11 - 0.05 * grito && dr.y < 0.045) discard;
         }`);
     };
-    mat.customProgramCacheKey = () => 'stef_cabelo_fios';
+    mat.customProgramCacheKey = () => 'stef_cabelo_fios2';
     cab.material = mat;
   }
 
@@ -382,9 +383,10 @@ export class Stef {
       eyeWideLeft: 0.55 + susto * 0.4, eyeWideRight: 0.55 + susto * 0.4, browInnerUp: 0.35,
       mouthSmileLeft: susto ? 0 : 0.42, mouthSmileRight: susto ? 0 : 0.36, jawOpen: susto ? 0.8 : 0.04,
     });
+    h.lingua = susto * 0.7;
     h.atualizarRosto(dt);
-    const frestaAlvo = this.modo === 'susto' ? 1 : this.modo === 'perto' ? 0.55 * this.inclinar : this.modo === 'saindo' ? 0.6 * this.investida : this.modo === 'porta' ? 0.45 : 0;
-    this.fresta += (frestaAlvo - this.fresta) * Math.min(1, dt * (frestaAlvo > this.fresta ? 6 : 3));
+    const frestaAlvo = this.modo === 'susto' ? 2 : this.modo === 'perto' ? 0.55 * this.inclinar : this.modo === 'saindo' ? 0.6 * this.investida : this.modo === 'porta' ? 0.45 : 0;
+    this.fresta += (frestaAlvo - this.fresta) * Math.min(1, dt * (this.modo === 'susto' ? 12 : frestaAlvo > this.fresta ? 6 : 3));
     this.uFresta.value = this.fresta;
     this.definirBrilho(this.modo === 'susto' ? 0.28 : this.modo === 'porta' ? 0.12 : this.modo === 'foto' ? 0.05 : 0.07);
     if (this.respiracao) this.respiracao.mover(this.cabeca(this.vTmp));

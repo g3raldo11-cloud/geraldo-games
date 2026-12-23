@@ -286,6 +286,9 @@ export class Bennet {
     this.cimaInclinado.set(0, 1, 0).applyAxisAngle(fr, torto);
     h.encararPonto(this.alvoOlhar, this.cimaInclinado);
     if (this.queixo > 0) h.dobrar('jaw', this.queixo);
+    // no bote, de boca escancarada, a língua sai e balança
+    h.lingua += ((this.queixo > 0.45 ? 1 : 0) - h.lingua) * Math.min(1, dt * 7);
+    h.moverLingua(dt, 0.25);
     if (this.respiracao) this.respiracao.mover(this.bocaMundo(this.vTmp2));
     // luz de preenchimento na frente do rosto
     const cab = h.posOsso('head', this.vTmp2);

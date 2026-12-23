@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { carregarGLB, texturaCanvas } from '../mundo/recursos';
+import { carregarGLB, textura, texturaCanvas } from '../mundo/recursos';
 import { Aleatorio } from '../util';
 
 // Personagem humano (MakeHuman/MPFB): materiais realistas (pele com espalhamento de luz),
@@ -61,9 +61,41 @@ function aplicarSSS(m: THREE.MeshStandardMaterial, wrap: THREE.Vector3): void {
        vec3 wrapNL = saturate( ( vec3( nlCru ) + uPeleWrap ) / ( 1.0 + uPeleWrap ) );
        reflectedLight.directDiffuse += wrapNL * directLight.color * diffuseBRDF * ( 1.0 - F );`,
     );
-    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_pars_fragment>', 'uniform vec3 uPeleWrap;\n' + trecho);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', 'uniform vec3 uPeleWrap;\n' + trecho)
+      // onde a pele é quase preta (os buracos dos olhos do Bennet) nada reflete, nem com luz em cima
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+       float fundoPreto = smoothstep( 0.006, 0.05, max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ) );
+       material.specularColor *= fundoPreto; material.specularF90 *= fundoPreto;
+       #ifdef USE_SHEEN
+         material.sheenColor *= fundoPreto;
+       #endif
+       #ifdef USE_CLEARCOAT
+         material.clearcoat *= fundoPreto;
+       #endif`);
   };
-  m.customProgramCacheKey = () => 'pele_sss_v1';
+  m.customProgramCacheKey = () => 'pele_sss_v2';
+}
+
+// boca por dentro: o alfa dos vértices guarda quanta luz entra até ali (raiz quadrada, para não perder os tons escuros):
+// o fundo escurece e perde o brilho, e a luz que bate na carne volta avermelhada; a carne deixa a luz passar um pouco, como a pele
+function aplicarBoca(m: THREE.MeshStandardMaterial): void {
+  m.onBeforeCompile = (sh) => {
+    const luzes = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
+      'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
+      `vec3 wrapBoca = saturate( ( vec3( dot( geometryNormal, directLight.direction ) ) + vec3( 0.4, 0.16, 0.12 ) ) / vec3( 1.4, 1.16, 1.12 ) );
+       reflectedLight.directDiffuse += wrapBoca * directLight.color * diffuseBRDF * ( 1.0 - F );`,
+    );
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', luzes)
+      .replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor.rgb * vColor.rgb;\n float luzBoca = vColor.a * vColor.a;')
+      .replace('#include <aomap_fragment>', `vec3 voltaBoca = vec3( luzBoca ) / ( vec3( 1.0 ) - vec3( 0.62, 0.3, 0.27 ) * ( 1.0 - luzBoca ) );
+       reflectedLight.indirectDiffuse *= voltaBoca;
+       reflectedLight.directDiffuse *= pow( voltaBoca, vec3( 0.72 ) ) * 1.15;
+       reflectedLight.directSpecular *= smoothstep( 0.0, 0.3, luzBoca );
+       reflectedLight.indirectSpecular *= luzBoca;`);
+  };
+  m.customProgramCacheKey = () => 'boca_v1';
 }
 
 // nos gráficos leves a pele e os olhos perdem a camada extra de brilho (o shader fica bem menor)
@@ -159,15 +191,26 @@ export class Humano {
       const olho = { map: orig.map, color: escuro ? orig.color : new THREE.Color(1, 1, 1), roughness: escuro ? 0.3 : 0.12, alphaTest: escuro ? 0 : 0.5, transparent: false };
       m.material = peleCompleta ? new THREE.MeshPhysicalMaterial({ ...olho, clearcoat: 1, clearcoatRoughness: 0.03 }) : new THREE.MeshStandardMaterial({ ...olho, roughness: escuro ? 0.3 : 0.06 });
     } else if (nome.startsWith('cabelo')) {
-      m.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide });
+      m.material = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x8a8480, roughness: 0.46, side: THREE.DoubleSide });
       m.castShadow = true;
     } else if (nome.startsWith('sobrancelhas') || nome.startsWith('cilios')) {
       orig.side = THREE.DoubleSide;
       orig.roughness = 0.8;
+      // pelos finos e suaves (com corte seco eles viram um borrão preto)
+      orig.alphaTest = 0.02;
+      if (nome.startsWith('sobrancelhas')) orig.opacity = 0.62;
+      orig.transparent = true;
+      orig.depthWrite = false;
       m.castShadow = false;
-    } else if (nome.startsWith('dentes')) {
-      orig.roughness = 0.35;
-      orig.side = THREE.FrontSide;
+    } else if (nome.startsWith('boca')) {
+      // bolso da boca, gengiva, dentes e língua numa malha só
+      const b = new THREE.MeshStandardMaterial({
+        map: textura('texturas/boca_cor.webp', true), normalMap: textura('texturas/boca_nor.webp', false),
+        normalScale: new THREE.Vector2(0.8, 0.8), vertexColors: true, roughness: 0.27, metalness: 0, envMapIntensity: 1.2,
+      });
+      aplicarBoca(b);
+      m.material = b;
+      m.castShadow = false;
     } else {
       orig.side = THREE.FrontSide;
       if (orig.roughness < 0.3 && !orig.metalness) orig.roughness = 0.3;
@@ -310,6 +353,18 @@ export class Humano {
 
   // boca/queixo extra (fala) somado à expressão
   boca = 0;
+  // língua para fora (0..1), usada nos sustos
+  lingua = 0;
+  private tLingua = Math.random() * 10;
+
+  // a língua mexe enquanto fala (ponta sobe e desce) e sai da boca nos sustos
+  moverLingua(dt: number, fala = this.boca): void {
+    this.tLingua += dt;
+    const t = this.tLingua;
+    const bate = 0.5 + 0.5 * Math.sin(t * 17 + Math.sin(t * 5.3) * 2.2);
+    this.aplicarMorfo('linguaCima', Math.min(1, fala * 1.3) * 0.45 * bate + this.lingua * 0.35 * Math.sin(t * 13));
+    this.aplicarMorfo('linguaFora', this.lingua * (0.82 + 0.18 * Math.sin(t * 9.1)));
+  }
 
   atualizarRosto(dt: number): void {
     for (const k of Object.keys(this.alvoExpr)) {
@@ -333,8 +388,9 @@ export class Humano {
     for (const k of Object.keys(e)) if (k !== 'eyeBlinkLeft' && k !== 'eyeBlinkRight' && k !== 'jawOpen') this.aplicarMorfo(k, val(k));
     this.aplicarMorfo('jawOpen', Math.min(1, val('jawOpen') + this.boca * 0.55));
     this.aplicarMorfo('mouthFunnel', Math.min(1, val('mouthFunnel') + this.boca * 0.15));
-    // queixo por osso (criaturas sem morphs)
-    if (!this.morfos.length && this.boca > 0.01) {
+    this.moverLingua(dt);
+    // queixo por osso (criaturas sem o morph do queixo)
+    if (this.boca > 0.01 && !this.morfos.some((m) => 'jawOpen' in m.dic)) {
       this.girar('jaw', new THREE.Vector3(1, 0, 0), this.boca * 0.35);
     }
   }

@@ -189,8 +189,8 @@ async function principal(): Promise<void> {
 
   etapa = 'chamando o Pablo...';
   const [hPablo, hBennet, hNeex, hGeraldo, hStef, gCavalo] = await personagens;
-  // olhos do Bennet: buracos pretos, sem brilho
-  const olhoPreto = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.9, metalness: 0 });
+  // olhos do Bennet: buracos pretos. Metal preto não reflete nada, nem com a luz do susto em cima
+  const olhoPreto = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, metalness: 1 });
   hBennet.raiz.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.name.startsWith('olhos')) (o as THREE.Mesh).material = olhoPreto; });
   cena.add(hPablo.raiz, hBennet.raiz, hNeex.raiz, hGeraldo.raiz, hStef.raiz);
   // a Stef sai de dentro da tela: o que fica atrás do vidro é cortado

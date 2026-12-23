@@ -189,7 +189,10 @@ export class Jogo {
   private tFim = 0;
   private motivo: Motivo = 'puxou';
   private camSusto = new THREE.Vector3();
+  private dirSusto = new THREE.Vector3();
   private camQuat = new THREE.Quaternion();
+  // luz do bote: vem de baixo, perto da câmera, para o rosto e a boca do monstro aparecerem no escuro
+  private luzSusto = new THREE.PointLight(0xe8ecff, 0, 1.8, 2);
   // falas
   private falando: Som | null = null;
   private filaFalas: { id: string; prio: boolean }[] = [];
@@ -229,6 +232,8 @@ export class Jogo {
 
   constructor(readonly p: Partes) {
     const { jogador, quarto, pc, casa, audio } = p;
+    p.cena.add(this.luzSusto);
+    p.luzes.registrar(this.luzSusto, null, 40);
     p.mundo.caixas.push(...quarto.colisores);
     // portas: rangem ao abrir e batem ao fechar
     for (const porta of Object.values(casa.portas)) {
@@ -936,12 +941,28 @@ export class Jogo {
     this.falando = null;
   }
 
+  private iluminarSusto(t: number): void {
+    const cam = this.p.jogador.camera;
+    if (t >= 1.3) { this.luzSusto.intensity = 0; return; }
+    this.luzSusto.position.copy(cam.position).addScaledVector(cam.getWorldDirection(this.dirSusto), 0.04);
+    this.luzSusto.position.y -= 0.2;
+    const calmo = this.p.opcoes.reduzirFlashes;
+    // a pele do Bennet é escura e ele chega contra a luz do monitor: precisa de mais
+    const forca = this.motivo === 'monstro' ? 0.42 : 1.7;
+    this.luzSusto.intensity = forca * suave(0, 0.1, t) * (calmo ? 1 : 0.85 + 0.15 * Math.sin(t * 70));
+    // o chuvisco e o vermelho entram com tudo e baixam logo, para dar tempo de ver o rosto
+    const u = this.p.rend.u, passou = suave(0.08, 0.34, t);
+    u.falha.value = calmo ? lerp(0.3, 0.1, passou) : lerp(1, 0.22, passou);
+    u.vermelho.value = calmo ? 0.15 : lerp(0.6, 0.28, passou);
+  }
+
   private atualizarDerrota(dt: number): void {
     const { jogador, bennet, rend, pc, pablo, audio, chat, hud, opcoes } = this.p;
     this.tFim += dt;
     const t = this.tFim;
     const u = rend.u;
     const cam = jogador.camera;
+    this.iluminarSusto(t);
     if (this.motivo === 'monstro') {
       const alvo = this.infoDerrota?.alvo ?? null;
       if (t < 1.3) {
@@ -1235,6 +1256,7 @@ export class Jogo {
   // de volta ao menu principal: a noite para onde está (o ponto salvo continua valendo)
   parar(): void {
     this.rodando = false;
+    this.luzSusto.intensity = 0;
     this.filaFalas = [];
     this.falando?.parar(0.05);
     this.falando = null;

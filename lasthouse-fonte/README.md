@@ -92,6 +92,7 @@ O `npm run build` gera o site na pasta `../lasthouse`.
 
 - Móveis e objetos 3D: Poly Haven (CC0). Texturas: ambientCG (CC0).
 - Personagens: Blender com MPFB / MakeHuman (CC0). Moletom do Pablo: "elvs_hooded_sweat_jacket1", de Elvaerwyn (CC-BY).
+- Boca dos personagens: malha própria (`boca`, dentro de cada GLB) com cavidade, gengiva, dentes, língua e luz já calculada nos vértices; usa `texturas/boca_cor.webp` e `boca_nor.webp`. O Pablo não tem dentes de propósito.
 - O Bennet foi modelado a partir do desenho do criador do jogo. A cabeça do Cavalo e o clipe do Rip Duck são arquivos do criador do jogo.
 - ROBLOXO e Dollzita foram feitos para este jogo. O ROBLOXO é uma paródia inventada, sem marca nem som de nenhum jogo de verdade.
 - Vozes: Piper TTS (voz pt_BR "faber"). Sons e música: sintetizados pelo próprio jogo.

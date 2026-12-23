@@ -213,6 +213,7 @@ export class Neex {
       mouthUpperUpLeft: susto * 0.7, mouthUpperUpRight: susto * 0.7,
       jawOpen: susto * 0.8,
     });
+    h.lingua = susto * 0.55;
     h.boca = this.fala ? 0.25 + 0.35 * Math.abs(Math.sin(tempo * 14)) : 0;
     h.atualizarRosto(dt);
     if (this.fala) this.fala.mover(this.cabeca(this.vTmp));

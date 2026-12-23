@@ -29,6 +29,7 @@ export abstract class MiniJogo {
   rostos: Ret[] = [];
   cursorProprio = false;
   tela = false; // usa a tela inteira (não só a janela)
+  usaLetras = false; // joga com o teclado: o F é do jogo e não sai do PC
   abstract iniciar(cx: Ctx, area: Ret): void;
   abstract atualizar(dt: number, cx: Ctx, t: number): void;
   abstract desenhar(c: CanvasRenderingContext2D, cx: Ctx, t: number): void;
@@ -129,6 +130,7 @@ class Digitar extends MiniJogo {
   readonly nome = 'digitar';
   readonly titulo = 'Digite a frase';
   readonly duracao = 22;
+  usaLetras = true;
   private frase = '';
   private i = 0;
   private erroT = 0;
@@ -351,6 +353,7 @@ class Ritmo extends MiniJogo {
   readonly nome = 'ritmo';
   readonly titulo = 'Aperte D F J K no ritmo';
   readonly duracao = 17;
+  usaLetras = true;
   private area!: Ret;
   private notas: { t: number; pista: number; feita: boolean; errou: boolean }[] = [];
   private acertos = 0;
@@ -611,6 +614,8 @@ export class PainelStef implements Sobreposicao {
     if (!this.jogo.tela && !dentroDe(JAN, x, y)) return;
     this.jogo.clicar(x, y, this.cx);
   }
+
+  get usaLetras(): boolean { return !!this.jogo && (!!this.placa || this.jogo.usaLetras); }
 
   tecla(k: string): boolean {
     if (!this.jogo) return false;

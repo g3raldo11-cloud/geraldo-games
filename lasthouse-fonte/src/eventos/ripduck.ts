@@ -241,6 +241,8 @@ export class EventoRipDuck implements Evento {
     }
   }
 
+  get prendeF(): boolean { return this.fase === 'video' || this.fase === 'explodindo'; }
+
   tecla(k: string): boolean {
     // durante o clipe e a explosão as teclas não fazem nada (Esc continua pausando)
     if (this.fase === 'video' || this.fase === 'explodindo') return k !== 'escape';

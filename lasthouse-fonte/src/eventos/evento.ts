@@ -10,6 +10,8 @@ export interface Evento {
   atualizar(dt: number): void;
   // devolve true se a tecla foi usada pelo evento
   tecla(k: string): boolean;
+  // true enquanto o F não pode sair do PC (é letra do minijogo, ou sair sem querer estragaria tudo)
+  readonly prendeF?: boolean;
   // modo teste: chama o monstro agora (shift = pula para a parte perigosa)
   forcar(shift: boolean): void;
   // o que está acontecendo agora, para o chat com IA (null = nada)

@@ -260,8 +260,11 @@ export class Jogo {
     });
     jogador.aoClicar = () => this.clique();
     jogador.aoBotaoDireito = () => {
-      if (jogador.modo === 'pc') { if (pc.digitando) pc.pararDeDigitar(); else jogador.sairDoPC(); }
+      if (jogador.modo !== 'pc') return;
+      if (pc.digitando) pc.pararDeDigitar();
+      else if (this.fim === 'nao' && !this.fPreso) p.hud.aviso('Para sair do PC, aperte F', 1.8);
     };
+    pc.aoSegurarF = () => this.sairDoPC();
     jogador.aoMoverMousePC = (dx, dy) => pc.moverCursor(dx * 0.9, dy * 0.9);
     jogador.aoTecla = (k) => this.tecla(k);
     jogador.aoPasso = () => {
@@ -470,6 +473,7 @@ export class Jogo {
     if (this.fim === 'nao') for (const ev of this.eventos) if (ev.tecla(k)) return;
     if (k === 'q') { this.tomarRemedio(); return; }
     if (k === 'f' && this.fim === 'nao') {
+      if (jogador.modo === 'pc') { this.sairDoPC(); return; }
       jogador.lanterna = !jogador.lanterna;
       this.p.audio.tocar('interruptor', { volume: 0.4, taxa: 1.3 });
       return;
@@ -500,6 +504,17 @@ export class Jogo {
       hud.aviso(`Modo teste: indo para as 6:00 (${shift ? 'final verdadeiro' : 'final normal'})`, 2);
     }
     else if (k === '0') { this.velocidade = this.velocidade === 1 ? 10 : 1; hud.aviso(`Modo teste: relógio ${this.velocidade}×`, 1.5); }
+  }
+
+  private get fPreso(): boolean { return this.eventos.some((e) => e.prendeF); }
+
+  // tecla F no PC (escrevendo no chat, segurar o F)
+  private sairDoPC(): boolean {
+    const { jogador, pc } = this.p;
+    if (!this.rodando || jogador.modo !== 'pc' || this.fPreso) return false;
+    pc.pararDeDigitar();
+    jogador.sairDoPC();
+    return true;
   }
 
   private sentar(): void {
@@ -1224,7 +1239,8 @@ export class Jogo {
     if (this.rodando && this.fim === 'nao') {
       if (jogador.modo === 'pc') {
         hud.esconderMira(true);
-        hud.dica(pc.digitando ? 'Enter envia · botão direito para de digitar' : pc.dicaAtual || 'Botão direito: sair do PC', false);
+        const sai = !this.fPreso;
+        hud.dica(pc.digitando ? `Enter envia · botão direito para de escrever${sai ? ' · segure F: sair do PC' : ''}` : pc.dicaAtual || (sai ? 'F: sair do PC' : null), false);
       } else {
         hud.esconderMira(false);
         const alvo = quarto.interacoes.mirar(jogador.camera, quarto.bloqueadores);

@@ -221,6 +221,9 @@ export class EventoDollzita implements Evento {
     }
   }
 
+  // no labirinto o F fica colado no D: sair do PC sem querer seria perder
+  get prendeF(): boolean { return this.fase === 'labirinto'; }
+
   tecla(k: string): boolean {
     if (!this.usando) return false;
     if (k === ' ') { this.jogo.p.robloxo.pular(); return true; }

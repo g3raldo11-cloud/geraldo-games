@@ -685,6 +685,8 @@ export class EventoStef implements Evento {
     }
   }
 
+  get prendeF(): boolean { return this.fase === 'jogos' && this.painel.usaLetras; }
+
   tecla(k: string): boolean {
     if (this.fase !== 'jogos') return false;
     // jogando: as teclas vão para o minijogo (até o Enter, para não abrir o chat)

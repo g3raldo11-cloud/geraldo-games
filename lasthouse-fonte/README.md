@@ -38,7 +38,8 @@ mundo no chat fala a verdade.
 | Q | toma o remédio (está na mesa do PC) |
 | Enter (no PC) | escreve no chat |
 | M | liga o microfone |
-| Botão direito | aproxima / sai do PC |
+| F | sai do PC (escrevendo no chat, segure o F); fora do PC, lanterna do celular |
+| Botão direito | aproxima a visão; no chat, para de escrever |
 | Esc | pausa |
 
 ## O que acontece na noite

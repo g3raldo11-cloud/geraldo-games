@@ -14,6 +14,7 @@ const CAM = { x: 16, y: 84, w: 720, h: 405 };
 const CHAT = { x: 750, y: 84, w: 514, h: 584 };
 const FONTE_CHAT = 22;
 const LINHA_CHAT = 28;
+const SEGURAR_F = 450; // ms de F apertado, no meio do texto, para sair do PC
 const UI = '"Segoe UI", Roboto, Arial, sans-serif';
 
 export type App = 'live' | 'lixeira' | 'notas' | 'robloxo' | 'clipes';
@@ -163,6 +164,9 @@ export class Computador {
   private amostra = document.createElement('canvas');
   private tAmostra = 0;
   aoAbrir: ((oque: string) => void) | null = null;
+  // escrevendo no chat o F é letra: segurar o F é que sai do PC (devolve true se saiu)
+  aoSegurarF: (() => boolean) | null = null;
+  private esperaF = 0;
   microfone: '' | 'ouvindo' | 'parado' = '';
   dicaAtual = '';
   // janela por cima de tudo (os minijogos da Stef): recebe os cliques e o mouse
@@ -226,11 +230,18 @@ export class Computador {
     this.input.addEventListener('input', () => { this.textoDigitado = this.input.value; this.sujo = true; });
     this.input.addEventListener('keydown', (e) => {
       e.stopPropagation();
+      const ehF = /^f$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey;
+      if (ehF && e.repeat) { e.preventDefault(); return; } // segurando: não enche o texto de "f"
+      window.clearTimeout(this.esperaF);
       if (e.key === 'Enter') { this.enviar(); }
       else if (e.key === 'Escape') { this.pararDeDigitar(); }
+      else if (ehF) this.contarF();
     });
-    this.input.addEventListener('keyup', (e) => e.stopPropagation());
-    this.input.addEventListener('blur', () => { this.digitando = false; this.sujo = true; });
+    this.input.addEventListener('keyup', (e) => {
+      e.stopPropagation();
+      if (/^f$/i.test(e.key)) window.clearTimeout(this.esperaF);
+    });
+    this.input.addEventListener('blur', () => { window.clearTimeout(this.esperaF); this.digitando = false; this.sujo = true; });
     chat.ouvir(() => { this.sujo = true; });
   }
 
@@ -274,6 +285,17 @@ export class Computador {
     this.digitando = false;
     this.input.blur();
     this.sujo = true;
+  }
+
+  // o F ficou apertado: sai do PC e o texto volta a ser o de antes desse F
+  private contarF(): void {
+    const antes = this.input.value;
+    this.esperaF = window.setTimeout(() => {
+      if (!this.aoSegurarF?.()) return;
+      this.input.value = antes;
+      this.textoDigitado = antes;
+      this.sujo = true;
+    }, SEGURAR_F);
   }
 
   focarDM(): void {

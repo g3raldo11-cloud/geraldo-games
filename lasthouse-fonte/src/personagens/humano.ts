@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { carregarGLB, textura, texturaCanvas } from '../mundo/recursos';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { textura, texturaCanvas } from '../mundo/recursos';
 import { Aleatorio } from '../util';
 
 // Personagem humano (MakeHuman/MPFB): materiais realistas (pele com espalhamento de luz),
@@ -107,13 +108,16 @@ export interface OpcoesHumano {
   camada?: number; // layer de renderização (Pablo = 1: só webcam e sombras)
   escala?: number;
   rugosidadePele?: number;
+  leve?: boolean; // pele e olhos sem as camadas de brilho (quem só aparece pequeno, na webcam)
 }
 
 type Expr = Record<string, number>;
 
+// O personagem existe desde o começo, sem corpo e escondido; o modelo entra quando o arquivo chega.
 export class Humano {
   raiz = new THREE.Group();
-  modelo!: THREE.Object3D;
+  modelo: THREE.Object3D | null = null;
+  private aoChegar: (() => void)[] = [];
   ossos = new Map<string, THREE.Bone>();
   private repouso = new Map<THREE.Bone, THREE.Quaternion>();
   malhas: THREE.Mesh[] = [];
@@ -129,58 +133,74 @@ export class Humano {
   // eixos da cabeça no espaço local do osso (frente do rosto e topo), medidos na pose de repouso
   private eixosCabeca: { frente: THREE.Vector3; cima: THREE.Vector3 } | null = null;
 
-  static async carregar(arquivo: string, op: OpcoesHumano = {}): Promise<Humano> {
-    const h = new Humano();
-    const gltf = await carregarGLB(arquivo);
-    h.modelo = gltf.scene;
-    h.raiz.add(h.modelo);
-    if (op.escala) h.modelo.scale.setScalar(op.escala);
-    h.modelo.traverse((o) => {
+  constructor(private op: OpcoesHumano = {}) {}
+
+  // faz agora ou assim que o corpo chegar (o que depende dos ossos e das malhas)
+  quandoPronto(f: () => void): void { if (this.modelo) f(); else this.aoChegar.push(f); }
+
+  receber(gltf: GLTF): void {
+    const op = this.op, r = this.raiz;
+    // Aqui tudo é medido em repouso, com ele reto e na origem. Quando o corpo chega no meio do jogo, a raiz já
+    // pode estar em outro lugar e virada (o Bennet atrás da cadeira): sai de lá para medir e volta no fim.
+    const onde = { p: r.position.clone(), q: r.quaternion.clone(), e: r.scale.clone() };
+    r.position.set(0, 0, 0);
+    r.quaternion.identity();
+    r.scale.set(1, 1, 1);
+    this.modelo = gltf.scene;
+    this.raiz.add(this.modelo);
+    if (op.escala) this.modelo.scale.setScalar(op.escala);
+    this.modelo.traverse((o) => {
       const b = o as THREE.Bone;
       if (b.isBone) {
         // o GLTFLoader tira o ponto do nome ("upperarm01.L" vira "upperarm01L"); guarda os dois
-        h.ossos.set(b.name, b);
+        this.ossos.set(b.name, b);
         const original = b.userData.name as string | undefined;
-        if (original && original !== b.name) h.ossos.set(original, b);
-        h.repouso.set(b, b.quaternion.clone());
+        if (original && original !== b.name) this.ossos.set(original, b);
+        this.repouso.set(b, b.quaternion.clone());
       }
       const m = o as THREE.Mesh;
       if (m.isMesh) {
-        h.malhas.push(m);
+        this.malhas.push(m);
         m.frustumCulled = false;
         m.castShadow = true;
         m.receiveShadow = true;
         if (m.morphTargetDictionary && Object.keys(m.morphTargetDictionary).length) {
-          h.morfos.push({ malha: m, dic: m.morphTargetDictionary });
+          this.morfos.push({ malha: m, dic: m.morphTargetDictionary });
         }
-        h.ajustarMaterial(m, op);
+        this.ajustarMaterial(m, op);
       }
     });
-    if (op.camada !== undefined) h.definirCamada(op.camada);
-    h.raiz.updateMatrixWorld(true);
-    const cab = h.ossos.get('head');
+    if (op.camada !== undefined) this.definirCamada(op.camada);
+    this.raiz.updateMatrixWorld(true);
+    const cab = this.ossos.get('head');
     if (cab) {
       const qi = cab.getWorldQuaternion(new THREE.Quaternion()).invert();
-      h.eixosCabeca = { frente: new THREE.Vector3(0, 0, 1).applyQuaternion(qi), cima: new THREE.Vector3(0, 1, 0).applyQuaternion(qi) };
+      this.eixosCabeca = { frente: new THREE.Vector3(0, 0, 1).applyQuaternion(qi), cima: new THREE.Vector3(0, 1, 0).applyQuaternion(qi) };
     }
     // os ossos dos olhos apontam para a frente? (então dá para mirar o olhar)
-    const olho = h.ossos.get('eye.L');
+    const olho = this.ossos.get('eye.L');
     if (olho) {
       const d = _va.copy(Y).applyQuaternion(olho.getWorldQuaternion(_qa));
-      h.olhosApontam = d.z > 0.6;
+      this.olhosApontam = d.z > 0.6;
     }
-    return h;
+    for (const f of this.aoChegar) f();
+    this.aoChegar = [];
+    r.position.copy(onde.p);
+    r.quaternion.copy(onde.q);
+    r.scale.copy(onde.e);
+    r.updateMatrixWorld(true);
   }
 
   private ajustarMaterial(m: THREE.Mesh, op: OpcoesHumano): void {
     const orig = m.material as THREE.MeshStandardMaterial;
     const nome = m.name.toLowerCase();
+    const completa = peleCompleta && !op.leve;
     if (nome.startsWith('corpo')) {
       const base = {
         map: orig.map, color: op.tinge ?? new THREE.Color(1, 1, 1), roughness: op.rugosidadePele ?? 0.52, metalness: 0,
         normalMap: texturaPoros(), normalScale: new THREE.Vector2(0.22, 0.22),
       };
-      const p = peleCompleta
+      const p = completa
         ? new THREE.MeshPhysicalMaterial({ ...base, sheen: 0.35, sheenColor: new THREE.Color(0.32, 0.12, 0.08), sheenRoughness: 0.55, clearcoat: 0.06, clearcoatRoughness: 0.45 })
         : new THREE.MeshStandardMaterial(base);
       aplicarSSS(p, new THREE.Vector3(0.45, 0.2, 0.12));
@@ -188,8 +208,9 @@ export class Humano {
       m.material = p;
     } else if (nome.startsWith('olhos')) {
       const escuro = !orig.map;
-      const olho = { map: orig.map, color: escuro ? orig.color : new THREE.Color(1, 1, 1), roughness: escuro ? 0.3 : 0.12, alphaTest: escuro ? 0 : 0.5, transparent: false };
-      m.material = peleCompleta ? new THREE.MeshPhysicalMaterial({ ...olho, clearcoat: 1, clearcoatRoughness: 0.03 }) : new THREE.MeshStandardMaterial({ ...olho, roughness: escuro ? 0.3 : 0.06 });
+      const olho = { map: orig.map, color: escuro ? orig.color : new THREE.Color(1, 1, 1), roughness: escuro ? 0.3 : 0.12, alphaTest: 0.5, transparent: false };
+      m.castShadow = false; // ficam dentro da cabeça
+      m.material = completa ? new THREE.MeshPhysicalMaterial({ ...olho, clearcoat: 1, clearcoatRoughness: 0.03 }) : new THREE.MeshStandardMaterial({ ...olho, roughness: escuro ? 0.3 : 0.06 });
     } else if (nome.startsWith('cabelo')) {
       m.material = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x8a8480, roughness: 0.46, side: THREE.DoubleSide });
       m.castShadow = true;
@@ -201,6 +222,7 @@ export class Humano {
       if (nome.startsWith('sobrancelhas')) orig.opacity = 0.62;
       orig.transparent = true;
       orig.depthWrite = false;
+      orig.forceSinglePass = true;
       m.castShadow = false;
     } else if (nome.startsWith('boca')) {
       // bolso da boca, gengiva, dentes e língua numa malha só
@@ -213,6 +235,8 @@ export class Humano {
       m.castShadow = false;
     } else {
       orig.side = THREE.FrontSide;
+      // roupa não tem furo na imagem: isto só faz ela usar o mesmo shader dos olhos
+      if (!orig.transparent) orig.alphaTest = 0.5;
       if (orig.roughness < 0.3 && !orig.metalness) orig.roughness = 0.3;
     }
   }
@@ -428,4 +452,15 @@ export const POSE_EM_PE: Pose = espelhar([
 
 export function aplicarPose(h: Humano, p: Pose): void {
   for (const [n, x, y, z] of p) h.apontar(n, x, y, z);
+}
+
+// altura do tornozelo com o personagem em pé na origem (para apoiar os pés no chão)
+export function alturaTornozelo(h: Humano): number {
+  h.raiz.position.set(0, 0, 0);
+  h.resetarPose();
+  aplicarPose(h, POSE_EM_PE);
+  h.raiz.updateMatrixWorld(true);
+  const y = Math.min(h.posOsso('foot.L').y, h.posOsso('foot.R').y);
+  h.resetarPose();
+  return y;
 }

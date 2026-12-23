@@ -5,7 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LAST HOUSE ONLINE</title>
 <meta name="claude:search" content="Jogo de terror em primeira pessoa no navegador: você é um streamer que passa a noite inteira fazendo live no quarto, das 21:30 às 6:00, de olho na webcam e no chat. Quarto escuro iluminado pela tela do PC, com uma criatura alta de sorriso cheio de dentes que aparece na janela, no canto e puxa a sua cadeira. Jogo de sobreviver à noite, com sustos e chat que responde.">
-  <script type="module" crossorigin src="./assets/index-ClIpgMYF.js"></script>
+<script>
+// Página antiga guardada no navegador logo depois de uma atualização: ela pede um arquivo que já saiu do site.
+// Em vez de ficar parado em "carregando...", pega a página nova (até 2 vezes) e, se não der, avisa.
+addEventListener('error', function (e) {
+  var t = e.target, n = 9;
+  if (!t || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
+  try { n = +(sessionStorage.lho_recarregou || 0); sessionStorage.lho_recarregou = n + 1; } catch (_) { /* sem memória: só avisa */ }
+  if (n === 0) location.reload();
+  else if (n === 1 && /^http/.test(location.protocol)) { var u = new URL(location.href); u.searchParams.set('v', Date.now()); location.replace(u.href); }
+  else addEventListener('load', function () { document.getElementById('carregando-texto').textContent = 'Não deu para baixar o jogo. Confira a internet e aperte F5.'; });
+}, true);
+</script>
+  <script type="module" crossorigin src="./assets/index-Cvt452kg.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-CI1zgtIT.css">
 </head>
 <body>

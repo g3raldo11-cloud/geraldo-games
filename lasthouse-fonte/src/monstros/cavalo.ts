@@ -14,7 +14,6 @@ export class Cavalo {
   // empurrão do jogador (afunda e treme) e quanto ele se debate
   empurrao = 0;
   agitacao = 0;
-  private corpo: THREE.Object3D;
   private boca = new THREE.Vector3();
   private olhar = new THREE.Vector3();
   private rosto = new THREE.Vector3(); // ponto entre os olhos, no espaço da raiz
@@ -23,13 +22,14 @@ export class Cavalo {
   private v = new THREE.Vector3();
   private q = new THREE.Quaternion();
 
-  constructor(gltf: GLTF) {
-    this.corpo = gltf.scene;
+  constructor() { this.raiz.visible = false; }
+
+  receber(gltf: GLTF): void {
+    const corpo = gltf.scene;
     // o modelo vem com o focinho para -Z: meia volta
-    this.corpo.rotation.y = Math.PI;
-    this.raiz.add(this.corpo);
-    this.raiz.visible = false;
-    this.corpo.traverse((o) => {
+    corpo.rotation.y = Math.PI;
+    this.raiz.add(corpo);
+    corpo.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.isMesh) return;
       m.castShadow = true;
@@ -42,8 +42,14 @@ export class Cavalo {
       mat.envMapIntensity = 0.7;
       mat.side = THREE.DoubleSide;
     });
+    // medido com ele na origem, onde quer que o jogo já o tenha posto
+    const p = this.raiz.position.clone(), q = this.raiz.quaternion.clone();
+    this.raiz.position.set(0, 0, 0);
+    this.raiz.quaternion.identity();
     this.raiz.updateMatrixWorld(true);
-    const caixa = new THREE.Box3().setFromObject(this.corpo);
+    const caixa = new THREE.Box3().setFromObject(corpo);
+    this.raiz.position.copy(p);
+    this.raiz.quaternion.copy(q);
     this.altura = caixa.max.y - caixa.min.y;
     // olhos: perto do alto da cabeça, um terço do caminho da nuca até o focinho
     this.rosto.set(0, caixa.min.y + this.altura * 0.87, caixa.max.z - 0.41);

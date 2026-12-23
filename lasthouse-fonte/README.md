@@ -89,6 +89,21 @@ npm run dev
 
 O `npm run build` gera o site na pasta `../lasthouse`.
 
+## Como o jogo carrega
+
+O jogo abre com uns 3,5 MB: o código, a versão pequena de todas as texturas (`assets/mini.bin`), a mesa do PC,
+o Pablo e as primeiras falas. O resto (móveis, texturas grandes, vozes e monstros) chega com o jogo já aberto,
+na ordem em que a noite precisa, uma coisa por vez.
+
+- Um monstro só entra em cena depois que o corpo dele chegou. Às 6:00 o relógio espera até 60 segundos por quem falta.
+- Arquivo que falha é pedido de novo; se não existir, o jogo segue sem ele e avisa no console.
+- A ordem é a do `NIVEL`, em `src/mundo/recursos.ts` (junto com a fila de downloads); `src/mundo/chegadas.ts` põe cada coisa em cena.
+- **Mudou alguma imagem de `public/assets/texturas`?** Gere o `mini.bin` de novo (precisa do Python com Pillow):
+
+```bash
+python3 ferramentas/miniaturas.py
+```
+
 ## Créditos
 
 - Móveis e objetos 3D: Poly Haven (CC0). Texturas: ambientCG (CC0).

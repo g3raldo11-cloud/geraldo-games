@@ -132,7 +132,11 @@ export class Bennet {
     h.raiz.parent?.add(this.luz);
     h.raiz.visible = false;
     h.piscar = false;
-    h.raiz.traverse((o) => { o.frustumCulled = false; });
+    // olhos: buracos pretos. Metal preto não reflete nada, nem com a luz do susto em cima
+    h.quandoPronto(() => {
+      const preto = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, metalness: 1, alphaTest: 0.5 });
+      for (const m of h.malhas) if (m.name.startsWith('olhos')) m.material = preto;
+    });
   }
 
   get visivel(): boolean { return this.h.raiz.visible; }

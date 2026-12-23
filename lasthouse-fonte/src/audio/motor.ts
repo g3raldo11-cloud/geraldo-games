@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GERADORES } from './sintese';
 import Oficina from './oficina.worker?worker&inline';
-import { ASSETS } from '../config';
+import { NIVEL, baixar } from '../mundo/recursos';
 
 // Motor de áudio: barramentos -> volume geral -> compressor limitador -> corte suave -> saída.
 // O limitador garante que nenhum som (nem o susto "estourado") passe do teto seguro.
@@ -40,6 +40,9 @@ export const VOZES = ['p_abertura', 'p_remedio_hoje', 'p_fala_comigo', 'p_ta_vin
   'p_respiracao', 'g_demorou', 'g_minha_vez', 'p_doutora_nao', 's_doutora', 's_abre', 's_amigos', 's_fica', 'p_nao_olha_stef',
   'p_banheiro', 'p_cavalo', 'p_nao_atende', 'p_robloxo', 'd_vamos', 'p_clipe', 'p_pc_explode',
   'p_gravacao', 'p_ja_fui', 'p_encerrar', 'b_sem_mim'] as const;
+
+// o que o Pablo pode falar logo no começo da noite vem antes de o jogo abrir; as outras vozes, depois
+const PRIMEIRAS: string[] = ['p_abertura', 'p_quem_chegou', 'p_remedio_hoje', 'p_ja_tomei', 'p_tomei', 'p_fala_comigo'];
 
 export class MotorAudio {
   ctx!: AudioContext;
@@ -86,16 +89,16 @@ export class MotorAudio {
     this.analisador.fftSize = 512;
     this.analisador.connect(this.bus.vozes);
 
-    await Promise.all([this.sintetizar(c.sampleRate), ...VOZES.map(async (v) => {
-      try {
-        const r = await fetch(`${ASSETS}voz/${v}.mp3`);
-        this.buffers.set(v, await c.decodeAudioData(await r.arrayBuffer()));
-      } catch (e) {
-        console.warn('voz não carregou', v, e);
-      }
-    })]);
+    await Promise.all([this.sintetizar(c.sampleRate), ...PRIMEIRAS.map((v) => this.baixarVoz(v, NIVEL.abrir).catch((e: unknown) => console.warn('voz não carregou', v, e)))]);
     this.iniciado = true;
   }
+
+  private async baixarVoz(v: string, nivel: number): Promise<void> {
+    this.buffers.set(v, await this.ctx.decodeAudioData(await baixar(`voz/${v}.mp3`, nivel)));
+  }
+
+  // uma promessa por voz que falta
+  outrasVozes(): Promise<void>[] { return VOZES.filter((v) => !PRIMEIRAS.includes(v)).map((v) => this.baixarVoz(v, NIVEL.vozes)); }
 
   private sintetizar(sr: number): Promise<void> {
     const falta = new Set(Object.keys(GERADORES));

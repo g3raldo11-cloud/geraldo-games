@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SALA, MESA_X, CADEIRA_POS, TELA, WEBCAM_POS, JANELA, PORTA } from '../config';
-import { carregarGLB, materialPBR, caixaUV, escalarUV, sombras, embrulhar, texturaCanvas } from './recursos';
+import { NIVEL, encomendar, materialPBR, caixaUV, escalarUV, sombras, texturaCanvas, type Encomenda } from './recursos';
 import { Interacoes } from './interacao';
 import { montarFantasia } from './fantasia';
 
@@ -24,8 +24,9 @@ export interface Quarto {
   janelaVidro: THREE.Mesh;
   frascoRemedio: THREE.Object3D;
   ledWebcam: THREE.Mesh;
-  ventilador: THREE.Object3D | null;
+  ventilador: THREE.Object3D;
   pcLed: THREE.Mesh;
+  encomendas: Encomenda[]; // os modelos, que chegam depois
 }
 
 const BRANCO_TINTA = 0xd9d3c6;
@@ -63,11 +64,10 @@ export function pano(w: number, h: number, dobras: number, amp: number, mat: THR
   return m;
 }
 
-export const MODELOS_QUARTO = ['metal_office_desk', 'old_bed_frame', 'painted_wooden_nightstand', 'wooden_bookshelf_worn', 'ceiling_fan', 'wall_clock',
-    'alarm_clock_01', 'trashbag', 'potted_plant_02', 'plastic_crate_01', 'cardboard_box_01', 'desk_lamp_arm_01', 'standing_picture_frame_01',
-    'hanging_picture_frame_02', 'throw_pillows_01', 'book_encyclopedia_set_01', 'boombox', 'Camera_01', 'office_notepads', 'stationery_supplies'];
+// o que se vê assim que a noite começa, sentado no PC: vem antes de o jogo abrir
+const NA_MESA = ['metal_office_desk', 'desk_lamp_arm_01', 'standing_picture_frame_01', 'office_notepads', 'stationery_supplies', 'wall_clock'];
 
-export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
+export function montarQuarto(cena: THREE.Scene): Quarto {
   const grupo = new THREE.Group();
   grupo.name = 'quarto';
   cena.add(grupo);
@@ -226,25 +226,21 @@ export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
     grupo.add(t);
   }
 
-  // ---------- carregar modelos ----------
-  const nomes = MODELOS_QUARTO;
-  const glbs = await Promise.all(nomes.map((n) => carregarGLB(`modelos/${n}.glb`).catch(() => null)));
-  const M: Record<string, THREE.Group> = {};
-  nomes.forEach((n, i) => {
-    const g = glbs[i];
-    if (!g) return;
-    const { grupo: emb } = embrulhar(g.scene);
-    sombras(emb);
-    M[n] = emb;
-  });
-  const por = (n: string, x: number, y: number, z: number, ry = 0, s = 1): THREE.Group | null => {
-    const o = M[n];
-    if (!o) return null;
+  // ---------- modelos: cada um já tem o lugar certo, vazio até o arquivo chegar ----------
+  const encomendas: Encomenda[] = [];
+  const por = (n: string, x: number, y: number, z: number, ry = 0, s = 1, aoMontar?: (o: THREE.Object3D) => void): THREE.Group => {
+    const mesa = NA_MESA.includes(n);
+    const o = encomendar(encomendas, grupo, n, mesa ? 'mesa' : 'quarto', mesa ? NIVEL.abrir : NIVEL.quarto, null, 'h', aoMontar);
     o.position.set(x, y, z);
     o.rotation.y = ry;
     o.scale.setScalar(s);
-    grupo.add(o);
     return o;
+  };
+  // relógio de parede (acima da mesa) e despertador
+  const relogios: Ponteiros[] = [];
+  const pegarPonteiros = (raiz: THREE.Object3D, nh: string, nm: string, ns: string): void => {
+    const h = raiz.getObjectByName(nh) ?? null, m = raiz.getObjectByName(nm) ?? null, s = raiz.getObjectByName(ns) ?? null;
+    relogios.push({ hora: h, minuto: m, segundo: s, q0: [h, m, s].map((o) => (o ? o.quaternion.clone() : new THREE.Quaternion())), eixo: new THREE.Vector3(0, 0, 1) });
   };
 
   // ---------- mesa do PC ----------
@@ -252,7 +248,7 @@ export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
   const mesa = por('metal_office_desk', MESA_X, 0, mesaZ, 0);
   const tampo = 0.787;
   colisores.push(new THREE.Box3(new THREE.Vector3(MESA_X - 1.0, 0, SALA.z0), new THREE.Vector3(MESA_X + 1.0, tampo, mesaZ + 0.48)));
-  if (mesa) bloqueadores.push(mesa);
+  bloqueadores.push(mesa);
 
   // monitor
   const monitor = new THREE.Group();
@@ -372,7 +368,7 @@ export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
     c.fillStyle = '#a02020'; c.font = 'bold 12px sans-serif'; c.fillText('uso contínuo', 10, 116);
   });
   const corpoFrasco = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.075, 24, 1, true),
-    new THREE.MeshPhysicalMaterial({ color: 0xb05a12, roughness: 0.25, transmission: 0, transparent: true, opacity: 0.85 }));
+    new THREE.MeshStandardMaterial({ color: 0xb05a12, roughness: 0.25, transparent: true, opacity: 0.85 }));
   corpoFrasco.position.y = 0.0375;
   const rot = new THREE.Mesh(new THREE.CylinderGeometry(0.0225, 0.0225, 0.045, 24, 1, true, -1.2, 2.4),
     new THREE.MeshStandardMaterial({ map: rotulo, roughness: 0.8 }));
@@ -383,7 +379,7 @@ export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
   frasco.rotation.y = -0.4;
   sombras(frasco);
   const copo = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.028, 0.105, 24, 1, true), new THREE.MeshStandardMaterial({
-    color: 0xcfe6ef, roughness: 0.05, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false,
+    color: 0xcfe6ef, roughness: 0.05, transparent: true, opacity: 0.32, depthWrite: false,
   }));
   copo.position.set(MESA_X + 0.72, tampo + 0.0525, mesaZ + 0.18);
   grupo.add(copo);
@@ -396,8 +392,7 @@ export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
   // luminária de braço (apagada), porta-retrato, blocos, material de escritório
   por('desk_lamp_arm_01', MESA_X - 0.78, tampo, mesaZ - 0.2, 0.6);
   por('standing_picture_frame_01', MESA_X - 0.6, tampo, mesaZ - 0.05, -0.5 + Math.PI / 2);
-  const blocos = por('office_notepads', MESA_X + 0.55, tampo, mesaZ - 0.12, 0.2, 0.45);
-  if (blocos) blocos.position.y = tampo;
+  por('office_notepads', MESA_X + 0.55, tampo, mesaZ - 0.12, 0.2, 0.45);
   por('stationery_supplies', MESA_X - 0.6, tampo + 0.074, mesaZ + 0.18, 0.3);
   // papel colado na parede: horário da live
   const papel = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.297), new THREE.MeshStandardMaterial({
@@ -476,7 +471,7 @@ export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
   const camaX = SALA.x1 - 0.48, camaZ = SALA.z0 + 1.02;
   const cama = por('old_bed_frame', camaX, 0, camaZ, Math.PI);
   colisores.push(new THREE.Box3(new THREE.Vector3(camaX - 0.47, 0, camaZ - 1.02), new THREE.Vector3(SALA.x1, 0.6, camaZ + 1.02)));
-  if (cama) bloqueadores.push(cama);
+  bloqueadores.push(cama);
   const colchao = caixaArred(0.84, 0.2, 1.86, 0.06, mLencol);
   colchao.position.set(camaX, 0.47, camaZ + 0.02);
   grupo.add(colchao);
@@ -501,7 +496,7 @@ export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
   por('painted_wooden_nightstand', crX, 0, crZ, 0);
   colisores.push(new THREE.Box3(new THREE.Vector3(crX - 0.26, 0, SALA.z0), new THREE.Vector3(crX + 0.26, 0.62, crZ + 0.26)));
   const topoCriado = 0.616;
-  por('alarm_clock_01', crX + 0.14, topoCriado, crZ + 0.05, -0.5);
+  por('alarm_clock_01', crX + 0.14, topoCriado, crZ + 0.05, -0.5, 1, (o) => pegarPonteiros(o, 'houd_hand', 'minute_hand', 'second_hand'));
   // abajur
   const abajur = new THREE.Group();
   abajur.position.set(crX - 0.08, topoCriado, crZ - 0.02);
@@ -509,7 +504,7 @@ export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
   const perfil: THREE.Vector2[] = [];
   const pts = [[0, 0], [0.07, 0], [0.075, 0.012], [0.06, 0.03], [0.07, 0.08], [0.082, 0.14], [0.07, 0.2], [0.04, 0.24], [0.016, 0.26], [0.014, 0.33], [0.0, 0.33]];
   for (const [x, y] of pts) perfil.push(new THREE.Vector2(x, y));
-  const pe = new THREE.Mesh(new THREE.LatheGeometry(perfil, 32), new THREE.MeshPhysicalMaterial({ color: 0x5d6b5a, roughness: 0.25, clearcoat: 0.8, clearcoatRoughness: 0.15 }));
+  const pe = new THREE.Mesh(new THREE.LatheGeometry(perfil, 32), new THREE.MeshStandardMaterial({ color: 0x5d6b5a, roughness: 0.2 }));
   pe.castShadow = true;
   abajur.add(pe);
   const cupula = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.16, 0.2, 40, 1, true), mCupula);
@@ -531,7 +526,7 @@ export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
   const estX = -0.6, estZ = SALA.z1 - 0.3;
   const estante = por('wooden_bookshelf_worn', estX, 0, estZ, Math.PI);
   colisores.push(new THREE.Box3(new THREE.Vector3(estX - 0.7, 0, estZ - 0.3), new THREE.Vector3(estX + 0.7, 2.06, SALA.z1)));
-  if (estante) bloqueadores.push(estante);
+  bloqueadores.push(estante);
   por('book_encyclopedia_set_01', estX - 0.5, 0.96, estZ - 0.03, Math.PI);
   por('boombox', estX + 0.3, 1.42, estZ - 0.02, Math.PI, 0.7);
   por('Camera_01', estX - 0.25, 1.42, estZ - 0.05, Math.PI + 0.4);
@@ -542,11 +537,9 @@ export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
   colisores.push(new THREE.Box3(new THREE.Vector3(SALA.x1 - 0.5, 0, SALA.z1 - 0.5), new THREE.Vector3(SALA.x1, 0.85, SALA.z1)));
   por('trashbag', -1.62, 0, -0.55, 0.7, 0.8);
   colisores.push(new THREE.Box3(new THREE.Vector3(-1.85, 0, -0.75), new THREE.Vector3(-1.4, 0.5, -0.35)));
-  const ventilador = por('ceiling_fan', 0, SALA.altura, 0.15, 0);
-  if (ventilador) ventilador.position.y = SALA.altura - 0.52;
+  const ventilador = por('ceiling_fan', 0, SALA.altura - 0.52, 0.15);
   // quadro na parede da cama
-  const quadro = por('hanging_picture_frame_02', SALA.x1 - 0.02, 1.62, camaZ, -Math.PI / 2);
-  if (quadro) quadro.position.y = 1.4;
+  por('hanging_picture_frame_02', SALA.x1 - 0.02, 1.4, camaZ, -Math.PI / 2);
 
   // tapete
   const tapete = new THREE.Mesh(escalarUV(new THREE.PlaneGeometry(2.1, 1.5), 2.1 / 1.4, 1.5 / 1.4), mTapete);
@@ -555,16 +548,7 @@ export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
   tapete.receiveShadow = true;
   grupo.add(tapete);
 
-  // relógio de parede (acima da mesa) e despertador
-  const relogios: Ponteiros[] = [];
-  const pegarPonteiros = (raiz: THREE.Object3D | null, nh: string, nm: string, ns: string, eixo: THREE.Vector3): void => {
-    if (!raiz) return;
-    const h = raiz.getObjectByName(nh) ?? null, m = raiz.getObjectByName(nm) ?? null, s = raiz.getObjectByName(ns) ?? null;
-    relogios.push({ hora: h, minuto: m, segundo: s, q0: [h, m, s].map((o) => (o ? o.quaternion.clone() : new THREE.Quaternion())), eixo });
-  };
-  const rp = por('wall_clock', MESA_X + 0.72, 0, SALA.z0 + 0.026, 0);
-  if (rp) { rp.position.y = 1.82; pegarPonteiros(rp, 'wall_clock_hours_hand', 'wall_clock_minute_hand', 'wall_clock_second_hand', new THREE.Vector3(0, 0, 1)); }
-  pegarPonteiros(M['alarm_clock_01'] ?? null, 'houd_hand', 'minute_hand', 'second_hand', new THREE.Vector3(0, 0, 1));
+  por('wall_clock', MESA_X + 0.72, 1.82, SALA.z0 + 0.026, 0, 1, (o) => pegarPonteiros(o, 'wall_clock_hours_hand', 'wall_clock_minute_hand', 'wall_clock_second_hand'));
 
   // ---------- guarda-roupa (canto noroeste) ----------
   const grX0 = SALA.x0, grX1 = SALA.x0 + 0.6, grZ0 = SALA.z0, grZ1 = SALA.z0 + 1.05, grH = 2.0;
@@ -629,7 +613,7 @@ export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
   grupo.updateMatrixWorld(true);
   return {
     grupo, colisores, interacoes, bloqueadores, tela, cadeira, assentoAltura, relogios, abajur: abj, guardaRoupa, porta,
-    janelaVidro: vidro, frascoRemedio: frasco, ledWebcam, ventilador, pcLed,
+    janelaVidro: vidro, frascoRemedio: frasco, ledWebcam, ventilador, pcLed, encomendas,
   };
 }
 

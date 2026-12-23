@@ -35,9 +35,8 @@ export class Pablo {
   cabecaBaixa = 0;
 
   constructor(public h: Humano) {
-    h.definirCamada(1);
     // a luz do monitor vem de frente e entra na boca dele: sem a sombra do lábio dá para ver a língua na webcam
-    for (const m of h.malhas) if (m.name.startsWith('boca')) m.receiveShadow = false;
+    h.quandoPronto(() => { for (const m of h.malhas) if (m.name.startsWith('boca')) m.receiveShadow = false; });
     h.expressao({ browInnerUp: 0.12, mouthFrownLeft: 0.1, mouthFrownRight: 0.1 }, true);
   }
 

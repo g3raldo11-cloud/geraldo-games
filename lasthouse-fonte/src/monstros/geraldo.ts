@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Humano, POSE_EM_PE, aplicarPose, type Pose } from '../personagens/humano';
+import { Humano, alturaTornozelo, POSE_EM_PE, aplicarPose, type Pose } from '../personagens/humano';
 import { colarNaCamera, corpoNoChao, pesNoChao, raizNaFrente } from '../personagens/susto';
 import type { PoseEscondido } from '../mundo/casa';
 import type { MotorAudio, Som } from '../audio/motor';
@@ -57,13 +57,7 @@ export class Geraldo {
 
   constructor(public h: Humano, private audio: MotorAudio) {
     h.raiz.visible = false;
-    h.raiz.traverse((o) => { o.frustumCulled = false; });
-    h.raiz.position.set(0, 0, 0);
-    h.resetarPose();
-    aplicarPose(h, POSE_EM_PE);
-    h.raiz.updateMatrixWorld(true);
-    this.tornozelo = Math.min(h.posOsso('foot.L').y, h.posOsso('foot.R').y);
-    h.resetarPose();
+    h.quandoPronto(() => { this.tornozelo = alturaTornozelo(h); });
   }
 
   adicionarLuz(cena: THREE.Scene): void { cena.add(this.luz); }

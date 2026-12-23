@@ -29,6 +29,7 @@ import type { Celular, Qte } from '../ui/celular';
 import type { Navegacao } from './navegacao';
 import type { Evento, Guardado } from '../eventos/evento';
 import type { Visao } from '../mundo/visao';
+import type { Chegadas } from '../mundo/chegadas';
 import { lerSalvo, guardarSalvo, apagarSalvo } from './salvo';
 import { EventoNeex } from '../eventos/neex';
 import { EventoGeraldo } from '../eventos/geraldo';
@@ -152,6 +153,7 @@ export interface Partes {
   audio: MotorAudio; hud: Hud; chatHud: ChatHud; voz: Voz; opcoes: Opcoes;
   casa: Casa; mundo: Mundo; nav: Navegacao; neex: Neex; geraldo: Geraldo; stef: Stef; lanterna: THREE.SpotLight;
   visao: Visao; cavalo: Cavalo; celular: Celular; qte: Qte; robloxo: Robloxo; dollzita: DollzitaCabeca; clipe: TelaClipe; explosao: ExplosaoPC;
+  chegadas: Chegadas;
 }
 
 export class Jogo {
@@ -162,6 +164,7 @@ export class Jogo {
   fim: 'nao' | 'derrota' | 'amanheceu' | 'secreto' = 'nao';
   private r = new Aleatorio(1);
   private semente = 1;
+  private esperaFim = 0; // segundos parado em 5:59 esperando arquivos
   private salvarHora = 0; // hora cheia esperando um momento calmo para ser guardada
   // remédio
   private remedioAte = -1;
@@ -311,6 +314,7 @@ export class Jogo {
     const { jogador, pablo, bennet, chat, pc, luzes, hud, quarto } = this.p;
     this.r = new Aleatorio(semente);
     this.semente = semente;
+    this.esperaFim = 0;
     this.salvarHora = 0;
     this.minuto = INICIO_MIN;
     this.t = 0;
@@ -489,7 +493,9 @@ export class Jogo {
     if (!opcoes.modoTeste || this.fim !== 'nao') return;
     const shift = jogador.tecla('shift');
     const porTecla: Record<string, string> = { '2': 'neex', '3': 'geraldo', '4': 'stef', '5': 'cavalo', '6': 'dollzita', '7': 'ripduck' };
-    if (k === '1') this.chamarBennet();
+    const quem = k === '1' ? 'bennet' : porTecla[k];
+    if (quem && !this.p.chegadas.chegou(quem)) hud.aviso(`Modo teste: ${quem} ainda está chegando`, 1.5);
+    else if (k === '1') this.chamarBennet();
     else if (porTecla[k]) {
       const ev = this.eventos.find((e) => e.nome === porTecla[k]);
       if (ev) { ev.forcar(shift); hud.aviso(`Modo teste: ${ev.nome}${shift ? ' (parte perigosa)' : ''}`, 1.5); }
@@ -566,11 +572,11 @@ export class Jogo {
     const f = this.filaFalas.shift();
     if (!f) return;
     const s = audio.tocar(f.id, { volume: 1, bus: 'vozes', analisar: true });
-    if (!s) return;
-    this.falando = s;
     this.ditas.add(f.id);
-    hud.legenda('Pablo', FALAS[f.id] ?? '', s.duracao);
+    hud.legenda('Pablo', FALAS[f.id] ?? '', s?.duracao ?? 2.5);
     if (this.fim === 'nao') this.p.chat.pabloFalou(f.id, FALAS[f.id] ?? '');
+    if (!s) return; // a voz ainda não chegou: fica só a legenda
+    this.falando = s;
     s.fonte.onended = () => { if (this.falando === s) this.falando = null; };
   }
 
@@ -585,7 +591,7 @@ export class Jogo {
 
   // ---------- diretor geral ----------
   podeAtacar(quem: string): boolean {
-    return this.fim === 'nao' && (this.ataqueAtivo === null || this.ataqueAtivo === quem) && (this.ataqueAtivo === quem || this.t >= this.respiroAte);
+    return this.fim === 'nao' && this.p.chegadas.chegou(quem) && (this.ataqueAtivo === null || this.ataqueAtivo === quem) && (this.ataqueAtivo === quem || this.t >= this.respiroAte);
   }
   travarAtaque(quem: string): void { this.ataqueAtivo = quem; }
   soltarAtaque(quem: string, respiro = 22): void {
@@ -1144,7 +1150,10 @@ export class Jogo {
       this.t += dt;
       if (this.fim === 'nao') {
         this.minuto = Math.min(FIM_MIN, this.minuto + (dt * this.velocidade) / SEG_POR_MIN);
-        if (this.minuto >= FIM_MIN) this.amanhecer();
+        if (this.minuto >= FIM_MIN) {
+          // o final usa os monstros: se a internet ainda está trazendo algum, o relógio espera um pouco em 5:59
+          if (!this.p.chegadas.completo && this.esperaFim < 60) { this.esperaFim += dt; this.minuto = FIM_MIN - 0.01; } else this.amanhecer();
+        }
       }
       // hora cheia
       const hora = Math.floor(this.minuto / 60);

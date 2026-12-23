@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { TELA, JANELA, SALA, ASSETS } from '../config';
+import { TELA, JANELA, SALA } from '../config';
 import type { PresetQualidade } from '../config';
 import type { Zona } from './casa';
 
@@ -142,11 +142,9 @@ export class Luzes {
 
   // Reflexos do quarto (a tela acesa, a janela azulada, o abajur), já prontos num arquivo: calcular
   // na hora levava boa parte do carregamento. Se o arquivo faltar, calcula como antes.
-  async criarAmbiente(renderer: THREE.WebGLRenderer): Promise<THREE.Texture> {
+  async criarAmbiente(renderer: THREE.WebGLRenderer, arquivo: Promise<ArrayBuffer>): Promise<THREE.Texture> {
     try {
-      const r = await fetch(`${ASSETS}ambiente.bin`);
-      if (!r.ok || !r.body) throw new Error(String(r.status));
-      const cru = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      const cru = await new Response(new Blob([await arquivo]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
       const LADO = 256, NIVEIS = 6;
       const t = new THREE.CubeTexture();
       const niveis: THREE.DataTexture[][] = [];

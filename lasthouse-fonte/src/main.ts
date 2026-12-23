@@ -1,11 +1,13 @@
 import * as THREE from 'three';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { carregarOpcoes, salvarOpcoes, qualidadeAutomatica, rebaixarAutomatica, PRESETS, type Opcoes, type EscolhaQualidade } from './config';
 import { Renderizador } from './render/renderizador';
-import { gerenciador, definirAnisotropia, carregarGLB, baixarAntes, arquivosProntos } from './mundo/recursos';
-import { montarQuarto, MODELOS_QUARTO } from './mundo/quarto';
+import { NIVEL, abertura, abrirGLB, abrirMiniaturas, baixar, decodificar, definirAnisotropia, engrandecer, igualar, pegarGrandes, type Encomenda, type Imagem, type TexturaGrande } from './mundo/recursos';
+import { Chegadas } from './mundo/chegadas';
+import { montarQuarto } from './mundo/quarto';
 import { Luzes } from './mundo/luzes';
 import { montarFora, enfeitarFloresta, alturaTerreno } from './mundo/fora';
-import { montarCasa, zonaDe, MODELOS_CASA, type Zona } from './mundo/casa';
+import { montarCasa, zonaDe, type Zona } from './mundo/casa';
 import { Visao } from './mundo/visao';
 import { Navegacao } from './jogo/navegacao';
 import { Neex } from './monstros/neex';
@@ -118,6 +120,11 @@ function ligarTelas(opcoes: Opcoes, menu: Menu, audio: MotorAudio): void {
   });
 }
 
+// quanto pesa o que o jogo baixa antes de abrir (para a barra)
+const BYTES_ABRIR = 3_430_000;
+// texturas que não aparecem no quarto
+const SO_NA_CASA = /Tiles|WoodSiding|Ground|Leaves|Bark/;
+
 let menuAberto: Menu | null = null;
 
 async function principal(): Promise<void> {
@@ -135,22 +142,18 @@ async function principal(): Promise<void> {
   const audio = new MotorAudio();
   ligarTelas(opcoes, menu, audio);
 
-  // a barra anda com os arquivos (até 60%), a montagem dos shaders (até 92%) e o aquecimento
-  let etapa = 'carregando a casa...';
-  const ARQUIVOS = 118;
-  gerenciador.onProgress = (_url, feitos, total) => menu.progresso(etapa, 0.6 * (feitos / Math.max(total, ARQUIVOS)));
+  // O jogo abre com o mínimo: a versão pequena de todas as texturas, a mesa do PC e o Pablo (uns 3 MB).
+  // O resto chega depois, com o menu já valendo. A barra anda com esses arquivos (até 45%), a montagem
+  // dos shaders (até 95%) e os primeiros quadros.
+  let texto = 'arrumando o quarto...', fracMontar = 0;
+  const andar = (): void => menu.progresso(texto, 0.45 * Math.min(1, abertura.bytes / BYTES_ABRIR) + 0.5 * fracMontar);
+  abertura.aoAndar = andar;
+  const miniaturas = abrirMiniaturas(baixar('mini.bin', NIVEL.abrir));
+  const reflexos = baixar('ambiente.bin', NIVEL.abrir);
+  const corpoPablo = baixar('personagens/pablo.glb', NIVEL.abrir);
   void audio.iniciar(opcoes.volume);
-  // todos os arquivos começam a baixar já, juntos (antes era um grupo esperando o outro)
-  baixarAntes([...new Set([...MODELOS_QUARTO, ...MODELOS_CASA, 'fern_02', 'dead_tree_trunk'])].map((n) => `modelos/${n}.glb`));
-  const personagens = Promise.all([
-    Humano.carregar('personagens/pablo.glb', { camada: 1 }),
-    Humano.carregar('personagens/bennet.glb', { camada: 0, rugosidadePele: 0.62 }),
-    Humano.carregar('personagens/neex.glb', { camada: 0 }),
-    Humano.carregar('personagens/geraldo.glb', { camada: 0 }),
-    Humano.carregar('personagens/stef.glb', { camada: 0, tinge: new THREE.Color(0.93, 0.93, 0.96) }),
-    carregarGLB('personagens/cavalo.glb'),
-  ]);
-  personagens.catch(() => { /* o erro aparece no await lá embaixo */ });
+  // o erro de cada um aparece no await lá embaixo
+  for (const x of [miniaturas, reflexos, corpoPablo]) x.catch(() => { /* tratado depois */ });
 
   const cena = new THREE.Scene();
   cena.background = new THREE.Color(0x020306);
@@ -162,19 +165,25 @@ async function principal(): Promise<void> {
   ajustarCamera();
   window.addEventListener('redimensionou', ajustarCamera);
 
-  const quarto = await montarQuarto(cena);
+  // a casa inteira é montada na hora, com as texturas pequenas; os móveis entram conforme chegam
+  await miniaturas;
+  const quarto = montarQuarto(cena);
+  // se um enfeite da mesa não vier, o jogo abre sem ele
+  const naMesa = Promise.all(quarto.encomendas.filter((e) => e.nivel === NIVEL.abrir).map(async (e) => {
+    try { return { e, g: await abrirGLB(await baixar(e.arquivo, e.nivel)) }; } catch (x) { console.warn('não chegou:', x); return null; }
+  }));
   const luzes = new Luzes(cena, preset, quarto.abajur.posLuz);
   luzes.ligarMateriaisAbajur(quarto.abajur.cupula, quarto.abajur.lampada);
-  cena.environment = await luzes.criarAmbiente(rend.renderer);
   const fora = montarFora(cena, preset.arvores);
   const poeira = new Poeira(cena, preset.poeira, quarto.abajur.posLuz);
   // o resto da casa (corredor, banheiro, sala, telhado) e a floresta da fuga
   const mundo = jogador.mundo;
   mundo.chao = (x, z) => (zonaDe(x, z) === 'fora' ? Math.max(0, alturaTerreno(x, z)) : 0);
   mundo.circulos = fora.troncos;
-  const casa = await montarCasa(cena, quarto, mundo);
-  await enfeitarFloresta(fora, Math.round(preset.arvores * 1.6));
+  const casa = montarCasa(cena, quarto, mundo);
+  const encomendas = [...quarto.encomendas.filter((e) => e.nivel !== NIVEL.abrir), ...casa.encomendas, ...enfeitarFloresta(fora, Math.round(preset.arvores * 1.6))];
   const nav = new Navegacao(mundo, casa.portas);
+  cena.environment = await luzes.criarAmbiente(rend.renderer, reflexos);
   // lanterna do celular (tecla F)
   const lanterna = new THREE.SpotLight(0xfff1dc, 0, 18, 0.42, 0.45, 1.6);
   lanterna.position.set(0.12, -0.12, 0);
@@ -187,11 +196,11 @@ async function principal(): Promise<void> {
 
   if (lanterna.castShadow) luzes.agendar(lanterna, 0.05, 0.05);
 
-  etapa = 'chamando o Pablo...';
-  const [hPablo, hBennet, hNeex, hGeraldo, hStef, gCavalo] = await personagens;
-  // olhos do Bennet: buracos pretos. Metal preto não reflete nada, nem com a luz do susto em cima
-  const olhoPreto = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, metalness: 1 });
-  hBennet.raiz.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.name.startsWith('olhos')) (o as THREE.Mesh).material = olhoPreto; });
+  // os personagens já existem, sem corpo: o do Pablo entra antes de abrir e o dos monstros, quando chegar
+  const hPablo = new Humano({ camada: 1, leve: true });
+  const hBennet = new Humano({ camada: 0, rugosidadePele: 0.62 });
+  const hNeex = new Humano({ camada: 0 }), hGeraldo = new Humano({ camada: 0 });
+  const hStef = new Humano({ camada: 0, tinge: new THREE.Color(0.93, 0.93, 0.96) });
   cena.add(hPablo.raiz, hBennet.raiz, hNeex.raiz, hGeraldo.raiz, hStef.raiz);
   // a Stef sai de dentro da tela: o que fica atrás do vidro é cortado
   rend.renderer.localClippingEnabled = true;
@@ -208,7 +217,7 @@ async function principal(): Promise<void> {
   for (const m of [bennet, neex, geraldo]) luzes.registrar(m.luz, null, 4);
   mundo.circulos.push(geraldo.colisor);
   const stef = new Stef(hStef, audio);
-  const cavalo = new Cavalo(gCavalo);
+  const cavalo = new Cavalo();
   cena.add(cavalo.raiz);
   const chat = new Chat();
   const webcam = new Webcam(preset);
@@ -258,17 +267,27 @@ async function principal(): Promise<void> {
   hud.legendasLigadas = opcoes.legendas;
 
   const visao = new Visao(quarto, casa, fora);
-  const jogo = new Jogo({ rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, voz, opcoes, casa, mundo, nav, neex, geraldo, stef, lanterna, visao, cavalo, celular, qte, robloxo, dollzita, clipe, explosao });
+  let abrirPorta: () => void = () => { /* trocada na linha de baixo */ };
+  const chegadas = new Chegadas(new Promise<void>((r) => { abrirPorta = r; }));
+  const jogo = new Jogo({ chegadas, rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, voz, opcoes, casa, mundo, nav, neex, geraldo, stef, lanterna, visao, cavalo, celular, qte, robloxo, dollzita, clipe, explosao });
   voz.aoFinal = (t) => { if (jogo.rodando && jogo.fim === 'nao') chat.jogadorEscreveu(t, true); };
   voz.aoMudar = () => { if (voz.estado === 'ouvindo') querMic = true; atualizarMic(); };
   let jogando = false;
   // ---------- preparo: tudo que trava acontece aqui, aos pedaços, com a barra andando ----------
-  await arquivosProntos();
+  const preparo = new Preparo(rend, cena, jogador.camera);
+  igualar(cena);
   pc.atualizar(0, 21 * 60 + 30);
   jogo.atualizar(0);
   visao.atualizar('quarto', false);
-  const preparo = new Preparo(rend, cena, jogador.camera);
-  await preparo.essencial((f) => menu.progresso('acendendo as luzes...', 0.6 + 0.35 * f));
+  texto = 'chamando o Pablo...';
+  andar();
+  await preparo.adiantar(); // a placa já vai montando os shaders do quarto enquanto os últimos arquivos chegam
+  hPablo.receber(await abrirGLB(await corpoPablo));
+  igualar(hPablo.raiz);
+  for (const x of await naMesa) for (const o of x?.e.montar(x.g) ?? []) { igualar(o); visao.adicionar(o); }
+  jogo.atualizar(0);
+  texto = 'acendendo as luzes...';
+  await preparo.essencial((f) => { fracMontar = f; andar(); });
   luzes.refazerSombras();
   jogo.atualizar(0);
   webcam.render(rend.renderer, cena, 0, true);
@@ -276,14 +295,61 @@ async function principal(): Promise<void> {
   menu.progresso('ligando o PC...', 0.98);
   rend.render(jogador.camera, 0);
   await placaLivre(rend.renderer);
-  THREE.Cache.clear();
   menu.progresso('pronto', 1);
-  // monstros, resto da casa, floresta e o mundo do ROBLOXO: por trás, aos pedaços
-  void (async () => {
-    await preparo.resto(() => (jogando ? 60 : 0));
-    if (pc.aberto('robloxo')) return; // já abriram: os shaders dele já foram montados
-    await robloxo.preparar(rend.renderer);
-  })();
+  abertura.aoAndar = () => { /* daqui em diante a barra é do que chega depois */ };
+
+  // ---------- o que chega com o jogo já aberto, uma coisa por vez ----------
+  const folga = (): number => (jogando ? 60 : 0);
+  const ja = Promise.resolve();
+  chegadas.aoAndar = (f) => menu.chegando(f);
+  chegadas.esperar('brilho', NIVEL.paredes, ja, () => preparo.brilho());
+  for (const l of preparo.lotes()) chegadas.esperar('resto', NIVEL.resto, ja, () => preparo.lote(l, folga));
+  chegadas.esperar('robloxo', NIVEL.resto, ja, () => { if (!pc.aberto('robloxo')) return robloxo.preparar(rend.renderer); }); // já aberto: já montou os shaders
+  const descansar = async (): Promise<void> => { const ms = folga(); if (ms) await new Promise((r) => { window.setTimeout(r, ms); }); };
+  // texturas grandes: as três imagens de cada material (cor, relevo e brilho) entram juntas
+  const grandes = (nivel: (caminho: string) => number): void => {
+    const conjuntos = new Map<string, TexturaGrande[]>();
+    for (const g of pegarGrandes()) {
+      const k = g.caminho.replace(/_[a-z]+\.webp$/, '');
+      conjuntos.set(k, [...(conjuntos.get(k) ?? []), g]);
+    }
+    for (const [k, c] of conjuntos) {
+      const n = nivel(k);
+      const vem = Promise.all(c.map((g) => baixar(g.caminho, n).catch((e: unknown) => { console.warn('fica a imagem pequena:', e); return null; })));
+      chegadas.esperar('imagens', n, vem, async (is: (Imagem | null)[]) => {
+        is.forEach((i, k) => { if (i) engrandecer(c[k], i, rend.renderer); });
+        await descansar();
+      }, (ds) => Promise.all(ds.map((d) => d && decodificar(d))));
+    }
+  };
+  grandes((c) => (SO_NA_CASA.test(c) ? NIVEL.fora : NIVEL.paredes));
+  // móveis: o mesmo arquivo pode ir para mais de um lugar
+  const porArquivo = new Map<string, Encomenda[]>();
+  for (const e of encomendas) porArquivo.set(e.arquivo, [...(porArquivo.get(e.arquivo) ?? []), e]);
+  for (const [arquivo, es] of porArquivo) {
+    chegadas.esperar(es[0].grupo, es[0].nivel, baixar(arquivo, es[0].nivel), async (g) => {
+      for (const e of es) {
+        const pecas = e.montar(g);
+        for (const o of pecas) { o.visible = false; igualar(o); }
+        await preparo.pecas(pecas, folga);
+        if (e.pronta) e.pronta(); else for (const o of pecas) { visao.adicionar(o); o.visible = true; }
+      }
+    }, abrirGLB);
+  }
+  for (const v of audio.outrasVozes()) chegadas.esperar('vozes', NIVEL.vozes, v, () => { /* já está guardada */ });
+  const corpo = (quem: string, nivel: number, raiz: THREE.Object3D, dono: { receber(g: GLTF): void }): void => {
+    chegadas.esperar(quem, nivel, baixar(`personagens/${quem}.glb`, nivel), async (g) => {
+      dono.receber(g);
+      igualar(raiz);
+      await preparo.pecas([raiz], folga);
+      grandes(() => nivel);
+    }, abrirGLB);
+  };
+  corpo('bennet', NIVEL.bennet, hBennet.raiz, hBennet);
+  corpo('cavalo', NIVEL.bennet, cavalo.raiz, cavalo);
+  corpo('stef', NIVEL.stef, hStef.raiz, hStef);
+  corpo('geraldo', NIVEL.geraldo, hGeraldo.raiz, hGeraldo);
+  corpo('neex', NIVEL.neex, hNeex.raiz, hNeex);
 
   // ---------- jogar ----------
   const travar = (): void => {
@@ -365,7 +431,7 @@ async function principal(): Promise<void> {
     jogo.atualizar(dt);
     webcam.render(rend.renderer, cena, dt, false, jogador.camera);
     rend.render(jogador.camera, tempo);
-    rend.medir(real);
+    rend.medir(real, chegadas.ocupado);
     if (rend.lento && !rebaixou) {
       // nem na menor resolução deu: tira o brilho, filma menos e, no automático, abre mais leve da próxima vez
       rebaixou = true;
@@ -376,8 +442,9 @@ async function principal(): Promise<void> {
   };
   quadro();
   // para testes automáticos
-  (window as unknown as Record<string, unknown>).__lho = { teste, jogo, jogador, bennet, pablo, pc, chat, audio, hud, quarto, luzes, rend, cena, webcam, casa, mundo, neex, geraldo, stef, nav, fora, lanterna, cavalo, celular, qte, robloxo, dollzita, clipe, explosao, visao, menu, qualidade, preparo };
+  (window as unknown as Record<string, unknown>).__lho = { teste, jogo, jogador, bennet, pablo, pc, chat, audio, hud, quarto, luzes, rend, cena, webcam, casa, mundo, neex, geraldo, stef, nav, fora, lanterna, cavalo, celular, qte, robloxo, dollzita, clipe, explosao, visao, menu, qualidade, preparo, chegadas };
   menu.liberar();
+  abrirPorta();
 }
 
 principal().catch((e: unknown) => {

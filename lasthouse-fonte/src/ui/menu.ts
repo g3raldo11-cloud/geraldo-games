@@ -131,7 +131,8 @@ export class Menu {
   liberar(): void {
     this.pronto = true;
     this.raiz.dataset.pronto = '1';
-    el('menu-carga').style.visibility = 'hidden';
+    try { sessionStorage.removeItem('lho_recarregou'); } catch { /* sem memória: nada a apagar */ } // abriu: ver index.html
+    this.chegando(0);
     const quer = this.quer;
     this.quer = null;
     this.mostrarEspera();
@@ -146,6 +147,14 @@ export class Menu {
   }
 
   aviso(texto: string): void { this.texto.textContent = texto; }
+
+  // já dá para jogar: a barra passa a mostrar o que ainda está chegando por trás
+  chegando(frac: number): void {
+    if (!this.pronto) return;
+    this.texto.textContent = `já pode jogar! o resto está chegando ${Math.floor(frac * 100)}%`;
+    this.barra.style.width = `${frac * 100}%`;
+    el('menu-carga').style.visibility = frac < 1 ? 'visible' : 'hidden';
+  }
 
   // não deu para carregar: diz o que houve, e clicar em "Novo jogo" tenta de novo
   erro(texto: string): void {

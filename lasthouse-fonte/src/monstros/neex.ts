@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Humano, POSE_EM_PE, aplicarPose } from '../personagens/humano';
+import { Humano, alturaTornozelo, POSE_EM_PE, aplicarPose } from '../personagens/humano';
 import { poseAndando } from '../personagens/andar';
 import { caixaPizza } from '../mundo/casa';
 import type { MotorAudio, Som } from '../audio/motor';
@@ -42,19 +42,14 @@ export class Neex {
   private vTmp2 = new THREE.Vector3();
 
   constructor(public h: Humano, private audio: MotorAudio) {
-    h.prenderNaCabeca('bone');
     h.raiz.visible = false;
-    h.raiz.traverse((o) => { o.frustumCulled = false; });
     this.caixa = caixaPizza();
-    this.caixa.scale.setScalar(1);
+    this.caixa.traverse((o) => { o.frustumCulled = false; });
     h.raiz.add(this.caixa);
-    // tornozelo na pose em pé
-    h.raiz.position.set(0, 0, 0);
-    h.resetarPose();
-    aplicarPose(h, POSE_EM_PE);
-    h.raiz.updateMatrixWorld(true);
-    this.tornozelo = Math.min(h.posOsso('foot.L').y, h.posOsso('foot.R').y);
-    h.resetarPose();
+    h.quandoPronto(() => {
+      h.prenderNaCabeca('bone');
+      this.tornozelo = alturaTornozelo(h);
+    });
   }
 
   adicionarLuz(cena: THREE.Scene): void { cena.add(this.luz); }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Humano, POSE_EM_PE, aplicarPose, espelhar, type Pose } from '../personagens/humano';
+import { Humano, alturaTornozelo, POSE_EM_PE, aplicarPose, espelhar, type Pose } from '../personagens/humano';
 import { colarNaCamera, pesNoChao, raizNaFrente } from '../personagens/susto';
 import type { MotorAudio, Som } from '../audio/motor';
 import { TELA } from '../config';
@@ -144,28 +144,25 @@ export class Stef {
 
   constructor(public h: Humano, private audio: MotorAudio) {
     h.raiz.visible = false;
-    // tudo medido na pose de descanso, com ela na origem
+    h.quandoPronto(() => this.vestir());
+  }
+
+  // tudo medido na pose de descanso, com ela na origem
+  private vestir(): void {
+    const h = this.h;
     h.resetarPose();
     h.raiz.position.set(0, 0, 0);
     h.raiz.rotation.set(0, 0, 0);
     h.raiz.updateMatrixWorld(true);
     this.montarCabelo();
     this.esconderPeleSobVestido();
-    h.raiz.traverse((o) => {
-      o.frustumCulled = false;
-      const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
+    for (const m of h.malhas) {
       for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
         mat.clippingPlanes = [this.plano];
         mat.clipShadows = true;
       }
-    });
-    h.raiz.position.set(0, 0, 0);
-    h.resetarPose();
-    aplicarPose(h, POSE_EM_PE);
-    h.raiz.updateMatrixWorld(true);
-    this.tornozelo = Math.min(h.posOsso('foot.L').y, h.posOsso('foot.R').y);
-    h.resetarPose();
+    }
+    this.tornozelo = alturaTornozelo(h);
   }
 
   private montarCabelo(): void {

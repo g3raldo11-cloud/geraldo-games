@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { materialPBR, escalarUV, texturaCanvas, carregarGLB } from './recursos';
+import { NIVEL, materialPBR, escalarUV, sombras, texturaCanvas, type Encomenda } from './recursos';
 import { Aleatorio } from '../util';
 import type { Circulo } from './colisao';
 
@@ -343,72 +343,77 @@ export function animarFora(f: Fora, t: number, amanhecer: number, cam?: THREE.Ve
 }
 
 // Samambaias e troncos caídos entre as árvores (o trecho de floresta da fuga)
-export async function enfeitarFloresta(f: Fora, quantidade: number): Promise<void> {
+export function enfeitarFloresta(f: Fora, quantidade: number): Encomenda[] {
   const r = new Aleatorio(4242);
-  const [samambaia, tronco] = await Promise.all([
-    carregarGLB('modelos/fern_02.glb').catch(() => null),
-    carregarGLB('modelos/dead_tree_trunk.glb').catch(() => null),
-  ]);
   const livre = (x: number, z: number, folga: number): boolean =>
     !(x > -9 && x < 6.5 && z > -7.5 && z < 4.2) && Math.hypot(x, z) < 40 && !f.troncos.some((t) => Math.hypot(t.x - x, t.z - z) < t.r + folga);
+  // os lugares são sorteados já, sempre na mesma ordem: a floresta sai igual, não importa o que chegar antes
+  const mats: THREE.Matrix4[] = [];
+  for (let tent = 0; mats.length < quantidade && tent < quantidade * 20; tent++) {
+    const ang = r.entre(0, Math.PI * 2), dist = r.entre(7, 34);
+    const x = Math.cos(ang) * dist - 2, z = Math.sin(ang) * dist;
+    if (!livre(x, z, 0.4)) continue;
+    const s = r.entre(0.7, 1.3);
+    mats.push(new THREE.Matrix4().compose(new THREE.Vector3(x, alturaTerreno(x, z) - 0.02, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r.entre(0, 6.28), 0)), new THREE.Vector3(s, s, s)));
+  }
+  const lugares: [number, number, number][] = [];
+  for (let tent = 0; lugares.length < 6 && tent < 400; tent++) {
+    const ang = r.entre(0, Math.PI * 2), dist = r.entre(10, 26);
+    const x = Math.cos(ang) * dist - 2, z = Math.sin(ang) * dist;
+    if (!livre(x, z, 2.2)) continue;
+    lugares.push([x, z, r.entre(0, Math.PI)]);
+  }
+
   // samambaias instanciadas (uma InstancedMesh por malha do modelo)
-  if (samambaia) {
-    samambaia.scene.updateMatrixWorld(true);
-    const malhas: THREE.Mesh[] = [];
-    samambaia.scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) malhas.push(o as THREE.Mesh); });
-    const mats: THREE.Matrix4[] = [];
-    let tent = 0;
-    while (mats.length < quantidade && tent++ < quantidade * 20) {
-      const ang = r.entre(0, Math.PI * 2), dist = r.entre(7, 34);
-      const x = Math.cos(ang) * dist - 2, z = Math.sin(ang) * dist;
-      if (!livre(x, z, 0.4)) continue;
-      const s = r.entre(0.7, 1.3);
-      mats.push(new THREE.Matrix4().compose(new THREE.Vector3(x, alturaTerreno(x, z) - 0.02, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r.entre(0, 6.28), 0)), new THREE.Vector3(s, s, s)));
-    }
-    f.samambaias = { malhas: [], locais: [], matrizes: mats, onde: new THREE.Vector3(1e6, 0, 0) };
-    for (const m of malhas) {
-      const im = new THREE.InstancedMesh(m.geometry, m.material, Math.min(MAX_SAMAMBAIAS, mats.length));
-      im.count = 0;
-      im.frustumCulled = false; // o conjunto muda conforme o jogador anda
-      im.receiveShadow = true;
-      im.visible = false;
-      f.samambaias.malhas.push(im);
-      f.samambaias.locais.push(m.matrixWorld.clone());
-      f.detalhes.push(im);
-      f.grupo.add(im);
-    }
-  }
+  const sam: NonNullable<Fora['samambaias']> = { malhas: [], locais: [], matrizes: mats, onde: new THREE.Vector3(1e6, 0, 0) };
+  const samambaia: Encomenda = {
+    arquivo: 'modelos/fern_02.glb', grupo: 'floresta', nivel: NIVEL.neex,
+    montar: (g) => {
+      g.scene.updateMatrixWorld(true);
+      g.scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const im = new THREE.InstancedMesh(m.geometry, m.material, Math.min(MAX_SAMAMBAIAS, mats.length));
+        im.count = 0;
+        im.frustumCulled = false; // o conjunto muda conforme o jogador anda
+        im.receiveShadow = true;
+        sam.malhas.push(im);
+        sam.locais.push(m.matrixWorld.clone());
+        f.grupo.add(im);
+      });
+      return sam.malhas;
+    },
+    pronta: () => { f.samambaias = sam; f.detalhes.push(...sam.malhas); },
+  };
+
   // troncos caídos (obstáculos)
-  if (tronco) {
-    const lugares: [number, number, number][] = [];
-    let tent = 0;
-    while (lugares.length < 6 && tent++ < 400) {
-      const ang = r.entre(0, Math.PI * 2), dist = r.entre(10, 26);
-      const x = Math.cos(ang) * dist - 2, z = Math.sin(ang) * dist;
-      if (!livre(x, z, 2.2)) continue;
-      lugares.push([x, z, r.entre(0, Math.PI)]);
-    }
-    const cena0 = tronco.scene;
-    const caixa = new THREE.Box3().setFromObject(cena0);
-    const tam = caixa.getSize(new THREE.Vector3());
-    const compr = Math.max(tam.x, tam.z), s = 3.2 / compr;
-    for (const [x, z, rot] of lugares) {
-      const c = cena0.clone(true);
-      c.scale.setScalar(s);
-      const g = new THREE.Group();
+  const pecas: THREE.Object3D[] = [], batidas: Circulo[] = [];
+  const tronco: Encomenda = {
+    arquivo: 'modelos/dead_tree_trunk.glb', grupo: 'floresta', nivel: NIVEL.neex,
+    montar: (g0) => {
+      const caixa = new THREE.Box3().setFromObject(g0.scene);
+      const tam = caixa.getSize(new THREE.Vector3());
+      const s = 3.2 / Math.max(tam.x, tam.z);
       const centro = caixa.getCenter(new THREE.Vector3()).multiplyScalar(s);
-      c.position.set(-centro.x, -caixa.min.y * s - 0.05, -centro.z);
-      g.add(c);
-      g.position.set(x, alturaTerreno(x, z), z);
-      g.rotation.y = rot;
-      g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
-      g.visible = false;
-      f.detalhes.push(g);
-      f.grupo.add(g);
-      // colisão: círculos ao longo do tronco
-      const eixoX = tam.x >= tam.z;
-      const dir = new THREE.Vector3(eixoX ? 1 : 0, 0, eixoX ? 0 : 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
-      for (let k = -2; k <= 2; k++) f.troncos.push({ x: x + dir.x * k * 0.7, z: z + dir.z * k * 0.7, r: 0.32 });
-    }
-  }
+      for (const [x, z, rot] of lugares) {
+        const c = g0.scene.clone(true);
+        c.scale.setScalar(s);
+        const g = new THREE.Group();
+        c.position.set(-centro.x, -caixa.min.y * s - 0.05, -centro.z);
+        g.add(c);
+        g.position.set(x, alturaTerreno(x, z), z);
+        g.rotation.y = rot;
+        sombras(g);
+        pecas.push(g);
+        f.grupo.add(g);
+        // colisão: círculos ao longo do tronco
+        const eixoX = tam.x >= tam.z;
+        const dir = new THREE.Vector3(eixoX ? 1 : 0, 0, eixoX ? 0 : 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot);
+        for (let k = -2; k <= 2; k++) batidas.push({ x: x + dir.x * k * 0.7, z: z + dir.z * k * 0.7, r: 0.32 });
+      }
+      return pecas;
+    },
+    pronta: () => { f.detalhes.push(...pecas); f.troncos.push(...batidas); },
+  };
+  return [samambaia, tronco];
 }

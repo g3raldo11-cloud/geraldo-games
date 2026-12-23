@@ -26,26 +26,35 @@ export class Visao {
   private livre = false;
 
   constructor(quarto: Quarto, private casa: Casa, private fora: Fora) {
-    const caixa = new THREE.Box3();
-    for (const g of [quarto.grupo, casa.grupo]) {
-      g.updateMatrixWorld(true);
-      g.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh || (o as THREE.InstancedMesh).isInstancedMesh) return;
-        caixa.setFromObject(m, false);
-        const zonas = new Set<Zona>();
-        // acima do teto (laje, telhado) só se vê de fora; o forro em si é do cômodo
-        if (caixa.min.y < SALA.altura - 0.005 || caixa.max.y < SALA.altura + 0.02) {
-          for (const [z, r] of RETS) {
-            if (caixa.max.x > r.x0 - FOLGA && caixa.min.x < r.x1 + FOLGA && caixa.max.z > r.z0 - FOLGA && caixa.min.z < r.z1 + FOLGA) zonas.add(z);
-          }
-        }
-        const e = CASA.ext;
-        if (!zonas.size || caixa.min.x < e.x0 + 0.02 || caixa.max.x > e.x1 - 0.02 || caixa.min.z < e.z0 + 0.02 || caixa.max.z > e.z1 - 0.02) zonas.add('fora');
-        this.pecas.push({ o, mascara: o.layers.mask, zonas, escondida: false });
-      });
-    }
+    this.adicionar(quarto.grupo);
+    this.adicionar(casa.grupo);
   }
+
+  // Também recebe os móveis que chegam com o jogo aberto: já entram mostrados ou escondidos, conforme o
+  // cômodo em que o jogador está.
+  adicionar(raiz: THREE.Object3D): void {
+    const caixa = new THREE.Box3();
+    raiz.updateWorldMatrix(true, true);
+    raiz.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || (o as THREE.InstancedMesh).isInstancedMesh) return;
+      caixa.setFromObject(m, false);
+      const zonas = new Set<Zona>();
+      // acima do teto (laje, telhado) só se vê de fora; o forro em si é do cômodo
+      if (caixa.min.y < SALA.altura - 0.005 || caixa.max.y < SALA.altura + 0.02) {
+        for (const [z, r] of RETS) {
+          if (caixa.max.x > r.x0 - FOLGA && caixa.min.x < r.x1 + FOLGA && caixa.max.z > r.z0 - FOLGA && caixa.min.z < r.z1 + FOLGA) zonas.add(z);
+        }
+      }
+      const e = CASA.ext;
+      if (!zonas.size || caixa.min.x < e.x0 + 0.02 || caixa.max.x > e.x1 - 0.02 || caixa.min.z < e.z0 + 0.02 || caixa.max.z > e.z1 - 0.02) zonas.add('fora');
+      const q: Peca = { o, mascara: o.layers.mask, zonas, escondida: false };
+      this.pecas.push(q);
+      if (this.chave) this.marcar(q, !this.aVista(q));
+    });
+  }
+
+  private aVista(q: Peca): boolean { return [...q.zonas].some((z) => this.atuais.has(z)); }
 
   vista(z: Zona): boolean { return this.atuais.has(z); }
 
@@ -74,7 +83,7 @@ export class Visao {
     if (chave === this.chave) return;
     this.chave = chave;
     this.atuais = v;
-    for (const q of this.pecas) this.marcar(q, ![...q.zonas].some((z) => v.has(z)));
+    for (const q of this.pecas) this.marcar(q, !this.aVista(q));
   }
 
   private marcar(q: Peca, esconder: boolean): void {

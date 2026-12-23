@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SALA, PORTA, JANELA } from '../config';
 import { pano } from './quarto';
-import { carregarGLB, materialPBR, caixaUV, escalarUV, sombras, embrulhar, texturaCanvas } from './recursos';
+import { NIVEL, encomendar, materialPBR, caixaUV, escalarUV, sombras, texturaCanvas, type Encomenda } from './recursos';
 import type { Quarto } from './quarto';
 import type { Mundo } from './colisao';
 import { suave } from '../util';
@@ -135,6 +135,7 @@ export interface Casa {
   caixaPizzaMesa: THREE.Object3D;
   esconderijos: Esconderijo[];
   cortinas: Cortina[];
+  encomendas: Encomenda[]; // os modelos, que chegam depois
 }
 
 // retângulos que cobrem [a0,a1]x[b0,b1] sem os furos (portas e janelas)
@@ -154,10 +155,7 @@ function recortar(a0: number, a1: number, b0: number, b1: number, furos: Ret[]):
   return out;
 }
 
-export const MODELOS_CASA = ['sofa_03', 'television_02', 'CoffeeTable_01', 'ArmChair_01', 'Shelf_01', 'rubber_boots', 'wooden_broom', 'plunger',
-    'pull_chain_light_socket', 'rubber_duck_toy', 'tree_stump_01', 'hanging_picture_frame_02'];
-
-export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo): Promise<Casa> {
+export function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo): Casa {
   const cortinas: Cortina[] = [];
   const grupo = new THREE.Group();
   grupo.name = 'casa';
@@ -200,7 +198,7 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
   const mCortina = materialPBR('Fabric063', { cor: 0xc9d2d6 }, 'box');
   mCortina.side = THREE.DoubleSide;
   const mConcreto = materialPBR('Ground048', { cor: 0x8a8580, normal: 0.6 }, 'varanda');
-  const mLouca = new THREE.MeshPhysicalMaterial({ color: 0xf1eee7, roughness: 0.14, clearcoat: 0.7, clearcoatRoughness: 0.08 });
+  const mLouca = new THREE.MeshStandardMaterial({ color: 0xf1eee7, roughness: 0.1 });
   const mAgua = new THREE.MeshStandardMaterial({ color: 0x1d2a2e, roughness: 0.04, metalness: 0.1, envMapIntensity: 1.6 });
   const mEspelho = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, roughness: 0.03, metalness: 1, envMapIntensity: 1.4 });
 
@@ -482,46 +480,27 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
     grupo.add(cort);
   }
 
-  // ---------- modelos ----------
-  const nomes = MODELOS_CASA;
-  const glbs = await Promise.all(nomes.map((n) => carregarGLB(`modelos/${n}.glb`).catch(() => null)));
-  const modelo = (nome: string, larguraAlvo: number | null, x: number, z: number, rotY: number, y = 0, eixo: 'h' | 'y' = 'h'): THREE.Group | null => {
-    const g = glbs[nomes.indexOf(nome)];
-    if (!g) return null;
-    const cena = g.scene.clone(true);
-    const { grupo: emb, tam } = embrulhar(cena);
-    if (larguraAlvo) {
-      const base = eixo === 'h' ? Math.max(tam.x, tam.z) : tam.y;
-      const s = larguraAlvo / base;
-      cena.scale.multiplyScalar(s);
-      cena.position.multiplyScalar(s);
-    }
-    emb.position.set(x, y, z);
-    emb.rotation.y = rotY;
-    sombras(emb);
-    grupo.add(emb);
-    return emb;
-  };
-  const caixaDe = (o: THREE.Object3D | null, folga = 0): void => {
-    if (!o) return;
-    o.updateMatrixWorld(true);
-    const b = new THREE.Box3().setFromObject(o);
-    colidir(b.min.x - folga, b.min.z - folga, b.max.x + folga, b.max.z + folga, b.max.y);
+  // ---------- modelos: o lugar já fica certo, o móvel entra quando o arquivo chega ----------
+  const encomendas: Encomenda[] = [];
+  const modelo = (nome: string, larguraAlvo: number | null, x: number, z: number, rotY: number, y = 0, eixo: 'h' | 'y' = 'h'): THREE.Group => {
+    const o = encomendar(encomendas, grupo, nome, 'casa', NIVEL.casa, larguraAlvo, eixo);
+    o.position.set(x, y, z);
+    o.rotation.y = rotY;
+    return o;
   };
 
   // sala: TV velha no rack, sofá de frente, mesinha, poltrona no canto, estante
   caixa(1.1, 0.5, 0.45, mMadeira, S.x0 + 0.26, 0.25, -2.2);
   colidir(S.x0, -2.75, S.x0 + 0.5, -1.65, 0.5);
-  const tv = modelo('television_02', 0.55, S.x0 + 0.3, -2.2, Math.PI / 2, 0.5);
-  const sofa = modelo('sofa_03', 2.2, -4.36, -2.2, -Math.PI / 2);
-  caixaDe(sofa, -0.04);
-  const mesa = modelo('CoffeeTable_01', 1.1, -5.55, -2.2, Math.PI / 2);
-  caixaDe(mesa, -0.02);
+  modelo('television_02', 0.55, S.x0 + 0.3, -2.2, Math.PI / 2, 0.5);
+  modelo('sofa_03', 2.2, -4.36, -2.2, -Math.PI / 2);
+  colidir(-4.693, -3.26, -4.027, -1.14, 0.901);
+  modelo('CoffeeTable_01', 1.1, -5.55, -2.2, Math.PI / 2);
+  colidir(-5.877, -2.73, -5.223, -1.67, 0.374);
   modelo('ArmChair_01', 0.85, -5.95, -3.4, Math.PI / 4);
   colidir(-6.35, -3.8, -5.55, -3.0, 1.0);
-  const estante = modelo('Shelf_01', null, -5.2, S.z0 + 0.15, 0);
-  caixaDe(estante, 0);
-  void tv;
+  modelo('Shelf_01', null, -5.2, S.z0 + 0.15, 0);
+  colidir(-5.702, -4.578, -4.698, -4.322, 2.08);
   const tapete = new THREE.Mesh(escalarUV(new THREE.PlaneGeometry(2.4, 1.7), 2.4 / 1.2, 1.7 / 1.2), mTapete);
   tapete.rotation.x = -Math.PI / 2;
   tapete.position.set(-5.4, 0.004, -2.2);
@@ -532,8 +511,7 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
 
   // corredor: botas e vassoura perto dos fundos, quadro torto na parede
   modelo('rubber_boots', 0.6, -2.47, 1.52, -0.3);
-  const vassoura = modelo('wooden_broom', null, -2.34, 0.85, -Math.PI / 2);
-  if (vassoura) vassoura.rotation.z = -0.1;
+  modelo('wooden_broom', null, -2.34, 0.85, -Math.PI / 2).rotation.z = -0.1;
   // cantinho no fim do corredor fechado com uma cortina grossa (despensa improvisada)
   {
     const mPano = materialPBR('Fabric063', { cor: 0x3d4a3a }, 'despensa');
@@ -548,8 +526,7 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
     caixa(0.34, 0.3, 0.3, new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 0.95 }), -3.1, 0.15, 1.62);
     colidir(-3.3, 1.06, -2.58, 1.8, 2.0);
   }
-  const quadro = modelo('hanging_picture_frame_02', 0.45, C.x0 + 0.02, -2.4, Math.PI / 2, 1.35);
-  if (quadro) quadro.rotation.z = 0.05;
+  modelo('hanging_picture_frame_02', 0.45, C.x0 + 0.02, -2.4, Math.PI / 2, 1.35).rotation.z = 0.05;
 
   // ---------- banheiro ----------
   // vaso sanitário (feito aqui para a tampa abrir)
@@ -574,7 +551,7 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
   tampaCx.position.set(0, 0.805, 0.1);
   const botao = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.012, 16), mMetal);
   botao.position.set(0, 0.826, 0.1);
-  const mAssento = new THREE.MeshPhysicalMaterial({ color: 0xebe7de, roughness: 0.3, clearcoat: 0.3 });
+  const mAssento = new THREE.MeshStandardMaterial({ color: 0xebe7de, roughness: 0.22 });
   const assento = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.021, 10, 32), mAssento);
   assento.rotation.x = Math.PI / 2;
   assento.scale.set(1, 1.28, 0.6);
@@ -617,7 +594,7 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
   espelho.rotation.y = -Math.PI / 2;
   grupo.add(espelho);
   caixa(0.02, 0.78, 0.68, mMadeira, B.x1 - 0.008, 1.55, pz);
-  const pato = modelo('rubber_duck_toy', 0.09, px - 0.12, pz + 0.27, -1.2, 0.84);
+  modelo('rubber_duck_toy', 0.09, px - 0.12, pz + 0.27, -1.2, 0.84);
   // box do chuveiro (canto noroeste)
   const bx0 = B.x0, bz0 = B.z0;
   caixa(0.9, 0.06, 0.9, mLouca, bx0 + 0.45, 0.03, bz0 + 0.45);
@@ -647,19 +624,10 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
 
   // ---------- luzes dos cômodos (lâmpada no bocal, interruptor na parede) ----------
   const luzes: LuzComodo[] = [];
-  const bocalG = glbs[nomes.indexOf('pull_chain_light_socket')];
   const luzComodo = (nome: string, x: number, z: number, forca: number, ligada: boolean, interruptor: { x: number; y: number; z: number; ry: number }): LuzComodo => {
-    let yLamp = H - 0.16;
-    if (bocalG) {
-      const c = bocalG.scene.clone(true);
-      const { grupo: emb, tam } = embrulhar(c);
-      const s = 0.16 / Math.max(0.01, tam.y);
-      c.scale.multiplyScalar(s);
-      c.position.multiplyScalar(s);
-      emb.position.set(x, H - 0.16, z);
-      grupo.add(emb);
-      yLamp = H - 0.13;
-    }
+    // o bocal fica colado na lâmpada: sem sombra, senão ele escurece o cômodo
+    encomendar(encomendas, grupo, 'pull_chain_light_socket', 'casa', NIVEL.casa, 0.16, 'y', (o) => sombras(o, false, false)).position.set(x, H - 0.16, z);
+    const yLamp = H - 0.13;
     const lampMat = new THREE.MeshBasicMaterial({ color: 0x222018 });
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), lampMat);
     lamp.position.set(x, yLamp, z);
@@ -768,10 +736,9 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
     { nome: 'lá fora, atrás da lenha', comodo: 'fora', pos: new THREE.Vector3(1.12, 0, -3.92), rumo: Math.PI, pose: 'agachado' },
   ];
 
-  void pato;
   grupo.updateMatrixWorld(true);
   return {
-    grupo, portas, luzes, varanda, farol, farolForca: 0, vaso: { tampa, abertura: 0, boca }, caixaPizzaMesa, esconderijos, cortinas,
+    grupo, portas, luzes, varanda, farol, farolForca: 0, vaso: { tampa, abertura: 0, boca }, caixaPizzaMesa, esconderijos, cortinas, encomendas,
   };
 }
 

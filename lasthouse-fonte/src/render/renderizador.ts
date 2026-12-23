@@ -96,6 +96,7 @@ const DEGRAUS = [1, 0.88, 0.76, 0.66, 0.57, 0.5];
 export class Renderizador {
   renderer: THREE.WebGLRenderer;
   bloom: UnrealBloomPass | null = null;
+  comBrilho = false; // liga quando os shaders do brilho ficam prontos (depois de abrir)
   preset: PresetQualidade;
   private alvo: THREE.WebGLRenderTarget;
   private final: THREE.ShaderMaterial;
@@ -105,7 +106,7 @@ export class Renderizador {
   // resolução automática
   private degrau = 0;
   private soma = 0;
-  private nQuadros = 0;
+  private quadros: number[] = [];
   private folga = 0;
   private teto = 0; // melhor degrau que esta máquina já mostrou aguentar
   private tTeto = 0;
@@ -131,7 +132,7 @@ export class Renderizador {
     this.quad = new FullScreenQuad(this.final);
     this.redimensionar();
     window.addEventListener('resize', () => this.redimensionar());
-    document.addEventListener('visibilitychange', () => { this.soma = 0; this.nQuadros = 0; });
+    document.addEventListener('visibilitychange', () => { this.soma = 0; this.quadros.length = 0; });
   }
 
   get u(): Record<string, THREE.IUniform> { return this.final.uniforms; }
@@ -155,15 +156,18 @@ export class Renderizador {
   get aspecto(): number { return this.largura / Math.max(1, this.altura); }
 
   // a cada quadro jogado: mede o tempo real e muda a resolução quando precisa
-  medir(dt: number): void {
+  // "chegando": há peças entrando na cena agora, e um quadro ou outro demora por causa delas. Aí vale o
+  // quadro do meio, e não a média, e nada decide que o computador é lento
+  medir(dt: number, chegando: boolean): void {
     if (dt <= 0) return;
     this.soma += Math.min(dt, 0.5);
-    this.nQuadros++;
+    this.quadros.push(dt);
     this.tTeto += dt;
-    if (this.soma < 1.2 || this.nQuadros < 4) return;
-    const media = this.soma / this.nQuadros;
+    const n = this.quadros.length;
+    if (this.soma < 1.2 || n < 4) return;
+    const media = chegando ? this.quadros.sort((a, b) => a - b)[n >> 1] : this.soma / n;
     this.soma = 0;
-    this.nQuadros = 0;
+    this.quadros.length = 0;
     const ultimo = DEGRAUS.length - 1;
     if (media > 1 / 43 && this.degrau < ultimo) {
       // muito lento desce mais de um degrau de uma vez
@@ -178,7 +182,7 @@ export class Renderizador {
       const espera = this.degrau - 1 < this.teto ? 40 : 6;
       if (this.folga >= 4 && this.tTeto > espera) { this.degrau--; this.folga = 0; this.tTeto = 0; this.redimensionar(); }
     } else this.folga = 0;
-    this.tLento = media > 1 / 26 && this.degrau === ultimo ? this.tLento + 1 : 0;
+    this.tLento = !chegando && media > 1 / 26 && this.degrau === ultimo ? this.tLento + 1 : 0;
     this.lento = this.tLento >= 5;
   }
 
@@ -193,7 +197,7 @@ export class Renderizador {
     const r = this.renderer;
     r.setRenderTarget(this.alvo);
     r.render(this.cena, camera);
-    this.bloom?.render(r, this.alvo, this.alvo, 0, false);
+    if (this.comBrilho) this.bloom?.render(r, this.alvo, this.alvo, 0, false);
     this.final.uniforms.tDiffuse.value = this.alvo.texture;
     this.final.uniforms.tempo.value = tempo;
     this.final.uniforms.exposicao.value = r.toneMappingExposure;

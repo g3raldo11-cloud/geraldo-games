@@ -118,10 +118,13 @@ function ligarTelas(opcoes: Opcoes, menu: Menu, audio: MotorAudio): void {
   });
 }
 
+let menuAberto: Menu | null = null;
+
 async function principal(): Promise<void> {
   const opcoes = carregarOpcoes();
   if (el<HTMLInputElement>('op-flash').checked) opcoes.reduzirFlashes = true; // marcou antes de o jogo chegar
   const menu = new Menu(opcoes.reduzirFlashes);
+  menuAberto = menu;
   preencherFormulario(opcoes);
   const auto = opcoes.qualidade === 'auto';
   const qualidade = opcoes.qualidade === 'auto' ? qualidadeAutomatica() : opcoes.qualidade;
@@ -275,7 +278,6 @@ async function principal(): Promise<void> {
   await placaLivre(rend.renderer);
   THREE.Cache.clear();
   menu.progresso('pronto', 1);
-  menu.liberar();
   // monstros, resto da casa, floresta e o mundo do ROBLOXO: por trás, aos pedaços
   void (async () => {
     await preparo.resto(() => (jogando ? 60 : 0));
@@ -300,7 +302,7 @@ async function principal(): Promise<void> {
     audio.destravar();
     for (const id of ['derrota', 'fim', 'pausa']) painel(id, false);
     el('menu-carga').style.visibility = audio.iniciado ? 'hidden' : 'visible';
-    if (!audio.iniciado) menu.erro('preparando o som...');
+    if (!audio.iniciado) menu.aviso('preparando o som...');
     await audio.iniciar(opcoes.volume);
     pararSomDoMenu();
     audio.continuar();
@@ -311,8 +313,7 @@ async function principal(): Promise<void> {
     if (querMic && voz.estado === 'parado') voz.ligar();
     if (continuar) jogo.continuarNoite(); else jogo.iniciarNoite();
   };
-  el('mi-novo').addEventListener('click', () => void comecar(false));
-  el('mi-continuar').addEventListener('click', () => void comecar(true));
+  menu.aoJogar = (continuar) => void comecar(continuar);
   el('btn-recomecar').addEventListener('click', () => void comecar(false));
   el('btn-de-novo').addEventListener('click', () => void comecar(false));
   el('btn-reiniciar').addEventListener('click', () => void comecar(false));
@@ -376,9 +377,10 @@ async function principal(): Promise<void> {
   quadro();
   // para testes automáticos
   (window as unknown as Record<string, unknown>).__lho = { teste, jogo, jogador, bennet, pablo, pc, chat, audio, hud, quarto, luzes, rend, cena, webcam, casa, mundo, neex, geraldo, stef, nav, fora, lanterna, cavalo, celular, qte, robloxo, dollzita, clipe, explosao, visao, menu, qualidade, preparo };
+  menu.liberar();
 }
 
 principal().catch((e: unknown) => {
   console.error(e);
-  el('carregando-texto').textContent = 'Não deu para carregar o jogo. Recarregue a página (F5). Detalhe: ' + String(e);
+  menuAberto?.erro('Não deu para carregar o jogo. Clique em "Novo jogo" para tentar de novo. Detalhe: ' + String(e));
 });

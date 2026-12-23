@@ -52,10 +52,15 @@ button.secundario { background: #26282c; font-size: 14px; letter-spacing: 1px; p
 .menu-itens button:hover, .menu-itens button:focus { background: none; outline: none; }
 .menu-itens button.aqui::before { content: ">>"; position: absolute; right: calc(100% + .35em); }
 .menu-itens button:disabled { color: #6d6d6d; cursor: default; }
-.menu-itens small { font-size: .52em; color: #bbb; }
+.menu-itens small { font-size: .52em; color: #ffd27a; }
 .menu-carga { margin-top: clamp(16px, 4vh, 40px); font-size: clamp(13px, 2vh, 18px); color: #cfcfcf; }
 .menu-carga i { display: block; width: min(300px, 60vw); height: 3px; margin-top: 9px; background: rgba(255,255,255,.2); }
 .menu-carga b { display: block; height: 100%; width: 0; background: #fff; transition: width .25s; }
+.menu-carga.erro { max-width: min(560px, 80vw); color: #ffb4a8; font-size: clamp(15px, 2.4vh, 20px); }
+.menu-carga.erro i { display: none; }
+.menu-comecar { position: absolute; inset: 0; z-index: 2; width: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: rgba(0,0,0,.86); color: #bbb; font: 400 clamp(18px, 3vh, 28px)/1.6 var(--mono); cursor: pointer; }
+.menu-comecar:hover, .menu-comecar:focus { background: rgba(0,0,0,.86); outline: none; }
+.menu-comecar b { display: block; color: #fff; font-weight: 400; font-size: clamp(26px, 6vh, 56px); }
 .menu-versao, .menu-canto { position: absolute; bottom: 10px; font-size: clamp(12px, 1.9vh, 17px); }
 .menu-versao { left: 14px; }
 .menu-canto { right: 14px; }

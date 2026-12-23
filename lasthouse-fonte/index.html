@@ -46,14 +46,15 @@
   <div class="menu-lado">
     <h1 class="menu-titulo">Last<br>House<br>Online</h1>
     <nav class="menu-itens" id="menu-itens">
-      <button type="button" id="mi-novo" disabled>Novo jogo</button>
+      <button type="button" id="mi-novo" class="aqui" onclick="this.dataset.quero='1'">Novo jogo <small id="mi-novo-carga"></small></button>
       <button type="button" id="mi-continuar" disabled>Continuar <small id="mi-hora"></small></button>
       <button type="button" id="mi-config">Configuração</button>
       <button type="button" id="mi-manual">Manual</button>
     </nav>
     <div class="menu-carga" id="menu-carga" role="status"><span id="carregando-texto">carregando...</span><i><b id="carregando-barra"></b></i></div>
   </div>
-  <div class="menu-versao">v 1.1</div>
+  <button type="button" id="menu-comecar" class="menu-comecar escondido">Pronto!<b>Clique para começar</b></button>
+  <div class="menu-versao">v 1.2</div>
   <div class="menu-canto">©2026 geraldo-games · <a href="#" id="link-creditos">créditos</a></div>
 </div>
 

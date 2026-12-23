@@ -3,7 +3,8 @@ import { formatarHora } from '../util';
 import { lerSalvo } from '../jogo/salvo';
 
 // Menu principal: chiado de TV, título de máquina de escrever e alguém meio escondido no escuro.
-// Aparece logo que a página abre; o jogo carrega por trás e libera "Novo jogo" quando fica pronto.
+// Aparece logo que a página abre, com "Novo jogo" já valendo: se clicarem antes de o jogo carregar,
+// o pedido fica guardado e ele começa assim que ficar pronto.
 
 const LARG = 320, ALT = 200;
 
@@ -37,6 +38,9 @@ export class Menu {
   private frac = 0;
   private visivel = true;
   private pronto = false;
+  private falhou = false;
+  private quer: 'novo' | 'continuar' | null = null; // o que clicaram enquanto carregava
+  aoJogar: (continuar: boolean) => void = () => { /* o jogo liga quando fica pronto */ };
   private proxTique = 0; // quando o monstro mexe
   private voltar = 0;
   calmo = false; // "reduzir flashes": chiado fraco e lento, sem piscadas
@@ -54,8 +58,29 @@ export class Menu {
       const passo = e.key === 'ArrowDown' || e.key === 's' ? 1 : e.key === 'ArrowUp' || e.key === 'w' ? -1 : 0;
       if (passo) { e.preventDefault(); this.andar(passo); }
     });
+    const novo = el<HTMLButtonElement>('mi-novo');
+    novo.addEventListener('click', () => this.escolher('novo'));
+    el('mi-continuar').addEventListener('click', () => this.escolher('continuar'));
     this.atualizarSalvo();
+    if (novo.dataset.quero) this.escolher('novo'); // clicaram antes mesmo de este código chegar
     this.tique();
+  }
+
+  private escolher(o: 'novo' | 'continuar'): void {
+    if (this.falhou) { location.reload(); return; }
+    if (this.pronto) { this.aoJogar(o === 'continuar'); return; }
+    this.quer = o;
+    this.apontar(el<HTMLButtonElement>(o === 'novo' ? 'mi-novo' : 'mi-continuar'));
+    this.mostrarEspera();
+  }
+
+  // ao lado do que foi clicado: quanto falta
+  private mostrarEspera(): void {
+    const falta = `carregando ${Math.round(this.frac * 100)}%`;
+    el('mi-novo-carga').textContent = this.quer === 'novo' ? falta : '';
+    const s = lerSalvo();
+    const hora = s ? formatarHora(s.minuto) : '';
+    el('mi-hora').textContent = this.quer === 'continuar' ? `${hora} · ${falta}` : hora;
   }
 
   private temFolha(): boolean { return ['aviso-inicial', 'config', 'manual', 'creditos'].some((id) => !el(id).classList.contains('escondido')); }
@@ -100,22 +125,42 @@ export class Menu {
     this.frac = Math.max(this.frac, Math.min(1, frac));
     this.texto.textContent = `${texto} ${Math.round(this.frac * 100)}%`;
     this.barra.style.width = `${this.frac * 100}%`;
+    if (this.quer) this.mostrarEspera();
   }
 
   liberar(): void {
     this.pronto = true;
+    this.raiz.dataset.pronto = '1';
     el('menu-carga').style.visibility = 'hidden';
-    el<HTMLButtonElement>('mi-novo').disabled = false;
+    const quer = this.quer;
+    this.quer = null;
+    this.mostrarEspera();
     this.atualizarSalvo();
-    if (!this.temFolha()) this.apontar(this.itens[0]);
+    if (!quer) return;
+    // o navegador só prende o mouse logo depois de um clique; se já passou, pede outro
+    if (navigator.userActivation?.isActive && !this.temFolha()) { this.aoJogar(quer === 'continuar'); return; }
+    const b = el<HTMLButtonElement>('menu-comecar');
+    b.onclick = () => { b.classList.add('escondido'); this.aoJogar(quer === 'continuar'); };
+    b.classList.remove('escondido');
+    if (!this.temFolha()) b.focus();
   }
 
-  erro(texto: string): void { this.texto.textContent = texto; }
+  aviso(texto: string): void { this.texto.textContent = texto; }
+
+  // não deu para carregar: diz o que houve, e clicar em "Novo jogo" tenta de novo
+  erro(texto: string): void {
+    this.falhou = true;
+    this.quer = null;
+    this.mostrarEspera();
+    this.aviso(texto);
+    el('menu-carga').classList.add('erro');
+    el('menu-carga').style.visibility = 'visible';
+  }
 
   // "Continuar" só funciona quando existe uma noite salva
   atualizarSalvo(): void {
     const s = lerSalvo();
-    el<HTMLButtonElement>('mi-continuar').disabled = !s || !this.pronto;
+    el<HTMLButtonElement>('mi-continuar').disabled = !s;
     el('mi-hora').textContent = s ? formatarHora(s.minuto) : '';
   }
 

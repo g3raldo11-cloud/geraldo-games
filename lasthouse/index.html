@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LAST HOUSE ONLINE</title>
 <meta name="claude:search" content="Jogo de terror em primeira pessoa no navegador: você é um streamer que passa a noite inteira fazendo live no quarto, das 21:30 às 6:00, de olho na webcam e no chat. Quarto escuro iluminado pela tela do PC, com uma criatura alta de sorriso cheio de dentes que aparece na janela, no canto e puxa a sua cadeira. Jogo de sobreviver à noite, com sustos e chat que responde.">
-  <script type="module" crossorigin src="./assets/index-CM3a8ztP.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Da7itGVb.css">
+  <script type="module" crossorigin src="./assets/index-Bd5cVRZK.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CI1zgtIT.css">
 </head>
 <body>
 <canvas id="tela3d"></canvas>
@@ -47,14 +47,15 @@
   <div class="menu-lado">
     <h1 class="menu-titulo">Last<br>House<br>Online</h1>
     <nav class="menu-itens" id="menu-itens">
-      <button type="button" id="mi-novo" disabled>Novo jogo</button>
+      <button type="button" id="mi-novo" class="aqui" onclick="this.dataset.quero='1'">Novo jogo <small id="mi-novo-carga"></small></button>
       <button type="button" id="mi-continuar" disabled>Continuar <small id="mi-hora"></small></button>
       <button type="button" id="mi-config">Configuração</button>
       <button type="button" id="mi-manual">Manual</button>
     </nav>
     <div class="menu-carga" id="menu-carga" role="status"><span id="carregando-texto">carregando...</span><i><b id="carregando-barra"></b></i></div>
   </div>
-  <div class="menu-versao">v 1.1</div>
+  <button type="button" id="menu-comecar" class="menu-comecar escondido">Pronto!<b>Clique para começar</b></button>
+  <div class="menu-versao">v 1.2</div>
   <div class="menu-canto">©2026 geraldo-games · <a href="#" id="link-creditos">créditos</a></div>
 </div>
 

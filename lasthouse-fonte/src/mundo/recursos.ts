@@ -148,6 +148,17 @@ export async function abrirMiniaturas(pacote: Promise<ArrayBuffer>): Promise<voi
   await Promise.all(Object.entries(indice).map(async ([nome, [o, t]]) => { pequenas.set(nome, await decodificar(new Uint8Array(b, 4 + n + o, t))); }));
 }
 
+// o pacote das pequenas não veio (há redes que bloqueiam): uma cor só, até a imagem grande chegar
+const LISAS: Record<string, string> = { cor: '#6b6359', nor: '#8080ff', orm: '#ffc800' };
+function imagemLisa(caminho: string): Imagem {
+  const img = document.createElement('canvas');
+  img.width = img.height = 4;
+  const c = img.getContext('2d')!;
+  c.fillStyle = LISAS[/_([a-z]+)\.webp$/.exec(caminho)?.[1] ?? 'cor'] ?? LISAS.cor;
+  c.fillRect(0, 0, 4, 4);
+  return { img, vira: false };
+}
+
 function por(t: THREE.Texture, i: Imagem): void {
   t.image = i.img;
   t.flipY = i.vira;
@@ -177,8 +188,7 @@ export function textura(caminho: string, srgb: boolean): THREE.Texture {
   let t = cacheTex.get(chave);
   if (!t) {
     t = new THREE.Texture();
-    const p = pequenas.get(caminho);
-    if (p) por(t, p);
+    por(t, pequenas.get(caminho) ?? imagemLisa(caminho));
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = anisotropia;

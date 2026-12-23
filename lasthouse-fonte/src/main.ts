@@ -166,7 +166,7 @@ async function principal(): Promise<void> {
   window.addEventListener('redimensionou', ajustarCamera);
 
   // a casa inteira é montada na hora, com as texturas pequenas; os móveis entram conforme chegam
-  await miniaturas;
+  await miniaturas.catch((e: unknown) => console.warn('sem as imagens pequenas: começa com cores lisas', e));
   const quarto = montarQuarto(cena);
   // se um enfeite da mesa não vier, o jogo abre sem ele
   const naMesa = Promise.all(quarto.encomendas.filter((e) => e.nivel === NIVEL.abrir).map(async (e) => {

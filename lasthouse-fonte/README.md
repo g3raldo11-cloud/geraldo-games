@@ -104,6 +104,16 @@ na ordem em que a noite precisa, uma coisa por vez.
 python3 ferramentas/miniaturas.py
 ```
 
+## Jogo em um arquivo só
+
+```
+npm run build
+python3 ferramentas/arquivo_unico.py "LAST HOUSE ONLINE.html"
+```
+
+Junta tudo em um HTML de uns 45 MB, que abre direto do computador e sem internet. É o mesmo jogo do site, mas
+não se atualiza sozinho, e o save e as configurações dele são separados dos do site.
+
 ## Créditos
 
 - Móveis e objetos 3D: Poly Haven (CC0). Texturas: ambientCG (CC0).

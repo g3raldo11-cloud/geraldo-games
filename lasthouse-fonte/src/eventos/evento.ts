@@ -1,6 +1,8 @@
 // Cada monstro da noite é um "evento" com o seu próprio diretor. O jogo chama atualizar() a cada
 // quadro, passa as teclas primeiro para eles (respostas, minijogos) e usa descrever() no chat com IA.
 
+export type Guardado = Record<string, number | string | boolean>;
+
 export interface Evento {
   readonly nome: string;
   // nova noite: tudo volta ao começo, com sorteios novos
@@ -16,4 +18,8 @@ export interface Evento {
   encerrar(): void;
   // linha do painel do modo teste
   estado(): string;
+  // ponto salvo da hora cheia: o que guardar (null = agora não dá, tem coisa acontecendo)
+  guardar(): Guardado | null;
+  // volta para o que foi guardado (chamado logo depois de reiniciar)
+  retomar(g: Guardado): void;
 }

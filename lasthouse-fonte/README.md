@@ -8,8 +8,8 @@ mundo no chat fala a verdade.
 
 > **Aviso:** o jogo tem sustos repentinos, luzes piscando, sons altos e distorcidos e fala de saúde
 > mental (alucinações, tratamento com psicóloga e remédio). No jogo, o tratamento ajuda o Pablo.
-> A tela inicial tem a opção **Reduzir flashes e luzes piscando**, legendas e volume. O som passa por
-> um limitador para não machucar o ouvido.
+> A primeira tela avisa sobre isso e já deixa **reduzir os flashes**; legendas e volume ficam em
+> **Configuração**. O som passa por um limitador para não machucar o ouvido.
 >
 > Se você estiver passando por um momento difícil, converse com alguém: **CVV, ligue 188** (grátis, 24 horas) ou **cvv.org.br**.
 
@@ -17,6 +17,14 @@ mundo no chat fala a verdade.
 
 - Site: <https://g3raldo11-cloud.github.io/geraldo-games/lasthouse/>
 - No Claude: o artefato "LAST HOUSE ONLINE" (o chat com IA funciona sem configurar nada).
+
+## Menu
+
+- **Novo jogo**: começa a noite às 21:30.
+- **Continuar**: volta para a última hora salva. O jogo salva sozinho a cada hora cheia, no navegador.
+  Sem nada salvo, o botão fica apagado e não funciona.
+- **Configuração**: gráficos, volume, legendas, flashes e modo teste.
+- **Manual**: os controles e as dicas.
 
 ## Controles
 
@@ -50,7 +58,7 @@ São três: **normal**, **verdadeiro** e **secreto**. A tela final mostra quanto
 
 ## Modo teste
 
-Marque **Modo teste** na tela inicial:
+Marque **Modo teste** em **Configuração**:
 
 - **1** Bennet · **2** Neex · **3** Geraldo · **4** Stef · **5** Cavalo · **6** Dollzita · **7** Rip Duck
 - **Shift + número** pula direto para a parte perigosa

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Evento } from './evento';
+import type { Evento, Guardado } from './evento';
 import type { Jogo } from '../jogo/jogo';
 import { FALAS_OUTROS } from '../jogo/jogo';
 import { CADEIRA_POS, TELA } from '../config';
@@ -301,7 +301,7 @@ export class EventoStef implements Evento {
   // monta a fila de fotos: a casa de vários cantos (metade com ela parada no meio) e o rosto dela
   private prepararFotos(): void {
     const { rend, cena, jogador, lanterna, stef, mundo } = this.jogo.p;
-    if (!this.fotografo) this.fotografo = new Fotografo(rend.renderer, cena, jogador.camera, lanterna);
+    if (!this.fotografo) this.fotografo = new Fotografo(rend.renderer, cena, jogador.camera, lanterna, (sim) => this.jogo.p.visao.mostrarTudo(sim));
     const f = this.fotografo;
     const r = this.jogo.rnd;
     const vistas = r.embaralhar([...VISTAS]);
@@ -747,6 +747,26 @@ export class EventoStef implements Evento {
     if (this.fase === 'saindo') this.jogo.p.jogador.cadeiraTravada = false;
     this.jogo.pcBloqueado = false;
     if (this.jogo.fim === 'amanheceu') { stef.desaparecer(); this.fase = 'fim'; this.jogo.p.chat.stefAtiva = false; }
+  }
+
+  guardar(): Guardado | null {
+    if (this.fase !== 'espera' && this.fase !== 'chat' && this.fase !== 'antes_porta' && this.fase !== 'fim') return null;
+    return { fase: this.fase, estranha: this.nEstranha, pergunta: this.horaPergunta, porta: this.horaPorta, chegando: this.avisouChegando };
+  }
+
+  retomar(g: Guardado): void {
+    const r = this.jogo.rnd;
+    this.fase = g.fase as Fase;
+    this.nEstranha = Number(g.estranha);
+    this.horaPergunta = Number(g.pergunta);
+    this.horaPorta = Number(g.porta);
+    this.avisouChegando = Number(g.chegando);
+    if (this.fase === 'chat' || this.fase === 'antes_porta') {
+      this.jogo.p.chat.stefAtiva = true;
+      this.proxAmiga = r.entre(20, 45);
+      this.proxXinga = r.entre(35, 65);
+      this.proxComenta = r.entre(60, 110);
+    }
   }
 
   reiniciar(): void {

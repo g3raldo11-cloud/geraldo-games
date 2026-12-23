@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Evento } from './evento';
+import type { Evento, Guardado } from './evento';
 import type { Jogo } from '../jogo/jogo';
 import { FALAS_OUTROS } from '../jogo/jogo';
 import type { Comodo, Esconderijo } from '../mundo/casa';
@@ -288,6 +288,13 @@ export class EventoGeraldo implements Evento {
     if (this.fase === 'respirando') hud.objetivo(null);
     geraldo.pararSons();
     if (this.jogo.fim === 'amanheceu') { geraldo.desaparecer(); this.fase = 'fim'; }
+  }
+
+  guardar(): Guardado | null { return this.fase === 'espera' || this.fase === 'fim' ? { fase: this.fase, hora: this.hora } : null; }
+
+  retomar(g: Guardado): void {
+    this.fase = g.fase as Fase;
+    this.hora = Number(g.hora);
   }
 
   reiniciar(): void {

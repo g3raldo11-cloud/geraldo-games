@@ -21,6 +21,8 @@ export interface Fora {
   neblina: THREE.Mesh[];
   troncos: Circulo[];
   estrada: THREE.CatmullRomCurve3;
+  detalhes: THREE.Object3D[]; // folhagem e troncos caídos: só aparecem para quem está lá fora
+  samambaias: { malhas: THREE.InstancedMesh[]; locais: THREE.Matrix4[]; matrizes: THREE.Matrix4[]; onde: THREE.Vector3 } | null;
 }
 
 function texturaAgulhas(): THREE.CanvasTexture {
@@ -298,11 +300,31 @@ export function montarFora(cena: THREE.Scene, nArvores: number): Fora {
     grupo.add(m);
   }
 
-  return { grupo, ceu, ceuMat, estrelas, lua, neblina, troncos, estrada: curva };
+  return { grupo, ceu, ceuMat, estrelas, lua, neblina, troncos, estrada: curva, detalhes: [], samambaias: null };
 }
 
 const vNeb = new THREE.Vector3();
+const vCamNeb = new THREE.Vector3();
+const PERTO_SAMAMBAIA = 22;
+const MAX_SAMAMBAIAS = 90;
+
+// só as samambaias perto do jogador são desenhadas (a neblina esconde as outras)
+function plantarPerto(f: Fora, cam: THREE.Vector3): void {
+  const s = f.samambaias;
+  if (!s || s.onde.distanceToSquared(cam) < 4) return;
+  s.onde.copy(cam);
+  const perto = s.matrizes.map((m) => ({ m, d: Math.hypot(m.elements[12] - cam.x, m.elements[14] - cam.z) }))
+    .filter((x) => x.d < PERTO_SAMAMBAIA).sort((a, b) => a.d - b.d).slice(0, MAX_SAMAMBAIAS);
+  const t = new THREE.Matrix4();
+  s.malhas.forEach((im, k) => {
+    perto.forEach((x, i) => im.setMatrixAt(i, t.multiplyMatrices(x.m, s.locais[k])));
+    im.count = perto.length;
+    im.instanceMatrix.needsUpdate = true;
+  });
+}
+
 export function animarFora(f: Fora, t: number, amanhecer: number, cam?: THREE.Vector3): void {
+  if (cam && f.detalhes[0]?.visible) plantarPerto(f, cam);
   f.neblina.forEach((m, i) => {
     const mapa = (m.material as THREE.MeshBasicMaterial).map!;
     mapa.offset.x = (t * 0.004 * (i % 2 ? 1 : -1) + i * 0.13) % 1;
@@ -310,7 +332,7 @@ export function animarFora(f: Fora, t: number, amanhecer: number, cam?: THREE.Ve
     let perto = 1;
     if (cam) {
       vNeb.set(0, 0, 1).applyQuaternion(m.quaternion);
-      const d = Math.abs(vNeb.dot(cam.clone().sub(m.position)));
+      const d = Math.abs(vNeb.dot(vCamNeb.copy(cam).sub(m.position)));
       perto = Math.min(1, Math.max(0, (d - 1.5) / 6));
     }
     (m.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - amanhecer * 0.6) * perto;
@@ -343,10 +365,16 @@ export async function enfeitarFloresta(f: Fora, quantidade: number): Promise<voi
       const s = r.entre(0.7, 1.3);
       mats.push(new THREE.Matrix4().compose(new THREE.Vector3(x, alturaTerreno(x, z) - 0.02, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r.entre(0, 6.28), 0)), new THREE.Vector3(s, s, s)));
     }
+    f.samambaias = { malhas: [], locais: [], matrizes: mats, onde: new THREE.Vector3(1e6, 0, 0) };
     for (const m of malhas) {
-      const im = new THREE.InstancedMesh(m.geometry, m.material, mats.length);
-      mats.forEach((mt, i) => im.setMatrixAt(i, mt.clone().multiply(m.matrixWorld)));
+      const im = new THREE.InstancedMesh(m.geometry, m.material, Math.min(MAX_SAMAMBAIAS, mats.length));
+      im.count = 0;
+      im.frustumCulled = false; // o conjunto muda conforme o jogador anda
       im.receiveShadow = true;
+      im.visible = false;
+      f.samambaias.malhas.push(im);
+      f.samambaias.locais.push(m.matrixWorld.clone());
+      f.detalhes.push(im);
       f.grupo.add(im);
     }
   }
@@ -374,6 +402,8 @@ export async function enfeitarFloresta(f: Fora, quantidade: number): Promise<voi
       g.position.set(x, alturaTerreno(x, z), z);
       g.rotation.y = rot;
       g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      g.visible = false;
+      f.detalhes.push(g);
       f.grupo.add(g);
       // colisão: círculos ao longo do tronco
       const eixoX = tam.x >= tam.z;

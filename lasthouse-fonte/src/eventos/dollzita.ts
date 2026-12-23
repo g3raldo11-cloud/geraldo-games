@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Evento } from './evento';
+import type { Evento, Guardado } from './evento';
 import type { Jogo } from '../jogo/jogo';
 import type { Som } from '../audio/motor';
 import { TELA } from '../config';
@@ -262,6 +262,19 @@ export class EventoDollzita implements Evento {
       susto_pc: 'susto na tela', fim: this.jogo.historia.dollzitaVencida ? 'vencida' : 'fim',
     };
     return `Dollzita: ${nomes[this.fase]}`;
+  }
+
+  guardar(): Guardado | null {
+    if (this.fase !== 'espera' && this.fase !== 'fim') return null;
+    return { fase: this.fase, veio: this.veio, tNoJogo: this.tNoJogo, limiar: this.limiar, falou: this.falouRobloxo };
+  }
+
+  retomar(g: Guardado): void {
+    this.fase = g.fase as Fase;
+    this.veio = !!g.veio;
+    this.tNoJogo = Number(g.tNoJogo);
+    this.limiar = Number(g.limiar);
+    this.falouRobloxo = !!g.falou;
   }
 
   reiniciar(): void {

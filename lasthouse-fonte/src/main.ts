@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { carregarOpcoes, salvarOpcoes, PRESETS, type Opcoes, type Qualidade } from './config';
+import { carregarOpcoes, salvarOpcoes, qualidadeAutomatica, rebaixarAutomatica, PRESETS, type Opcoes, type EscolhaQualidade } from './config';
 import { Renderizador } from './render/renderizador';
-import { gerenciador, definirAnisotropia, carregarGLB } from './mundo/recursos';
-import { montarQuarto } from './mundo/quarto';
+import { gerenciador, definirAnisotropia, carregarGLB, baixarAntes, arquivosProntos } from './mundo/recursos';
+import { montarQuarto, MODELOS_QUARTO } from './mundo/quarto';
 import { Luzes } from './mundo/luzes';
 import { montarFora, enfeitarFloresta, alturaTerreno } from './mundo/fora';
-import { montarCasa, zonaDe } from './mundo/casa';
+import { montarCasa, zonaDe, MODELOS_CASA, type Zona } from './mundo/casa';
+import { Visao } from './mundo/visao';
 import { Navegacao } from './jogo/navegacao';
 import { Neex } from './monstros/neex';
 import { Geraldo } from './monstros/geraldo';
@@ -17,7 +18,7 @@ import { TelaClipe } from './ui/clipe';
 import { ExplosaoPC } from './mundo/explosao';
 import { Celular, Qte } from './ui/celular';
 import { Poeira } from './mundo/poeira';
-import { Humano } from './personagens/humano';
+import { Humano, definirPele } from './personagens/humano';
 import { Pablo } from './jogo/pablo';
 import { Bennet } from './monstros/bennet';
 import { Chat } from './chat/chat';
@@ -27,8 +28,10 @@ import { ChatHud } from './ui/chatHud';
 import { Computador } from './pc/computador';
 import { Webcam } from './pc/webcam';
 import { Jogador } from './jogo/jogador';
-import { MotorAudio } from './audio/motor';
+import { MotorAudio, type Som } from './audio/motor';
 import { Hud, painel, el } from './ui/hud';
+import { Menu } from './ui/menu';
+import { Preparo, placaLivre } from './render/preparo';
 import { Jogo } from './jogo/jogo';
 
 // LAST HOUSE ONLINE — a casa, o PC, a live, o chat (com IA e microfone) e os monstros.
@@ -59,6 +62,7 @@ function lerFormulario(o: Opcoes): void {
 
 function preencherFormulario(o: Opcoes): void {
   el<HTMLInputElement>('op-flash').checked = o.reduzirFlashes;
+  el<HTMLInputElement>('op-flash2').checked = o.reduzirFlashes;
   el<HTMLInputElement>('op-legenda').checked = o.legendas;
   el<HTMLSelectElement>('op-qualidade').value = o.qualidade;
   el<HTMLInputElement>('op-volume').value = String(o.volume);
@@ -68,34 +72,100 @@ function preencherFormulario(o: Opcoes): void {
   el('teste-ajuda').classList.toggle('escondido', !o.modoTeste);
 }
 
+// som baixinho do menu: só depois do primeiro clique (o navegador não deixa antes)
+let somDoMenu: Som[] = [];
+function pararSomDoMenu(): void { for (const x of somDoMenu) x.parar(0.6); somDoMenu = []; }
+
+// aviso inicial, configuração, manual e créditos: funcionam desde o primeiro instante, com o jogo ainda carregando
+function ligarTelas(opcoes: Opcoes, menu: Menu, audio: MotorAudio): void {
+  const flash = el<HTMLInputElement>('op-flash'), flash2 = el<HTMLInputElement>('op-flash2');
+  const guardar = (): void => { lerFormulario(opcoes); salvarOpcoes(opcoes); };
+  for (const [de, para] of [[flash, flash2], [flash2, flash]]) de.addEventListener('change', () => { para.checked = de.checked; menu.definirCalmo(de.checked); guardar(); });
+  for (const id of ['op-legenda', 'op-chat', 'op-volume', 'op-sens', 'op-teste']) el(id).addEventListener('change', guardar);
+  el('op-teste').addEventListener('change', () => el('teste-ajuda').classList.toggle('escondido', !el<HTMLInputElement>('op-teste').checked));
+  el('op-volume').addEventListener('input', () => { if (audio.iniciado) audio.volume = Number(el<HTMLInputElement>('op-volume').value); });
+
+  const entrar = (): void => {
+    painel('aviso-inicial', false);
+    audio.destravar();
+    void audio.iniciar(opcoes.volume).then(() => {
+      if (el('menu').classList.contains('escondido') || somDoMenu.length) return;
+      audio.continuar();
+      for (const x of [audio.tocar('chiado', { loop: true, volume: 0.1, bus: 'ambiente' }), audio.tocar('drone', { loop: true, volume: 0.35, bus: 'ambiente' })]) if (x) somDoMenu.push(x);
+    });
+  };
+  // o botão já funciona sozinho no HTML; se clicaram antes de o jogo chegar, segue daqui
+  if (el('aviso-inicial').classList.contains('escondido')) entrar();
+  else { el('btn-entendi').addEventListener('click', entrar); el('btn-entendi').focus(); }
+  // trocou os gráficos: a página recarrega direto no menu
+  if (sessionStorage.getItem('lho_sem_aviso')) { sessionStorage.removeItem('lho_sem_aviso'); painel('aviso-inicial', false); }
+  el<HTMLSelectElement>('op-qualidade').addEventListener('change', (e) => {
+    opcoes.qualidade = (e.target as HTMLSelectElement).value as EscolhaQualidade;
+    guardar();
+    sessionStorage.setItem('lho_sem_aviso', '1');
+    location.reload();
+  });
+  const folha = (abre: string, id: string, fecha: string): void => {
+    el(abre).addEventListener('click', (e) => { e.preventDefault(); if (id === 'creditos') el('creditos-texto').innerHTML = CREDITOS; painel(id, true); el(fecha).focus({ preventScroll: true }); });
+    el(fecha).addEventListener('click', () => { painel(id, false); el(abre).focus(); });
+  };
+  folha('mi-config', 'config', 'btn-fechar-config');
+  folha('mi-manual', 'manual', 'btn-fechar-manual');
+  folha('link-creditos', 'creditos', 'btn-fechar-creditos');
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || el('menu').classList.contains('escondido')) return;
+    for (const id of ['config', 'manual', 'creditos']) painel(id, false);
+  });
+}
+
 async function principal(): Promise<void> {
   const opcoes = carregarOpcoes();
-  const preset = PRESETS[opcoes.qualidade];
+  if (el<HTMLInputElement>('op-flash').checked) opcoes.reduzirFlashes = true; // marcou antes de o jogo chegar
+  const menu = new Menu(opcoes.reduzirFlashes);
+  preencherFormulario(opcoes);
+  const auto = opcoes.qualidade === 'auto';
+  const qualidade = opcoes.qualidade === 'auto' ? qualidadeAutomatica() : opcoes.qualidade;
+  const preset = PRESETS[qualidade];
   definirAnisotropia(preset.anisotropia);
+  definirPele(preset.peleCompleta);
   const canvas = el<HTMLCanvasElement>('tela3d');
-  const barra = el('carregando-barra');
-  const textoCarga = el('carregando-texto');
-  gerenciador.onProgress = (_url, feitos, total) => { barra.style.width = `${Math.round((feitos / Math.max(1, total)) * 100)}%`; };
+  const audio = new MotorAudio();
+  ligarTelas(opcoes, menu, audio);
+
+  // a barra anda com os arquivos (até 60%), a montagem dos shaders (até 92%) e o aquecimento
+  let etapa = 'carregando a casa...';
+  const ARQUIVOS = 118;
+  gerenciador.onProgress = (_url, feitos, total) => menu.progresso(etapa, 0.6 * (feitos / Math.max(total, ARQUIVOS)));
+  void audio.iniciar(opcoes.volume);
+  // todos os arquivos começam a baixar já, juntos (antes era um grupo esperando o outro)
+  baixarAntes([...new Set([...MODELOS_QUARTO, ...MODELOS_CASA, 'fern_02', 'dead_tree_trunk'])].map((n) => `modelos/${n}.glb`));
+  const personagens = Promise.all([
+    Humano.carregar('personagens/pablo.glb', { camada: 1 }),
+    Humano.carregar('personagens/bennet.glb', { camada: 0, rugosidadePele: 0.62 }),
+    Humano.carregar('personagens/neex.glb', { camada: 0 }),
+    Humano.carregar('personagens/geraldo.glb', { camada: 0 }),
+    Humano.carregar('personagens/stef.glb', { camada: 0, tinge: new THREE.Color(0.93, 0.93, 0.96) }),
+    carregarGLB('personagens/cavalo.glb'),
+  ]);
+  personagens.catch(() => { /* o erro aparece no await lá embaixo */ });
 
   const cena = new THREE.Scene();
   cena.background = new THREE.Color(0x020306);
   cena.fog = new THREE.FogExp2(0x05070b, 0.05);
   const jogador = new Jogador(canvas);
   jogador.sensibilidade = opcoes.sensibilidade;
-  const rend = new Renderizador(canvas, opcoes.qualidade, cena, jogador.camera);
+  const rend = new Renderizador(canvas, qualidade, cena);
   const ajustarCamera = (): void => { jogador.camera.aspect = rend.aspecto; jogador.camera.updateProjectionMatrix(); };
   ajustarCamera();
   window.addEventListener('redimensionou', ajustarCamera);
 
-  textoCarga.textContent = 'montando o quarto...';
   const quarto = await montarQuarto(cena);
   const luzes = new Luzes(cena, preset, quarto.abajur.posLuz);
   luzes.ligarMateriaisAbajur(quarto.abajur.cupula, quarto.abajur.lampada);
-  cena.environment = luzes.criarAmbiente(rend.renderer);
+  cena.environment = await luzes.criarAmbiente(rend.renderer);
   const fora = montarFora(cena, preset.arvores);
   const poeira = new Poeira(cena, preset.poeira, quarto.abajur.posLuz);
   // o resto da casa (corredor, banheiro, sala, telhado) e a floresta da fuga
-  textoCarga.textContent = 'abrindo a casa...';
   const mundo = jogador.mundo;
   mundo.chao = (x, z) => (zonaDe(x, z) === 'fora' ? Math.max(0, alturaTerreno(x, z)) : 0);
   mundo.circulos = fora.troncos;
@@ -106,21 +176,16 @@ async function principal(): Promise<void> {
   const lanterna = new THREE.SpotLight(0xfff1dc, 0, 18, 0.42, 0.45, 1.6);
   lanterna.position.set(0.12, -0.12, 0);
   lanterna.target.position.set(0.12, -0.2, -3);
-  lanterna.castShadow = opcoes.qualidade === 'alto' || opcoes.qualidade === 'ultra';
+  lanterna.castShadow = preset.sombra >= 2048;
   lanterna.shadow.mapSize.set(512, 512);
   lanterna.shadow.camera.near = 0.2;
   jogador.camera.add(lanterna, lanterna.target);
   cena.add(jogador.camera);
 
-  textoCarga.textContent = 'chamando o Pablo...';
-  const [hPablo, hBennet, hNeex, hGeraldo, hStef, gCavalo] = await Promise.all([
-    Humano.carregar('personagens/pablo.glb', { camada: 1 }),
-    Humano.carregar('personagens/bennet.glb', { camada: 0, rugosidadePele: 0.62 }),
-    Humano.carregar('personagens/neex.glb', { camada: 0 }),
-    Humano.carregar('personagens/geraldo.glb', { camada: 0 }),
-    Humano.carregar('personagens/stef.glb', { camada: 0, tinge: new THREE.Color(0.93, 0.93, 0.96) }),
-    carregarGLB('personagens/cavalo.glb'),
-  ]);
+  if (lanterna.castShadow) luzes.agendar(lanterna, 0.05, 0.05);
+
+  etapa = 'chamando o Pablo...';
+  const [hPablo, hBennet, hNeex, hGeraldo, hStef, gCavalo] = await personagens;
   // olhos do Bennet: buracos pretos, sem brilho
   const olhoPreto = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.9, metalness: 0 });
   hBennet.raiz.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.name.startsWith('olhos')) (o as THREE.Mesh).material = olhoPreto; });
@@ -128,13 +193,16 @@ async function principal(): Promise<void> {
   // a Stef sai de dentro da tela: o que fica atrás do vidro é cortado
   rend.renderer.localClippingEnabled = true;
 
-  const audio = new MotorAudio();
   const pablo = new Pablo(hPablo);
   const bennet = new Bennet(hBennet, audio);
   const neex = new Neex(hNeex, audio);
   neex.adicionarLuz(cena);
   const geraldo = new Geraldo(hGeraldo, audio);
   geraldo.adicionarLuz(cena);
+  // lâmpadas da casa e luzes dos monstros: dividem os poucos pontos de luz de verdade
+  for (const l of casa.luzes) luzes.registrar(l.luz, l.nome as Zona);
+  luzes.registrar(casa.varanda, 'fora');
+  for (const m of [bennet, neex, geraldo]) luzes.registrar(m.luz, null, 4);
   mundo.circulos.push(geraldo.colisor);
   const stef = new Stef(hStef, audio);
   const cavalo = new Cavalo(gCavalo);
@@ -186,54 +254,42 @@ async function principal(): Promise<void> {
   hud.reduzirFlashes = opcoes.reduzirFlashes;
   hud.legendasLigadas = opcoes.legendas;
 
-  const jogo = new Jogo({ rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, voz, opcoes, casa, mundo, nav, neex, geraldo, stef, lanterna, cavalo, celular, qte, robloxo, dollzita, clipe, explosao });
+  const visao = new Visao(quarto, casa, fora);
+  const jogo = new Jogo({ rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, voz, opcoes, casa, mundo, nav, neex, geraldo, stef, lanterna, visao, cavalo, celular, qte, robloxo, dollzita, clipe, explosao });
   voz.aoFinal = (t) => { if (jogo.rodando && jogo.fim === 'nao') chat.jogadorEscreveu(t, true); };
   voz.aoMudar = () => { if (voz.estado === 'ouvindo') querMic = true; atualizarMic(); };
-  // primeiro quadro (compila os shaders antes do jogador começar)
-  textoCarga.textContent = 'ligando o PC...';
+  let jogando = false;
+  // ---------- preparo: tudo que trava acontece aqui, aos pedaços, com a barra andando ----------
+  await arquivosProntos();
   pc.atualizar(0, 21 * 60 + 30);
   jogo.atualizar(0);
+  visao.atualizar('quarto', false);
+  const preparo = new Preparo(rend, cena, jogador.camera);
+  await preparo.essencial((f) => menu.progresso('acendendo as luzes...', 0.6 + 0.35 * f));
+  luzes.refazerSombras();
+  jogo.atualizar(0);
   webcam.render(rend.renderer, cena, 0, true);
-  // o que começa escondido também precisa ter o shader pronto (senão trava quando aparece)
-  cavalo.raiz.visible = true;
-  cavalo.raiz.position.set(0, -40, 0);
-  dollzita.raiz.visible = true;
-  dollzita.raiz.position.set(2, -40, 0);
-  explosao.raiz.visible = true;
-  rend.renderer.compile(cena, jogador.camera);
-  cavalo.raiz.visible = false;
-  dollzita.raiz.visible = false;
-  explosao.raiz.visible = false;
-  // o mundo do ROBLOXO também (labirinto e boneca inclusos)
-  robloxo.mostrarTudo();
-  rend.renderer.compile(robloxo.cena, robloxo.camera);
-  robloxo.reiniciar();
+  await placaLivre(rend.renderer);
+  menu.progresso('ligando o PC...', 0.98);
   rend.render(jogador.camera, 0);
+  await placaLivre(rend.renderer);
+  THREE.Cache.clear();
+  menu.progresso('pronto', 1);
+  menu.liberar();
+  // monstros, resto da casa, floresta e o mundo do ROBLOXO: por trás, aos pedaços
+  void (async () => {
+    await preparo.resto(() => (jogando ? 60 : 0));
+    if (pc.aberto('robloxo')) return; // já abriram: os shaders dele já foram montados
+    await robloxo.preparar(rend.renderer);
+  })();
 
-  // ---------- telas ----------
-  painel('carregando', false);
-  preencherFormulario(opcoes);
-  painel('inicio', true);
-  el<HTMLSelectElement>('op-qualidade').addEventListener('change', (e) => {
-    lerFormulario(opcoes);
-    opcoes.qualidade = (e.target as HTMLSelectElement).value as Qualidade;
-    salvarOpcoes(opcoes);
-    textoCarga.textContent = 'trocando os gráficos...';
-    painel('inicio', false);
-    painel('carregando', true);
-    window.setTimeout(() => location.reload(), 150);
-  });
-  el('op-teste').addEventListener('change', () => el('teste-ajuda').classList.toggle('escondido', !el<HTMLInputElement>('op-teste').checked));
-  el('link-creditos').addEventListener('click', (e) => { e.preventDefault(); el('creditos-texto').innerHTML = CREDITOS; painel('creditos', true); });
-  el('btn-fechar-creditos').addEventListener('click', () => painel('creditos', false));
-
+  // ---------- jogar ----------
   const travar = (): void => {
     const r = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
     if (r && typeof r.catch === 'function') r.catch(() => { /* o navegador pede um clique: o painel de pausa aparece */ });
   };
-  let jogando = false;
 
-  el('btn-comecar').addEventListener('click', async () => {
+  const comecar = async (continuar: boolean): Promise<void> => {
     lerFormulario(opcoes);
     salvarOpcoes(opcoes);
     hud.reduzirFlashes = opcoes.reduzirFlashes;
@@ -241,38 +297,41 @@ async function principal(): Promise<void> {
     chatHud.ligado = opcoes.chatNaTela;
     jogador.sensibilidade = opcoes.sensibilidade;
     travar();
-    const botao = el<HTMLButtonElement>('btn-comecar');
-    botao.disabled = true;
-    botao.textContent = 'preparando o som...';
+    audio.destravar();
+    for (const id of ['derrota', 'fim', 'pausa']) painel(id, false);
+    el('menu-carga').style.visibility = audio.iniciado ? 'hidden' : 'visible';
+    if (!audio.iniciado) menu.erro('preparando o som...');
     await audio.iniciar(opcoes.volume);
+    pararSomDoMenu();
+    audio.continuar();
     audio.volume = opcoes.volume;
-    botao.disabled = false;
-    botao.textContent = 'COMEÇAR A NOITE';
-    painel('inicio', false);
+    menu.mostrar(false);
     hud.mostrar(true);
     jogando = true;
     if (querMic && voz.estado === 'parado') voz.ligar();
-    jogo.iniciarNoite();
-  });
-
-  const recomecar = (): void => {
-    painel('derrota', false);
-    painel('fim', false);
-    painel('pausa', false);
-    hud.mostrar(true);
-    travar();
-    audio.continuar();
-    jogando = true;
-    jogo.iniciarNoite();
+    if (continuar) jogo.continuarNoite(); else jogo.iniciarNoite();
   };
-  el('btn-recomecar').addEventListener('click', recomecar);
-  el('btn-de-novo').addEventListener('click', recomecar);
-  el('btn-reiniciar').addEventListener('click', recomecar);
+  el('mi-novo').addEventListener('click', () => void comecar(false));
+  el('mi-continuar').addEventListener('click', () => void comecar(true));
+  el('btn-recomecar').addEventListener('click', () => void comecar(false));
+  el('btn-de-novo').addEventListener('click', () => void comecar(false));
+  el('btn-reiniciar').addEventListener('click', () => void comecar(false));
+  el('btn-continuar-hora').addEventListener('click', () => void comecar(true));
   el('btn-continuar').addEventListener('click', () => {
     painel('pausa', false);
     travar();
     audio.continuar();
   });
+  for (const b of document.querySelectorAll('.btn-menu')) {
+    b.addEventListener('click', () => {
+      jogando = false;
+      jogo.parar();
+      audio.pausar();
+      for (const id of ['derrota', 'fim', 'pausa']) painel(id, false);
+      hud.mostrar(false);
+      menu.mostrar(true);
+    });
+  }
   // clicar na tela durante o jogo (sem o mouse preso) prende de novo
   canvas.addEventListener('click', () => { if (jogando && jogo.rodando && !document.pointerLockElement) { painel('pausa', false); travar(); audio.continuar(); } });
 
@@ -293,22 +352,30 @@ async function principal(): Promise<void> {
     for (let i = 0; i < n; i++) { tempo += dt; jogo.atualizar(dt); webcam.render(rend.renderer, cena, dt, i === n - 1); }
     rend.render(jogador.camera, tempo);
   } };
+  let rebaixou = false;
   const quadro = (agora?: number): void => {
     requestAnimationFrame(quadro);
     relogio.update(agora);
-    const dt = Math.min(0.05, relogio.getDelta());
-    if (teste.congelado) return;
-    const pausado = !el('pausa').classList.contains('escondido');
-    if (!pausado) {
-      tempo += dt;
-      jogo.atualizar(jogando ? dt : dt * 0.25);
-      webcam.render(rend.renderer, cena, dt);
-    }
+    const real = relogio.getDelta();
+    // no menu e na pausa a placa de vídeo descansa
+    if (teste.congelado || !jogando || !el('pausa').classList.contains('escondido')) return;
+    const dt = Math.min(0.05, real);
+    tempo += dt;
+    jogo.atualizar(dt);
+    webcam.render(rend.renderer, cena, dt, false, jogador.camera);
     rend.render(jogador.camera, tempo);
+    rend.medir(real);
+    if (rend.lento && !rebaixou) {
+      // nem na menor resolução deu: tira o brilho, filma menos e, no automático, abre mais leve da próxima vez
+      rebaixou = true;
+      rend.bloom = null;
+      webcam.desacelerar();
+      if (auto) rebaixarAutomatica(qualidade);
+    }
   };
   quadro();
   // para testes automáticos
-  (window as unknown as Record<string, unknown>).__lho = { teste, jogo, jogador, bennet, pablo, pc, chat, audio, hud, quarto, luzes, rend, cena, webcam, casa, mundo, neex, geraldo, stef, nav, fora, lanterna, cavalo, celular, qte, robloxo, dollzita, clipe, explosao };
+  (window as unknown as Record<string, unknown>).__lho = { teste, jogo, jogador, bennet, pablo, pc, chat, audio, hud, quarto, luzes, rend, cena, webcam, casa, mundo, neex, geraldo, stef, nav, fora, lanterna, cavalo, celular, qte, robloxo, dollzita, clipe, explosao, visao, menu, qualidade, preparo };
 }
 
 principal().catch((e: unknown) => {

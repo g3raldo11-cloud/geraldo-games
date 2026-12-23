@@ -27,7 +27,9 @@ import type { Stef } from '../monstros/stef';
 import type { Cavalo } from '../monstros/cavalo';
 import type { Celular, Qte } from '../ui/celular';
 import type { Navegacao } from './navegacao';
-import type { Evento } from '../eventos/evento';
+import type { Evento, Guardado } from '../eventos/evento';
+import type { Visao } from '../mundo/visao';
+import { lerSalvo, guardarSalvo, apagarSalvo } from './salvo';
 import { EventoNeex } from '../eventos/neex';
 import { EventoGeraldo } from '../eventos/geraldo';
 import { EventoCavalo } from '../eventos/cavalo';
@@ -149,7 +151,7 @@ export interface Partes {
   jogador: Jogador; pablo: Pablo; bennet: Bennet; chat: Chat; pc: Computador; webcam: Webcam;
   audio: MotorAudio; hud: Hud; chatHud: ChatHud; voz: Voz; opcoes: Opcoes;
   casa: Casa; mundo: Mundo; nav: Navegacao; neex: Neex; geraldo: Geraldo; stef: Stef; lanterna: THREE.SpotLight;
-  cavalo: Cavalo; celular: Celular; qte: Qte; robloxo: Robloxo; dollzita: DollzitaCabeca; clipe: TelaClipe; explosao: ExplosaoPC;
+  visao: Visao; cavalo: Cavalo; celular: Celular; qte: Qte; robloxo: Robloxo; dollzita: DollzitaCabeca; clipe: TelaClipe; explosao: ExplosaoPC;
 }
 
 export class Jogo {
@@ -159,6 +161,8 @@ export class Jogo {
   rodando = false;
   fim: 'nao' | 'derrota' | 'amanheceu' | 'secreto' = 'nao';
   private r = new Aleatorio(1);
+  private semente = 1;
+  private salvarHora = 0; // hora cheia esperando um momento calmo para ser guardada
   // remédio
   private remedioAte = -1;
   private tomando = -1;
@@ -219,6 +223,7 @@ export class Jogo {
   private infoDerrota: InfoDerrota | null = null;
   private ambFora: Som[] = [];
   private foraAgora = 0;
+  private olhoCam = new THREE.Vector3();
 
   get rnd(): Aleatorio { return this.r; }
 
@@ -294,9 +299,11 @@ export class Jogo {
   }
 
   // ---------- início / reinício ----------
-  iniciarNoite(semente = Date.now()): void {
+  iniciarNoite(semente = Date.now(), abertura = true): void {
     const { jogador, pablo, bennet, chat, pc, luzes, hud, quarto } = this.p;
     this.r = new Aleatorio(semente);
+    this.semente = semente;
+    this.salvarHora = 0;
     this.minuto = INICIO_MIN;
     this.t = 0;
     this.velocidade = 1;
@@ -372,9 +379,49 @@ export class Jogo {
     this.pararCoracao();
     this.ligarSons();
     this.rodando = true;
+    if (!abertura) return;
+    apagarSalvo(); // noite nova: o ponto salvo antigo não vale mais
     chat.grupo('abertura', 4, 0.5, 6);
     this.falar('p_abertura', false, 2.5);
     hud.hora(formatarHora(this.minuto));
+  }
+
+  // "Continuar": a mesma noite, a partir da última hora cheia guardada
+  continuarNoite(): void {
+    const s = lerSalvo();
+    if (!s) { this.iniciarNoite(); return; }
+    this.iniciarNoite(s.semente, false);
+    const { chat, hud } = this.p;
+    this.minuto = s.minuto;
+    this.t = s.t;
+    this.horaAnunciada = Math.floor(s.minuto / 60);
+    this.doses = s.doses;
+    this.visitas = s.visitas;
+    this.aguentou = s.aguentou;
+    this.historia = { ...historiaNova(), ...s.historia };
+    this.proxVisita = Math.max(s.proxVisita, s.t + 12);
+    this.avisouRemedio = true;
+    this.avisouDefesa = true;
+    this.respiroAte = s.t + 10; // um respiro para se situar
+    for (const ev of this.eventos) if (s.eventos[ev.nome]) ev.retomar(s.eventos[ev.nome]);
+    chat.grupo('hora', 3, 0.6, 5, formatarHora(s.minuto));
+    this.falar('p_quem_chegou', false, 2.2);
+    hud.hora(formatarHora(s.minuto));
+  }
+
+  // hora cheia: guarda assim que nada estiver acontecendo
+  private tentarSalvar(): void {
+    const { jogador, bennet, chat } = this.p;
+    if (this.ataqueAtivo || bennet.fase !== 'ausente' || chat.caiu || this.bennetForcado || jogador.modo === 'cinematica') return;
+    const eventos: Record<string, Guardado> = {};
+    for (const ev of this.eventos) {
+      const g = ev.guardar();
+      if (!g) return;
+      eventos[ev.nome] = g;
+    }
+    guardarSalvo({ semente: this.semente, minuto: this.salvarHora * 60, t: this.t, doses: this.doses, visitas: this.visitas, aguentou: this.aguentou, historia: this.historia, proxVisita: this.proxVisita, eventos });
+    this.salvarHora = 0;
+    this.p.hud.salvou();
   }
 
   private ligarSons(): void {
@@ -984,6 +1031,9 @@ export class Jogo {
       el('derrota-texto').textContent = textos[this.motivo] + ' Dica: Q toma o remédio. Depois aperte E várias vezes para voltar ao PC e olhe só para a tela até a respiração sumir.';
     }
     el('derrota-stats').innerHTML = this.estatisticas();
+    const salvo = lerSalvo();
+    el('btn-continuar-hora').classList.toggle('escondido', !salvo);
+    if (salvo) el('btn-continuar-hora').textContent = `CONTINUAR DAS ${formatarHora(salvo.minuto)}`;
     this.rodando = false;
     document.exitPointerLock();
     painel('derrota', true);
@@ -998,6 +1048,7 @@ export class Jogo {
     if (this.fim !== 'nao') return;
     const { chat, audio } = this.p;
     this.fim = 'secreto';
+    apagarSalvo();
     this.tFim = 0;
     this.historia.pcExplodiu = true;
     for (const ev of this.eventos) ev.encerrar();
@@ -1023,6 +1074,7 @@ export class Jogo {
   private amanhecer(): void {
     const { bennet, jogador, audio, chat, hud } = this.p;
     this.fim = 'amanheceu';
+    apagarSalvo();
     this.tFim = 0;
     for (const ev of this.eventos) ev.encerrar();
     this.neblinaAlvo = 0.05;
@@ -1062,12 +1114,14 @@ export class Jogo {
       const hora = Math.floor(this.minuto / 60);
       if (hora > this.horaAnunciada && this.fim === 'nao') {
         this.horaAnunciada = hora;
+        if (hora < FIM_MIN / 60) this.salvarHora = hora;
         hud.hora(formatarHora(hora * 60));
         chat.grupo('hora', this.r.inteiro(1, 2), 0.5, 4, formatarHora(hora * 60));
       }
       if (this.fim === 'nao') {
         this.atualizarBennet(dt);
         if (this.fim === 'nao') for (const ev of this.eventos) ev.atualizar(dt);
+        if (this.fim === 'nao' && this.salvarHora) this.tentarSalvar();
       } else if (this.fim === 'derrota') this.atualizarDerrota(dt);
       else if (this.fim === 'secreto') this.atualizarSecreto(dt);
       else this.atualizarAmanhecer(dt);
@@ -1158,6 +1212,7 @@ export class Jogo {
         else hud.dica(null, false);
       }
     } else hud.dica(null, false);
+    this.prepararDesenho(dt);
     audio.ouvinte(jogador.camera);
     hud.atualizar(dt);
     P.chatHud.atualizar(dt, this.rodando && this.fim === 'nao' && jogador.modo !== 'pc', chat.espectadores, pc.aoVivo);
@@ -1165,6 +1220,26 @@ export class Jogo {
       hud.teste(`${formatarHora(this.minuto)}  relógio ${this.velocidade}×  ataque: ${this.ataqueAtivo ?? '-'}\nBennet: ${bennet.fase}${bennet.fase === 'ausente' ? `  próxima em ${Math.max(0, Math.round(this.proxVisita - this.t))} s` : ''}\n${this.eventos.map((e) => e.estado()).join('\n')}\nremédio: ${this.medicado() ? 'ativo' : 'não'}  modo: ${jogador.modo}  lugar: ${zonaJog}\n1 Bennet · 2-7 outros (shift = perigo) · 8 fim (shift = verdadeiro) · T +30min · 0 rápido`);
     } else hud.teste(null);
     void CADEIRA_POS;
+  }
+
+  // o que precisa ser desenhado neste quadro: cômodos à vista, lâmpadas importantes e a sombra da vez
+  private prepararDesenho(dt: number): void {
+    const { jogador, visao, luzes, rend } = this.p;
+    const c = jogador.camera.getWorldPosition(this.olhoCam);
+    const zona = zonaDe(c.x, c.z);
+    visao.atualizar(zona, zona === 'fora' && Math.hypot(c.x + 2.45, c.z + 1.4) > 28);
+    luzes.distribuir(dt, c, (z) => visao.vista(z));
+    if (luzes.girarSombras(dt, zona === 'fora')) rend.renderer.shadowMap.needsUpdate = true;
+  }
+
+  // de volta ao menu principal: a noite para onde está (o ponto salvo continua valendo)
+  parar(): void {
+    this.rodando = false;
+    this.filaFalas = [];
+    this.falando?.parar(0.05);
+    this.falando = null;
+    this.pararCoracao();
+    for (const ev of this.eventos) ev.encerrar();
   }
 
   pausar(): void { this.p.audio.pausar(); }

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LAST HOUSE ONLINE</title>
 <meta name="claude:search" content="Jogo de terror em primeira pessoa no navegador: você é um streamer que passa a noite inteira fazendo live no quarto, das 21:30 às 6:00, de olho na webcam e no chat. Quarto escuro iluminado pela tela do PC, com uma criatura alta de sorriso cheio de dentes que aparece na janela, no canto e puxa a sua cadeira. Jogo de sobreviver à noite, com sustos e chat que responde.">
-  <script type="module" crossorigin src="./assets/index-CZiFOWLj.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DSp6bMc6.css">
+  <script type="module" crossorigin src="./assets/index-CM3a8ztP.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Da7itGVb.css">
 </head>
 <body>
 <canvas id="tela3d"></canvas>
@@ -35,64 +35,99 @@
   <div id="flash"></div>
 </div>
 
-<div id="carregando" class="painel-cheio">
-  <div class="carregando-box">
-    <div class="logo pequeno">LAST HOUSE ONLINE</div>
-    <div id="carregando-texto">carregando a casa...</div>
-    <div class="barra"><div id="carregando-barra"></div></div>
+<div id="menu">
+  <div class="menu-monstro" id="menu-monstro" aria-hidden="true">
+    <img src="./assets/menu/bennet_1.webp" alt="">
+    <img src="./assets/menu/bennet_2.webp" alt="">
+    <img src="./assets/menu/bennet_3.webp" alt="">
+    <img src="./assets/menu/bennet_4.webp" alt="">
+  </div>
+  <canvas id="menu-chiado" width="320" height="200" aria-hidden="true"></canvas>
+  <div class="menu-faixa" aria-hidden="true"></div>
+  <div class="menu-lado">
+    <h1 class="menu-titulo">Last<br>House<br>Online</h1>
+    <nav class="menu-itens" id="menu-itens">
+      <button type="button" id="mi-novo" disabled>Novo jogo</button>
+      <button type="button" id="mi-continuar" disabled>Continuar <small id="mi-hora"></small></button>
+      <button type="button" id="mi-config">Configuração</button>
+      <button type="button" id="mi-manual">Manual</button>
+    </nav>
+    <div class="menu-carga" id="menu-carga" role="status"><span id="carregando-texto">carregando...</span><i><b id="carregando-barra"></b></i></div>
+  </div>
+  <div class="menu-versao">v 1.1</div>
+  <div class="menu-canto">©2026 geraldo-games · <a href="#" id="link-creditos">créditos</a></div>
+</div>
+
+<div id="aviso-inicial" class="aviso-inicial">
+  <div class="ai-caixa">
+    <h2>AVISO</h2>
+    <p>Este jogo tem <b>sustos repentinos</b>, <b>luzes piscando</b> e <b>sons altos e distorcidos</b>, e fala de <b>saúde mental</b> (alucinações, tratamento com psicóloga e remédio).</p>
+    <p>No jogo, o tratamento <b>ajuda</b> o Pablo. Se você estiver passando por um momento difícil, converse com alguém: <b>CVV, ligue 188</b> (grátis, 24 horas) ou <b>cvv.org.br</b>.</p>
+    <p>Use fone de ouvido. O som tem limitador para não machucar o ouvido.</p>
+    <label class="ai-flash"><input type="checkbox" id="op-flash" autocomplete="off"> Reduzir flashes e luzes piscando</label>
+    <button type="button" id="btn-entendi" onclick="document.getElementById('aviso-inicial').classList.add('escondido')">Entendi</button>
   </div>
 </div>
 
-<div id="inicio" class="painel-cheio escondido">
-  <div class="inicio-box">
-    <div class="logo">LAST HOUSE ONLINE</div>
-    <div class="sub">Uma live. Uma noite. Das 21:30 às 6:00.</div>
-
-    <div class="aviso">
-      <b>Antes de começar</b>
-      <p>Este jogo tem <b>sustos repentinos</b>, <b>luzes piscando</b>, <b>sons altos e distorcidos</b> e fala de
-        <b>saúde mental</b> (alucinações, tratamento com psicóloga e remédio).</p>
-      <p>No jogo, o tratamento <b>ajuda</b> o Pablo. Se você estiver passando por um momento difícil, converse com alguém:
-        <b>CVV — ligue 188</b> (grátis, 24 horas) ou <b>cvv.org.br</b>.</p>
-      <p class="fone">🎧 Use fone de ouvido. O som tem limitador para não machucar o ouvido.</p>
-    </div>
-
-    <div class="opcoes">
-      <label class="linha"><input type="checkbox" id="op-flash"> Reduzir flashes e luzes piscando</label>
-      <label class="linha"><input type="checkbox" id="op-legenda" checked> Legendas</label>
-      <label class="linha"><input type="checkbox" id="op-chat" checked> Chat grande na tela (além do monitor)</label>
-      <label class="linha">Gráficos
+<div id="config" class="painel-cheio painel-menu escondido">
+  <div class="menu-folha">
+    <h2>Configuração</h2>
+    <div class="mf-linhas">
+      <label><span>Gráficos</span>
         <select id="op-qualidade">
-          <option value="baixo">Baixo</option>
+          <option value="auto">Automático (recomendado)</option>
+          <option value="baixo">Baixo (PC fraco)</option>
           <option value="medio">Médio</option>
-          <option value="alto" selected>Alto</option>
-          <option value="ultra">Ultra</option>
+          <option value="alto">Alto</option>
+          <option value="ultra">Ultra (placa forte)</option>
         </select>
       </label>
-      <label class="linha">Volume <input type="range" id="op-volume" min="0" max="1" step="0.05" value="0.8"></label>
-      <label class="linha">Sensibilidade do mouse <input type="range" id="op-sens" min="0.3" max="2" step="0.05" value="1"></label>
-      <label class="linha"><input type="checkbox" id="op-teste"> Modo teste</label>
+      <label><span>Volume</span> <input type="range" id="op-volume" min="0" max="1" step="0.05" value="0.8"></label>
+      <label><span>Sensibilidade do mouse</span> <input type="range" id="op-sens" min="0.3" max="2" step="0.05" value="1"></label>
+      <label><span>Reduzir flashes e luzes piscando</span> <input type="checkbox" id="op-flash2"></label>
+      <label><span>Legendas</span> <input type="checkbox" id="op-legenda" checked></label>
+      <label><span>Chat grande na tela</span> <input type="checkbox" id="op-chat" checked></label>
+      <label><span>Modo teste</span> <input type="checkbox" id="op-teste"></label>
+      <div><span>Microfone: <b id="mic-status">desligado</b></span> <button type="button" id="btn-mic">Ativar microfone</button></div>
+      <div><span>Chat com IA: <b id="ia-status">procurando...</b></span></div>
     </div>
+    <div id="teste-ajuda" class="mf-nota escondido">
+      Teclas do modo teste: <b>1</b> Bennet, <b>2</b> Neex, <b>3</b> Geraldo, <b>4</b> Stef, <b>5</b> Cavalo, <b>6</b> Dollzita, <b>7</b> Rip Duck
+      (<b>Shift</b> + número pula para o perigo). <b>8</b> vai para as 6:00 (<b>Shift+8</b>: final verdadeiro). <b>T</b> adianta 30 min. <b>0</b> relógio 10 vezes mais rápido.
+    </div>
+    <button type="button" class="mf-voltar" id="btn-fechar-config">Voltar</button>
+  </div>
+</div>
 
-    <div class="opcoes voz-ia">
-      <div class="linha"><span>🤖 Chat com IA: <b id="ia-status">procurando...</b></span></div>
-      <div class="linha"><span>🎤 Microfone: <b id="mic-status">desligado</b></span> <button id="btn-mic" class="secundario mini">Ativar microfone</button></div>
-      <p class="nota">Converse com o chat pelo microfone ou escrevendo no PC. Conversar traz espectadores; ficar quieto espanta.
-        Se a live chegar a zero, ela cai, e você fica sozinho com ele.</p>
-    </div>
-
-    <div class="controles">
-      <span><b>Mouse</b> olha</span><span><b>Clique</b> interage</span><span><b>WASD</b> anda</span>
-      <span><b>Shift</b> corre</span><span><b>Q</b> toma o remédio</span><span><b>E</b> vira a cadeira para o PC</span>
-      <span><b>Enter</b> no PC escreve no chat</span><span><b>M</b> liga o microfone</span><span><b>Botão direito</b> aproxima</span><span><b>Esc</b> pausa</span>
-    </div>
-    <div id="teste-ajuda" class="teste-ajuda escondido">
-      Modo teste: <b>1</b> Bennet · <b>2</b> Neex · <b>3</b> Geraldo · <b>4</b> Stef · <b>5</b> Cavalo · <b>6</b> Dollzita · <b>7</b> Rip Duck
-      (<b>Shift</b> + número pula direto para o perigo) · <b>8</b> vai para as 6:00 (<b>Shift+8</b>: final verdadeiro) · <b>T</b> adianta 30 min · <b>0</b> relógio 10× mais rápido
-    </div>
-
-    <button id="btn-comecar">COMEÇAR A NOITE</button>
-    <div class="rodape"><a href="#" id="link-creditos">Créditos</a></div>
+<div id="manual" class="painel-cheio painel-menu escondido">
+  <div class="menu-folha">
+    <h2>Manual</h2>
+    <p>Você é o Pablo, o B3NNY. Fique em live das <b>21:30</b> até as <b>6:00</b> sem ser pego. Cada hora do jogo dura 2 minutos.</p>
+    <h3>Controles</h3>
+    <dl class="mf-teclas">
+      <dt>Mouse</dt><dd>olha em volta</dd>
+      <dt>Clique</dt><dd>usa o que estiver na mira (PC, portas, luzes, móveis)</dd>
+      <dt>W A S D</dt><dd>anda (saindo da cadeira) · <b>Shift</b> corre</dd>
+      <dt>E</dt><dd>senta, vira a cadeira para o PC e luta para voltar quando puxam você</dd>
+      <dt>Q</dt><dd>toma o remédio</dd>
+      <dt>F</dt><dd>lanterna do celular</dd>
+      <dt>Enter</dt><dd>escreve no chat (no PC) · <b>M</b> liga o microfone</dd>
+      <dt>Botão direito</dt><dd>sai do PC; fora dele, aproxima a visão</dd>
+      <dt>Esc</dt><dd>pausa</dd>
+    </dl>
+    <h3>Para chegar até as 6:00</h3>
+    <ul>
+      <li><b>O remédio ajuda.</b> Cada dose faz efeito por 1 minuto. Tome quando ouvir a respiração atrás de você.</li>
+      <li><b>Converse com o chat.</b> Ficar quieto espanta o público. Com zero espectadores a live cai, e você fica sozinho com ele.</li>
+      <li><b>Leia o chat.</b> Tem gente que avisa certo e gente que mente. Com o tempo você descobre quem é quem.</li>
+      <li><b>Se puxarem a sua cadeira:</b> Q, depois E várias vezes, e olhe só para a tela até a respiração sumir.</li>
+      <li><b>Se baterem na porta:</b> ouça o jeito da batida antes de abrir.</li>
+      <li><b>Se ouvir alguém respirando pela casa:</b> siga o som e ache a pessoa antes do tempo acabar.</li>
+      <li><b>Se o celular tocar:</b> recuse. Olhe a cor do botão, porque eles trocam de lugar.</li>
+    </ul>
+    <h3>Salvar e continuar</h3>
+    <p>O jogo salva sozinho a cada hora cheia (22:00, 23:00, 0:00...), assim que nada estiver acontecendo. <b>Continuar</b> volta para a última hora salva. <b>Novo jogo</b> começa outra noite e apaga o save quando ela começa.</p>
+    <button type="button" class="mf-voltar" id="btn-fechar-manual">Voltar</button>
   </div>
 </div>
 
@@ -102,6 +137,7 @@
     <p>A live continua no ar quando você voltar.</p>
     <button id="btn-continuar">CONTINUAR</button>
     <button id="btn-reiniciar" class="secundario">Recomeçar a noite</button>
+    <button class="secundario btn-menu">Menu principal</button>
   </div>
 </div>
 
@@ -110,7 +146,9 @@
     <div class="logo pequeno vermelho" id="derrota-titulo">BENNET VOLTOU</div>
     <p id="derrota-texto"></p>
     <div id="derrota-stats" class="stats"></div>
+    <button id="btn-continuar-hora" class="escondido">CONTINUAR</button>
     <button id="btn-recomecar">RECOMEÇAR A NOITE</button>
+    <button class="secundario btn-menu">Menu principal</button>
   </div>
 </div>
 
@@ -120,6 +158,7 @@
     <p id="fim-texto"></p>
     <div id="fim-stats" class="stats"></div>
     <button id="btn-de-novo">JOGAR DE NOVO</button>
+    <button class="secundario btn-menu">Menu principal</button>
   </div>
 </div>
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Evento } from './evento';
+import type { Evento, Guardado } from './evento';
 import type { Jogo } from '../jogo/jogo';
 import { FALAS_OUTROS } from '../jogo/jogo';
 import { FIM_MIN, CADEIRA_POS } from '../config';
@@ -489,6 +489,18 @@ export class EventoNeex implements Evento {
     hud.objetivo(null);
     jogador.travarPasso = false;
     if (this.jogo.fim === 'amanheceu') { neex.desaparecer(); this.fase = 'fim'; }
+  }
+
+  guardar(): Guardado | null {
+    if (this.fase !== 'espera' && this.fase !== 'longe' && this.fase !== 'fim') return null;
+    return { fase: this.fase, volta: this.voltaMin, raivoso: this.raivoso };
+  }
+
+  retomar(g: Guardado): void {
+    this.fase = g.fase as Fase;
+    this.voltaMin = Number(g.volta);
+    this.raivoso = !!g.raivoso;
+    this.jogo.p.casa.caixaPizzaMesa.visible = this.jogo.historia.neexCalmo;
   }
 
   reiniciar(): void {

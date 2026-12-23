@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Evento } from './evento';
+import type { Evento, Guardado } from './evento';
 import type { Jogo } from '../jogo/jogo';
 import { zonaDe } from '../mundo/casa';
 import { formatarHora } from '../util';
@@ -450,6 +450,18 @@ export class EventoCavalo implements Evento {
     if (this.fase === 'vontade' || this.fase === 'indo') hud.objetivo(null);
     if (this.jogo.fim === 'amanheceu') { cavalo.sumir(); casa.vaso.abertura = 0; }
     this.fase = 'fim';
+  }
+
+  guardar(): Guardado | null {
+    if (this.fase === 'espera' || this.fase === 'fim') return { fase: this.fase, hora: this.hora };
+    if (this.fase === 'ligacoes' && !this.tocando) return { fase: 'ligacoes', hora: this.hora, n: this.ligacoes, perdidas: this.perdidas };
+    return null;
+  }
+
+  retomar(g: Guardado): void {
+    this.hora = Number(g.hora);
+    this.fase = g.fase as Fase;
+    if (this.fase === 'ligacoes') { this.ligacoes = Number(g.n); this.perdidas = Number(g.perdidas); this.agendar(); }
   }
 
   reiniciar(): void {

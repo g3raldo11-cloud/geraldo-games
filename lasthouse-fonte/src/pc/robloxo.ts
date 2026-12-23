@@ -337,6 +337,17 @@ export class Robloxo {
 
   // ---------- estados ----------
   // deixa tudo visível (para compilar os shaders no carregamento)
+  // monta os shaders por trás, com o mesmo destino que o jogo usa (senão sai outra versão e abrir engasga)
+  async preparar(renderer: THREE.WebGLRenderer): Promise<void> {
+    this.mostrarTudo();
+    const anterior = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.rt);
+    const pronto = renderer.compileAsync(this.cena, this.camera);
+    renderer.setRenderTarget(anterior);
+    this.reiniciar();
+    await pronto;
+  }
+
   mostrarTudo(): void {
     this.lobby.visible = true;
     this.lab.visible = true;

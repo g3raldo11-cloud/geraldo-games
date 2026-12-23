@@ -52,7 +52,7 @@ function texturaPoros(): THREE.Texture {
 }
 
 // Pele: luz "embrulhada" (a luz atravessa um pouco a pele, principalmente o vermelho).
-function aplicarSSS(m: THREE.MeshPhysicalMaterial, wrap: THREE.Vector3): void {
+function aplicarSSS(m: THREE.MeshStandardMaterial, wrap: THREE.Vector3): void {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uPeleWrap = { value: wrap };
     const trecho = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
@@ -65,6 +65,10 @@ function aplicarSSS(m: THREE.MeshPhysicalMaterial, wrap: THREE.Vector3): void {
   };
   m.customProgramCacheKey = () => 'pele_sss_v1';
 }
+
+// nos gráficos leves a pele e os olhos perdem a camada extra de brilho (o shader fica bem menor)
+let peleCompleta = true;
+export function definirPele(completa: boolean): void { peleCompleta = completa; }
 
 export interface OpcoesHumano {
   tinge?: THREE.Color; // multiplica a cor da pele
@@ -89,7 +93,7 @@ export class Humano {
   piscar = true;
   private proxPiscada = 2;
   private piscando = 0;
-  materiaisPele: THREE.MeshPhysicalMaterial[] = [];
+  materiaisPele: THREE.MeshStandardMaterial[] = [];
   // eixos da cabeça no espaço local do osso (frente do rosto e topo), medidos na pose de repouso
   private eixosCabeca: { frente: THREE.Vector3; cima: THREE.Vector3 } | null = null;
 
@@ -140,21 +144,20 @@ export class Humano {
     const orig = m.material as THREE.MeshStandardMaterial;
     const nome = m.name.toLowerCase();
     if (nome.startsWith('corpo')) {
-      const p = new THREE.MeshPhysicalMaterial({
+      const base = {
         map: orig.map, color: op.tinge ?? new THREE.Color(1, 1, 1), roughness: op.rugosidadePele ?? 0.52, metalness: 0,
-        sheen: 0.35, sheenColor: new THREE.Color(0.32, 0.12, 0.08), sheenRoughness: 0.55,
-        clearcoat: 0.06, clearcoatRoughness: 0.45,
         normalMap: texturaPoros(), normalScale: new THREE.Vector2(0.22, 0.22),
-      });
+      };
+      const p = peleCompleta
+        ? new THREE.MeshPhysicalMaterial({ ...base, sheen: 0.35, sheenColor: new THREE.Color(0.32, 0.12, 0.08), sheenRoughness: 0.55, clearcoat: 0.06, clearcoatRoughness: 0.45 })
+        : new THREE.MeshStandardMaterial(base);
       aplicarSSS(p, new THREE.Vector3(0.45, 0.2, 0.12));
       this.materiaisPele.push(p);
       m.material = p;
     } else if (nome.startsWith('olhos')) {
       const escuro = !orig.map;
-      m.material = new THREE.MeshPhysicalMaterial({
-        map: orig.map, color: escuro ? orig.color : new THREE.Color(1, 1, 1), roughness: escuro ? 0.3 : 0.12,
-        clearcoat: 1, clearcoatRoughness: 0.03, alphaTest: escuro ? 0 : 0.5, transparent: false,
-      });
+      const olho = { map: orig.map, color: escuro ? orig.color : new THREE.Color(1, 1, 1), roughness: escuro ? 0.3 : 0.12, alphaTest: escuro ? 0 : 0.5, transparent: false };
+      m.material = peleCompleta ? new THREE.MeshPhysicalMaterial({ ...olho, clearcoat: 1, clearcoatRoughness: 0.03 }) : new THREE.MeshStandardMaterial({ ...olho, roughness: escuro ? 0.3 : 0.06 });
     } else if (nome.startsWith('cabelo')) {
       m.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, side: THREE.DoubleSide });
       m.castShadow = true;

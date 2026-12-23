@@ -128,7 +128,7 @@ export interface Casa {
   grupo: THREE.Group;
   portas: Record<'quarto' | 'banheiro' | 'frente' | 'fundos', Porta>;
   luzes: LuzComodo[];
-  varanda: THREE.SpotLight;
+  varanda: THREE.PointLight;
   farol: THREE.Sprite;
   farolForca: number;
   vaso: { tampa: THREE.Object3D; abertura: number; boca: THREE.Vector3 };
@@ -153,6 +153,9 @@ function recortar(a0: number, a1: number, b0: number, b1: number, furos: Ret[]):
   }
   return out;
 }
+
+export const MODELOS_CASA = ['sofa_03', 'television_02', 'CoffeeTable_01', 'ArmChair_01', 'Shelf_01', 'rubber_boots', 'wooden_broom', 'plunger',
+    'pull_chain_light_socket', 'rubber_duck_toy', 'tree_stump_01', 'hanging_picture_frame_02'];
 
 export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo): Promise<Casa> {
   const cortinas: Cortina[] = [];
@@ -480,8 +483,7 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
   }
 
   // ---------- modelos ----------
-  const nomes = ['sofa_03', 'television_02', 'CoffeeTable_01', 'ArmChair_01', 'Shelf_01', 'rubber_boots', 'wooden_broom', 'plunger',
-    'pull_chain_light_socket', 'rubber_duck_toy', 'tree_stump_01', 'hanging_picture_frame_02'];
+  const nomes = MODELOS_CASA;
   const glbs = await Promise.all(nomes.map((n) => carregarGLB(`modelos/${n}.glb`).catch(() => null)));
   const modelo = (nome: string, larguraAlvo: number | null, x: number, z: number, rotY: number, y = 0, eixo: 'h' | 'y' = 'h'): THREE.Group | null => {
     const g = glbs[nomes.indexOf(nome)];
@@ -693,10 +695,10 @@ export async function montarCasa(cena: THREE.Scene, quarto: Quarto, mundo: Mundo
   globo.position.z = 0.09;
   arandela.add(baseA, globo);
   grupo.add(arandela);
-  const varanda = new THREE.SpotLight(0xffb36b, 6, 9, 1.0, 0.7, 1.6);
-  varanda.position.set(PF.x1 + 0.28, 2.1, 2.1);
-  varanda.target.position.set((PF.x0 + PF.x1) / 2, 0, 3.6);
-  grupo.add(varanda, varanda.target);
+  // um pouco à frente do globo, para não estourar na parede
+  const varanda = new THREE.PointLight(0xffb36b, 4.2, 8, 1.7);
+  varanda.position.set(PF.x1 + 0.1, 2.0, 2.75);
+  grupo.add(varanda);
   // lenha empilhada até a altura do peito no canto coberto, e o toco de rachar lenha
   modelo('tree_stump_01', 0.8, 1.95, -3.0, 0.7);
   colidir(1.65, -3.3, 2.25, -2.7, 0.5);

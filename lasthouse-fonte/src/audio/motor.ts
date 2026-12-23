@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GERADORES } from './sintese';
+import Oficina from './oficina.worker?worker&inline';
 import { ASSETS } from '../config';
 
 // Motor de áudio: barramentos -> volume geral -> compressor limitador -> corte suave -> saída.
@@ -49,8 +50,11 @@ export class MotorAudio {
   private amostras = new Float32Array(512);
   iniciado = false;
 
-  async iniciar(volume: number, aoCarregar?: (f: number) => void): Promise<void> {
-    if (this.iniciado) return;
+  // Prepara tudo já na abertura da página; o som só sai depois do primeiro clique (continuar()).
+  private preparo: Promise<void> | null = null;
+  iniciar(volume: number): Promise<void> { return (this.preparo ??= this.preparar(volume)); }
+
+  private async preparar(volume: number): Promise<void> {
     const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.ctx = new AC({ latencyHint: 'interactive' });
     const c = this.ctx;
@@ -82,32 +86,41 @@ export class MotorAudio {
     this.analisador.fftSize = 512;
     this.analisador.connect(this.bus.vozes);
 
-    // sons sintetizados
-    const sr = c.sampleRate;
-    const nomes = Object.keys(GERADORES);
-    let feitos = 0;
-    for (const n of nomes) {
-      const canais = GERADORES[n](sr);
-      const buf = c.createBuffer(canais.length, canais[0].length, sr);
-      canais.forEach((d, i) => buf.copyToChannel(d as Float32Array<ArrayBuffer>, i));
-      this.buffers.set(n, buf);
-      feitos++;
-      aoCarregar?.(feitos / (nomes.length + VOZES.length));
-      await new Promise((r) => setTimeout(r, 0));
-    }
-    // vozes gravadas
-    await Promise.all(VOZES.map(async (v) => {
+    await Promise.all([this.sintetizar(c.sampleRate), ...VOZES.map(async (v) => {
       try {
         const r = await fetch(`${ASSETS}voz/${v}.mp3`);
-        const ab = await r.arrayBuffer();
-        this.buffers.set(v, await c.decodeAudioData(ab));
+        this.buffers.set(v, await c.decodeAudioData(await r.arrayBuffer()));
       } catch (e) {
         console.warn('voz não carregou', v, e);
       }
-      feitos++;
-      aoCarregar?.(feitos / (nomes.length + VOZES.length));
-    }));
+    })]);
     this.iniciado = true;
+  }
+
+  private sintetizar(sr: number): Promise<void> {
+    const falta = new Set(Object.keys(GERADORES));
+    const guardar = (n: string, canais: Float32Array[]): void => {
+      const buf = this.ctx.createBuffer(canais.length, canais[0].length, sr);
+      canais.forEach((d, i) => buf.copyToChannel(d as Float32Array<ArrayBuffer>, i));
+      this.buffers.set(n, buf);
+      falta.delete(n);
+    };
+    return new Promise((pronto) => {
+      let of: Worker | null = null;
+      // navegador que não deixa abrir outra linha: faz aqui mesmo, um som por vez
+      const aqui = async (): Promise<void> => {
+        of?.terminate();
+        for (const n of [...falta]) { guardar(n, GERADORES[n](sr)); await new Promise((r) => { window.setTimeout(r, 0); }); }
+        pronto();
+      };
+      try { of = new Oficina(); } catch { void aqui(); return; }
+      of.onerror = () => { of!.onerror = null; void aqui(); };
+      of.onmessage = (e: MessageEvent<[string, Float32Array[]]>) => {
+        guardar(...e.data);
+        if (!falta.size) { of!.terminate(); pronto(); }
+      };
+      of.postMessage({ sr, nomes: [...falta] });
+    });
   }
 
   set volume(v: number) { if (this.mestre) this.mestre.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
@@ -246,5 +259,7 @@ export class MotorAudio {
   get rodandoAgora(): boolean { return this.iniciado && this.ctx.state === 'running'; }
 
   pausar(): void { if (this.iniciado && this.ctx.state === 'running') void this.ctx.suspend(); }
+  // chamado dentro do clique (alguns navegadores só liberam o som assim)
+  destravar(): void { if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume(); }
   continuar(): void { if (this.iniciado && this.ctx.state !== 'running') void this.ctx.resume(); }
 }

@@ -63,6 +63,10 @@ export function pano(w: number, h: number, dobras: number, amp: number, mat: THR
   return m;
 }
 
+export const MODELOS_QUARTO = ['metal_office_desk', 'old_bed_frame', 'painted_wooden_nightstand', 'wooden_bookshelf_worn', 'ceiling_fan', 'wall_clock',
+    'alarm_clock_01', 'trashbag', 'potted_plant_02', 'plastic_crate_01', 'cardboard_box_01', 'desk_lamp_arm_01', 'standing_picture_frame_01',
+    'hanging_picture_frame_02', 'throw_pillows_01', 'book_encyclopedia_set_01', 'boombox', 'Camera_01', 'office_notepads', 'stationery_supplies'];
+
 export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
   const grupo = new THREE.Group();
   grupo.name = 'quarto';
@@ -223,9 +227,7 @@ export async function montarQuarto(cena: THREE.Scene): Promise<Quarto> {
   }
 
   // ---------- carregar modelos ----------
-  const nomes = ['metal_office_desk', 'old_bed_frame', 'painted_wooden_nightstand', 'wooden_bookshelf_worn', 'ceiling_fan', 'wall_clock',
-    'alarm_clock_01', 'trashbag', 'potted_plant_02', 'plastic_crate_01', 'cardboard_box_01', 'desk_lamp_arm_01', 'standing_picture_frame_01',
-    'hanging_picture_frame_02', 'throw_pillows_01', 'book_encyclopedia_set_01', 'boombox', 'Camera_01', 'office_notepads', 'stationery_supplies'];
+  const nomes = MODELOS_QUARTO;
   const glbs = await Promise.all(nomes.map((n) => carregarGLB(`modelos/${n}.glb`).catch(() => null)));
   const M: Record<string, THREE.Group> = {};
   nomes.forEach((n, i) => {

@@ -55,6 +55,9 @@ export class Hud {
     this.avisoAte = this.tempo + duracao;
   }
 
+  // a hora cheia foi guardada (dá para continuar daqui)
+  salvou(): void { this.aviso('Noite salva.', 2); }
+
   remedio(texto: string): void { this.remedioEl.textContent = texto; }
 
   teste(texto: string | null): void {

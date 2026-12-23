@@ -1,12 +1,14 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { PRESETS, type Qualidade, type PresetQualidade } from '../config';
 
-// Passo final: grão de câmera, vinheta, aberração cromática leve, correção de cor
+// Uma luz apagada (ou que não alcança o ponto) não precisa da conta de brilho do material:
+// pular essa conta é o que mais alivia a placa de vídeo num quarto escuro.
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
+  /\bRE_Direct\( directLight,/g, 'if ( dot( directLight.color, vec3( 1.0 ) ) > 0.0 ) RE_Direct( directLight,');
+
+// Passo final (junta a curva de cinema ACES, que antes era um passo separado): grão de câmera, vinheta, aberração cromática leve, correção de cor
 // "noite de cinema", flash/escurecimento de susto, falhas (glitch) e modo webcam.
 const FinalShader = {
   uniforms: {
@@ -22,6 +24,7 @@ const FinalShader = {
     falha: { value: 0 },
     webcam: { value: 0 },
     vermelho: { value: 0 },
+    exposicao: { value: 1 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -32,6 +35,16 @@ const FinalShader = {
     uniform float tempo, grao, vinheta, aberracao, flash, escuro, calma, falha, webcam, vermelho;
     uniform vec2 resolucao;
     varying vec2 vUv;
+    uniform float exposicao;
+    // mesma curva ACES do three.js (de Stephen Hill), seguida da curva sRGB
+    vec3 aces(vec3 c) {
+      const mat3 entra = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
+      const mat3 sai = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
+      c = entra * (c * exposicao / 0.6);
+      c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.4329510) + 0.238081);
+      c = clamp(sai * c, 0.0, 1.0);
+      return mix(pow(c, vec3(0.41666)) * 1.055 - vec3(0.055), c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
+    }
     float hash(vec2 p) { p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
     void main() {
       vec2 uv = vUv;
@@ -53,6 +66,7 @@ const FinalShader = {
       cor.r = texture2D(tDiffuse, uv + c * ab).r;
       cor.g = texture2D(tDiffuse, uv).g;
       cor.b = texture2D(tDiffuse, uv - c * ab).b;
+      cor = aces(max(cor, 0.0));
       // correção de cor: sombras levemente frias, luzes quentes, contraste suave
       float lum = dot(cor, vec3(0.2126, 0.7152, 0.0722));
       vec3 sombraTom = vec3(0.92, 1.0, 1.08);
@@ -76,19 +90,31 @@ const FinalShader = {
   `,
 };
 
+// degraus de resolução: o jogo desce quando a placa não aguenta e sobe quando sobra
+const DEGRAUS = [1, 0.88, 0.76, 0.66, 0.57, 0.5];
+
 export class Renderizador {
   renderer: THREE.WebGLRenderer;
-  composer: EffectComposer;
-  renderPass: RenderPass;
   bloom: UnrealBloomPass | null = null;
-  final: ShaderPass;
   preset: PresetQualidade;
+  private alvo: THREE.WebGLRenderTarget;
+  private final: THREE.ShaderMaterial;
+  private quad: FullScreenQuad;
   private largura = 1;
   private altura = 1;
+  // resolução automática
+  private degrau = 0;
+  private soma = 0;
+  private nQuadros = 0;
+  private folga = 0;
+  private teto = 0; // melhor degrau que esta máquina já mostrou aguentar
+  private tTeto = 0;
+  private tLento = 0;
+  lento = false; // no degrau mais baixo e ainda assim devagar
 
-  constructor(canvas: HTMLCanvasElement, qualidade: Qualidade, cena: THREE.Scene, camera: THREE.Camera) {
+  constructor(canvas: HTMLCanvasElement, qualidade: Qualidade, private cena: THREE.Scene) {
     this.preset = PRESETS[qualidade];
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     const r = this.renderer;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -96,43 +122,82 @@ export class Renderizador {
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.shadowMap.autoUpdate = false;
+    // conferir cada shader obriga o navegador a esperar a placa: só no desenvolvimento
+    r.debug.checkShaderErrors = import.meta.env.DEV;
 
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: this.preset.msaa });
-    this.composer = new EffectComposer(r, rt);
-    this.renderPass = new RenderPass(cena, camera);
-    this.composer.addPass(this.renderPass);
-    if (this.preset.bloom) {
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.55, 0.82);
-      this.composer.addPass(this.bloom);
-    }
-    this.composer.addPass(new OutputPass());
-    this.final = new ShaderPass(FinalShader);
-    this.composer.addPass(this.final);
+    this.alvo = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: this.preset.msaa });
+    if (this.preset.bloom) this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.55, 0.82);
+    this.final = new THREE.ShaderMaterial({ name: 'Final', uniforms: THREE.UniformsUtils.clone(FinalShader.uniforms), vertexShader: FinalShader.vertexShader, fragmentShader: FinalShader.fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
+    this.quad = new FullScreenQuad(this.final);
     this.redimensionar();
     window.addEventListener('resize', () => this.redimensionar());
+    document.addEventListener('visibilitychange', () => { this.soma = 0; this.nQuadros = 0; });
   }
 
   get u(): Record<string, THREE.IUniform> { return this.final.uniforms; }
+  get escalaAtual(): number { return DEGRAUS[this.degrau]; }
 
   redimensionar(): void {
-    const dpr = Math.min(window.devicePixelRatio || 1, this.preset.dprMax) * this.preset.escala;
+    const dpr = Math.min(window.devicePixelRatio || 1, this.preset.dprMax) * this.preset.escala * DEGRAUS[this.degrau];
     this.largura = window.innerWidth;
     this.altura = window.innerHeight;
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(this.largura, this.altura, false);
-    this.composer.setPixelRatio(dpr);
-    this.composer.setSize(this.largura, this.altura);
-    this.final.uniforms.resolucao.value.set(this.largura * dpr, this.altura * dpr);
+    const w = Math.max(1, Math.floor(this.largura * dpr)), h = Math.max(1, Math.floor(this.altura * dpr));
+    this.alvo.setSize(w, h);
+    // o brilho em volta das luzes é borrado: metade da resolução basta
+    this.bloom?.setSize(w / 2, h / 2);
+    this.final.uniforms.resolucao.value.set(w, h);
     const evento = new CustomEvent('redimensionou', { detail: { w: this.largura, h: this.altura } });
     window.dispatchEvent(evento);
   }
 
   get aspecto(): number { return this.largura / Math.max(1, this.altura); }
 
+  // a cada quadro jogado: mede o tempo real e muda a resolução quando precisa
+  medir(dt: number): void {
+    if (dt <= 0) return;
+    this.soma += Math.min(dt, 0.5);
+    this.nQuadros++;
+    this.tTeto += dt;
+    if (this.soma < 1.2 || this.nQuadros < 4) return;
+    const media = this.soma / this.nQuadros;
+    this.soma = 0;
+    this.nQuadros = 0;
+    const ultimo = DEGRAUS.length - 1;
+    if (media > 1 / 43 && this.degrau < ultimo) {
+      // muito lento desce mais de um degrau de uma vez
+      this.degrau = Math.min(ultimo, this.degrau + (media > 1 / 24 ? 2 : 1));
+      this.teto = this.degrau;
+      this.tTeto = 0;
+      this.folga = 0;
+      this.redimensionar();
+    } else if (media < 1 / 56 && this.degrau > 0) {
+      this.folga++;
+      // só tenta subir depois de um tempo bom; o degrau que já falhou espera mais
+      const espera = this.degrau - 1 < this.teto ? 40 : 6;
+      if (this.folga >= 4 && this.tTeto > espera) { this.degrau--; this.folga = 0; this.tTeto = 0; this.redimensionar(); }
+    } else this.folga = 0;
+    this.tLento = media > 1 / 26 && this.degrau === ultimo ? this.tLento + 1 : 0;
+    this.lento = this.tLento >= 5;
+  }
+
+  // prepara os shaders do jeito que o jogo usa (alvo em alta faixa, sem curva de cor)
+  comAlvo<T>(f: () => T): T {
+    const antes = this.renderer.getRenderTarget();
+    this.renderer.setRenderTarget(this.alvo);
+    try { return f(); } finally { this.renderer.setRenderTarget(antes); }
+  }
+
   render(camera: THREE.Camera, tempo: number): void {
-    this.renderPass.camera = camera;
+    const r = this.renderer;
+    r.setRenderTarget(this.alvo);
+    r.render(this.cena, camera);
+    this.bloom?.render(r, this.alvo, this.alvo, 0, false);
+    this.final.uniforms.tDiffuse.value = this.alvo.texture;
     this.final.uniforms.tempo.value = tempo;
-    this.renderer.shadowMap.needsUpdate = true;
-    this.composer.render();
+    this.final.uniforms.exposicao.value = r.toneMappingExposure;
+    r.setRenderTarget(null);
+    this.quad.render(r);
   }
 }

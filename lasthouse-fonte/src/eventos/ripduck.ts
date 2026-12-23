@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Evento } from './evento';
+import type { Evento, Guardado } from './evento';
 import type { Jogo } from '../jogo/jogo';
 import type { Som } from '../audio/motor';
 import { TELA, MESA_X } from '../config';
@@ -295,6 +295,30 @@ export class EventoRipDuck implements Evento {
       gostou: 'perguntou "gostou?"', aliado: 'ALIADO', explodindo: 'PC EXPLODINDO', fim: j.historia.pcExplodiu ? 'PC explodiu' : 'fim',
     };
     return `RipDuck: ${nomes[this.fase]}`;
+  }
+
+  guardar(): Guardado | null {
+    if (this.fase === 'video' || this.fase === 'explodindo' || this.jogo.p.clipe.ativo) return null;
+    // a notificação que já chegou e a pergunta sem resposta voltam como "o clipe está para chegar"
+    const espera = this.fase === 'esperando' || this.fase === 'notificou' || this.fase === 'gostou';
+    return { fase: espera ? 'esperando' : this.fase === 'perguntou' ? 'nada' : this.fase, alvo: this.fase === 'esperando' ? this.alvoMinuto : 0, dica: this.dicaMinuto, deuDica: this.deuDica };
+  }
+
+  retomar(g: Guardado): void {
+    const { chat, clipe } = this.jogo.p;
+    this.fase = g.fase as Fase;
+    this.dicaMinuto = Number(g.dica);
+    this.deuDica = !!g.deuDica;
+    this.abriuAntes = this.fase !== 'nada';
+    if (this.fase === 'esperando') {
+      this.alvoMinuto = Math.max(Number(g.alvo), this.jogo.minuto + 3);
+      this.conversa = [{ meu: false, texto: 'quer um clipe seu, b3nny?' }, { meu: true, texto: 'sim' }, { meu: false, texto: 'vou mandar a qualquer hora' }];
+      clipe.preparar();
+    }
+    if (this.fase === 'aliado') {
+      chat.aliadoRipDuck = true;
+      this.conversa = [{ meu: false, texto: '🦆 tô de olho no chat pra você.' }];
+    }
   }
 
   reiniciar(): void {

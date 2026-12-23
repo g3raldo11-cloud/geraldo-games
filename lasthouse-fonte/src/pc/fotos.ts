@@ -14,22 +14,26 @@ function srgb(x: number): number { return x <= 0.0031308 ? 12.92 * x : 1.055 * M
 
 export class Fotografo {
   private rt: THREE.WebGLRenderTarget | null = null;
-  private buf = new Uint8Array(0);
 
-  constructor(private renderer: THREE.WebGLRenderer, private cena: THREE.Scene, private cam: THREE.PerspectiveCamera, private flash: THREE.SpotLight) {}
+  constructor(private renderer: THREE.WebGLRenderer, private cena: THREE.Scene, private cam: THREE.PerspectiveCamera, private flash: THREE.SpotLight, private mostrarTudo: (sim: boolean) => void) {}
 
   tirar(pos: THREE.Vector3, alvo: THREE.Vector3, w = W0, h = H0, op: OpcoesFoto = {}): HTMLCanvasElement {
     const { renderer, cam, flash } = this;
     if (!this.rt || this.rt.width !== w || this.rt.height !== h) {
       this.rt?.dispose();
       this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, depthBuffer: true });
-      this.buf = new Uint8Array(w * h * 4);
     }
     // guarda tudo que vai mexer
     const p0 = cam.position.clone(), q0 = cam.quaternion.clone(), fov0 = cam.fov, asp0 = cam.aspect;
     const fi = flash.intensity, fa = flash.angle, fd = flash.distance, fp = flash.penumbra;
     const rt0 = renderer.getRenderTarget();
+    // a foto volta em branco e se revela sozinha quando a placa entrega os pontos: esperar por eles
+    // aqui parava o jogo
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const buf = new Uint8Array(w * h * 4);
     try {
+      this.mostrarTudo(true);
       cam.position.copy(pos);
       cam.lookAt(alvo);
       cam.fov = op.fov ?? 58;
@@ -43,11 +47,11 @@ export class Fotografo {
       flash.updateMatrixWorld(true);
       flash.target.updateMatrixWorld(true);
       // as sombras da lanterna precisam sair do lugar novo do flash
-      renderer.shadowMap.needsUpdate = true;
+      if (flash.castShadow) { flash.shadow.needsUpdate = true; renderer.shadowMap.needsUpdate = true; }
       renderer.setRenderTarget(this.rt);
       renderer.clear();
       renderer.render(this.cena, cam);
-      renderer.readRenderTargetPixels(this.rt, 0, 0, w, h, this.buf);
+      renderer.readRenderTargetPixelsAsync(this.rt, 0, 0, w, h, buf).then(() => this.revelar(cv, buf, op), () => { /* fica preta */ });
     } finally {
       renderer.setRenderTarget(rt0);
       cam.position.copy(p0);
@@ -56,21 +60,22 @@ export class Fotografo {
       cam.aspect = asp0;
       cam.updateProjectionMatrix();
       cam.updateMatrixWorld(true);
+      this.mostrarTudo(false);
+      if (flash.castShadow) flash.shadow.needsUpdate = true;
       flash.intensity = fi; flash.angle = fa; flash.distance = fd; flash.penumbra = fp;
     }
-    return this.revelar(w, h, op);
+    return cv;
   }
 
   // linear -> tela, com cara de foto de celular com flash
-  private revelar(w: number, h: number, op: OpcoesFoto): HTMLCanvasElement {
+  private revelar(cv: HTMLCanvasElement, b: Uint8Array, op: OpcoesFoto): void {
+    const w = cv.width, h = cv.height;
     const exp = op.exposicao ?? 1.6;
     const lut = new Uint8ClampedArray(256);
     for (let i = 0; i < 256; i++) lut[i] = Math.round(srgb(aces((i / 255) * exp)) * 255);
-    const cv = document.createElement('canvas');
-    cv.width = w; cv.height = h;
     const c = cv.getContext('2d')!;
     const img = c.createImageData(w, h);
-    const d = img.data, b = this.buf;
+    const d = img.data;
     const grao = op.grao ?? 10;
     for (let y = 0; y < h; y++) {
       const src = (h - 1 - y) * w * 4; // o alvo de render vem de cabeça para baixo
@@ -95,7 +100,6 @@ export class Fotografo {
       c.textAlign = 'right';
       c.fillText(op.carimbo, w - 8, h - 8);
     }
-    return cv;
   }
 
   descartar(): void { this.rt?.dispose(); this.rt = null; }

@@ -9,21 +9,65 @@ export const gerenciador = new THREE.LoadingManager();
 const gltf = new GLTFLoader(gerenciador);
 gltf.setMeshoptDecoder(MeshoptDecoder);
 const texLoader = new THREE.TextureLoader(gerenciador);
+// decodifica as imagens fora da thread principal (senão a tela trava em cada uma)
+const bitmapLoader = typeof createImageBitmap === 'function' ? new THREE.ImageBitmapLoader(gerenciador) : null;
+bitmapLoader?.setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 const cacheTex = new Map<string, THREE.Texture>();
 const cacheMat = new Map<string, THREE.MeshStandardMaterial>();
 let anisotropia = 4;
 
 export function definirAnisotropia(n: number): void { anisotropia = n; }
 
-export function carregarGLB(nome: string): Promise<GLTF> {
-  return gltf.loadAsync(`${ASSETS}${nome}`);
+// Começa a baixar os arquivos já; quem pedir o mesmo arquivo depois recebe o que já chegou.
+THREE.Cache.enabled = true;
+export function baixarAntes(nomes: string[]): void {
+  const f = new THREE.FileLoader(gerenciador);
+  f.setResponseType('arraybuffer');
+  for (const n of nomes) f.load(`${ASSETS}${n}`, () => { /* fica guardado em THREE.Cache */ }, undefined, () => { /* quem usa trata o erro */ });
+}
+
+// espera a fila de arquivos esvaziar (as texturas chegam depois dos modelos)
+let naFila = 0;
+gerenciador.onStart = () => { naFila = 1; };
+gerenciador.onLoad = () => { naFila = 0; };
+export async function arquivosProntos(limite = 120): Promise<void> {
+  for (let i = 0; i < limite * 20 && naFila; i++) await new Promise((r) => { window.setTimeout(r, 50); });
+}
+
+export async function carregarGLB(nome: string): Promise<GLTF> {
+  const g = await gltf.loadAsync(`${ASSETS}${nome}`);
+  g.scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshPhysicalMaterial[]) {
+      // vidro com transmissão desenha a cena inteira outra vez a cada quadro: aqui ele é só transparente
+      if (mat.transmission > 0) {
+        mat.transmission = 0;
+        mat.transparent = true;
+        mat.opacity = Math.min(mat.opacity, 0.14);
+        mat.depthWrite = false;
+        mat.needsUpdate = true;
+      }
+    }
+  });
+  return g;
+}
+
+function carregarImagem(url: string): THREE.Texture {
+  if (!bitmapLoader) return texLoader.load(url);
+  const t = new THREE.Texture();
+  t.flipY = false; // já vem virada
+  bitmapLoader.load(url, (img) => { t.image = img; t.needsUpdate = true; }, undefined, () => {
+    texLoader.load(url, (r) => { t.flipY = true; t.image = r.image; t.needsUpdate = true; });
+  });
+  return t;
 }
 
 export function textura(caminho: string, srgb: boolean): THREE.Texture {
   const chave = caminho + (srgb ? '|s' : '|l');
   let t = cacheTex.get(chave);
   if (!t) {
-    t = texLoader.load(`${ASSETS}${caminho}`);
+    t = carregarImagem(`${ASSETS}${caminho}`);
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = anisotropia;

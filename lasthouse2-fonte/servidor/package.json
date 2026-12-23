@@ -1,0 +1,21 @@
+{
+  "name": "lasthouse-chat-ia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Função de servidor do chat com IA do LAST HOUSE ONLINE (Cloudflare Worker). A chave da API fica aqui, nunca no site.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "checar": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.24.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "latest",
+    "typescript": "^5.9.3",
+    "wrangler": "latest"
+  }
+}

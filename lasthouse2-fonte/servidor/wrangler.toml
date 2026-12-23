@@ -1,0 +1,9 @@
+# Função de servidor do chat com IA (Cloudflare Workers)
+name = "lasthouse-chat-ia"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# sites que podem usar esta função (separados por vírgula)
+ORIGENS = "https://g3raldo11-cloud.github.io,http://localhost:5173,http://127.0.0.1:8765"

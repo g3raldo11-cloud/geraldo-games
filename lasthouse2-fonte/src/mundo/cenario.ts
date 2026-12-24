@@ -130,7 +130,7 @@ export class Cenario {
       tSondas: u(this.sondas.tex), tVista: u(this.sondas.vis), uGMin: u(this.sondas.uMin), uGPasso: u(this.sondas.uPasso), uGFim: u(this.sondas.uFim),
       uCaps: u(this.uCaps), uVulto: u(this.uVulto), uVultoFaixa: u(this.uVultoFaixa), uVultos: u(0),
       uLanterna: u(new THREE.Vector4(0, 0, 0, 0.86)), uLanternaDir: u(new THREE.Vector4(0, 0, -1, 0.97)), uLanternaCor: u(new THREE.Color(0, 0, 0)),
-      uSolta: u([new THREE.Vector4(0, 0, 0, 4), new THREE.Vector4(0, 0, 0, 4)]), uSoltaCor: u([new THREE.Color(0, 0, 0), new THREE.Color(0, 0, 0)]),
+      uSolta: u([new THREE.Vector4(0, 0, 0, 4), new THREE.Vector4(0, 0, 0, 4)]), uSoltaCor: u([new THREE.Color(0, 0, 0), new THREE.Color(0, 0, 0)]), uLuzes: u(7),
     };
     const vazia = preta();
     const tres = (): THREE.IUniform[] => [u(vazia), u(vazia), u(vazia)];

@@ -131,7 +131,7 @@ export class Menu {
   liberar(): void {
     this.pronto = true;
     this.raiz.dataset.pronto = '1';
-    try { sessionStorage.removeItem('lho_recarregou'); } catch { /* sem memória: nada a apagar */ } // abriu: ver index.html
+    try { sessionStorage.removeItem('lho2_recarregou'); } catch { /* sem memória: nada a apagar */ } // abriu: ver index.html
     this.chegando(0);
     const quer = this.quer;
     this.quer = null;

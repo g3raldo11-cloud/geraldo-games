@@ -81,7 +81,7 @@ export class Luzes {
     F.lua.copy(COR.lua).multiplyScalar(Math.max(0, 1 - a / 0.4));
     F.ceuNoite.copy(COR.ceuNoite).multiplyScalar(1 - a * 0.5).add(this.c.copy(COR.ceuDia).multiplyScalar(a * a * 0.8));
     F.sol.copy(COR.sol).multiplyScalar(a > 0.4 ? a * Math.min(1, (a - 0.4) / 0.25) : 0);
-    F.ceuDia.copy(COR.ceuDia).multiplyScalar(a * a * 14); // de manhã o quarto inteiro clareia
+    F.ceuDia.copy(COR.ceuDia).multiplyScalar(a * a * 34); // de manhã o quarto inteiro clareia
     // o que cada cômodo manda para fora: pela porta e pela janela
     F.portaQuarto.copy(F.monitor).multiplyScalar(0.42).add(this.c.copy(F.abajur).multiplyScalar(0.38)).add(this.c.copy(F.ledA).multiplyScalar(0.2));
     F.janQuarto.copy(F.monitor).multiplyScalar(0.35).add(this.c.copy(F.abajur).multiplyScalar(0.9)).add(this.c.copy(F.ledA).multiplyScalar(0.5));
@@ -93,8 +93,8 @@ export class Luzes {
     p('casa', 1, F.corredor, 2.2); p('casa', 2, F.banheiro, 2.2); p('casa', 3, F.sala, 2.2); p('casa', 7, this.c.setRGB(0.5, 0.05, 0.02), 0.85 + 0.15 * Math.sin(tempo * 11) * Math.sin(tempo * 3.1));
     p('fora', 2, F.varanda, 3.2);
     const neblina = this.cena.fog as THREE.FogExp2 | null;
-    neblina?.color.setRGB(0.0085 + a * 0.55, 0.0118 + a * 0.42, 0.0195 + a * 0.32);
-    (this.cen.comuns.uCeuTopo.value as THREE.Vector3).set(0.0011 + a * 0.26, 0.0017 + a * 0.38, 0.0040 + a * 0.60);
+    neblina?.color.setRGB(0.0085 + a * 0.44, 0.0118 + a * 0.235, 0.0195 + a * 0.115); // manhã alaranjada
+    (this.cen.comuns.uCeuTopo.value as THREE.Vector3).set(0.0011 + a * 0.17, 0.0017 + a * 0.24, 0.0040 + a * 0.42);
   }
 
   // soma as lâmpadas de cada cômodo à vista, escolhe as duas luzes soltas e ajusta a exposição do olho
@@ -129,6 +129,8 @@ export class Luzes {
       s.luz.getWorldPosition(this.v); uS[i].set(this.v.x, this.v.y, this.v.z, s.luz.distance || 4);
       uC[i].copy(s.luz.color).multiplyScalar(s.luz.intensity * Math.max(this.fator[i], s.peso > 20 ? 1 : 0) / Math.PI);
     }
+    // quantas luzes o shader percorre: as 4 do cômodo, a lanterna e as soltas (só as que estão valendo)
+    cen.comuns.uLuzes.value = uC[1].r + uC[1].g + uC[1].b > 0 ? 7 : uC[0].r + uC[0].g + uC[0].b > 0 ? 6 : 5;
     // o olho se acostuma: no claro fecha, no escuro abre um pouco (o escuro continua escuro)
     const onde = zona === 'fora' ? (olho.z > -1.4 ? 'frente' : 'fundos') : zona;
     const l = cen.sondas.em(COMODOS.indexOf(onde), olho, this.c), e = l.r * 0.2126 + l.g * 0.7152 + l.b * 0.0722;

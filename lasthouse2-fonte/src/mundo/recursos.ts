@@ -3,10 +3,9 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { ASSETS } from '../config';
 
-// Downloads, modelos (GLB com meshopt + webp) e texturas PBR (ambientCG).
+// Downloads, modelos dos personagens (GLB com meshopt + webp) e texturas soltas.
 //
-// O jogo abre com o mínimo: uma versão pequena de todas as texturas (mini.bin), o que fica na mesa do
-// PC e o Pablo. O resto entra numa fila e chega com o jogo já aberto.
+// O jogo abre com o mínimo: o quarto e o Pablo. O resto entra numa fila e chega com o jogo já aberto.
 
 // ---------- fila de downloads ----------
 // O nível diz a ordem, para baixar e para entrar em cena. "abrir" é o que o jogo precisa para abrir: os outros
@@ -103,7 +102,6 @@ function corLisa(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): b
 
 // Cada jeito diferente de material é um shader a mais para a placa montar. Estes viram iguais aos outros
 // sem mudar a imagem (medido de 14 ângulos em cada modelo).
-const DOIS_LADOS = /leaves|fern|speakers|bristles|fringe|lamp_arm_01_light|Camera_01_body|old_bed_frame|plastic_crate/i;
 const simples = new Map<THREE.Material, THREE.Material>();
 function simplificar(m0: THREE.Material): THREE.Material {
   const feito = simples.get(m0);
@@ -117,7 +115,7 @@ function simplificar(m0: THREE.Material): THREE.Material {
     THREE.MeshStandardMaterial.prototype.copy.call(m, f);
   }
   if (m.emissiveMap && m.emissive.getHex() === 0) m.emissiveMap = null;
-  if (!DOIS_LADOS.test(m.name) && m.side === THREE.DoubleSide) { m.side = THREE.FrontSide; m.shadowSide = THREE.DoubleSide; }
+  if (m.side === THREE.DoubleSide) { m.side = THREE.FrontSide; m.shadowSide = THREE.DoubleSide; }
   m.forceSinglePass = true;
   simples.set(m0, m);
   simples.set(m, m);
@@ -140,15 +138,7 @@ export async function decodificar(dados: ArrayBuffer | Uint8Array<ArrayBuffer>):
   }
 }
 
-const pequenas = new Map<string, Imagem>();
-export async function abrirMiniaturas(pacote: Promise<ArrayBuffer>): Promise<void> {
-  const b = await pacote;
-  const n = new DataView(b).getUint32(0, true);
-  const indice = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as Record<string, [number, number]>;
-  await Promise.all(Object.entries(indice).map(async ([nome, [o, t]]) => { pequenas.set(nome, await decodificar(new Uint8Array(b, 4 + n + o, t))); }));
-}
-
-// o pacote das pequenas não veio (há redes que bloqueiam): uma cor só, até a imagem grande chegar
+// uma cor só, até a imagem de verdade chegar
 const LISAS: Record<string, string> = { cor: '#6b6359', nor: '#8080ff', orm: '#ffc800' };
 function imagemLisa(caminho: string): Imagem {
   const img = document.createElement('canvas');
@@ -166,7 +156,6 @@ function por(t: THREE.Texture, i: Imagem): void {
 }
 
 const cacheTex = new Map<string, THREE.Texture>();
-const cacheMat = new Map<string, THREE.MeshStandardMaterial>();
 let anisotropia = 4;
 export function definirAnisotropia(n: number): void { anisotropia = n; }
 
@@ -188,7 +177,7 @@ export function textura(caminho: string, srgb: boolean): THREE.Texture {
   let t = cacheTex.get(chave);
   if (!t) {
     t = new THREE.Texture();
-    por(t, pequenas.get(caminho) ?? imagemLisa(caminho));
+    por(t, imagemLisa(caminho));
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = anisotropia;
@@ -222,126 +211,6 @@ export function igualar(raiz: THREE.Object3D): void {
       m.aoMap ??= NEUTRA;
     }
   });
-}
-
-// ---------- o que chega depois ----------
-// Um lugar já reservado na cena, esperando o arquivo: "montar" põe o modelo lá e devolve as peças novas.
-// "pronta" é para quem não entra na cena do jeito comum (a folhagem, que só aparece lá fora).
-export interface Encomenda { arquivo: string; grupo: string; nivel: number; montar(g: GLTF): THREE.Object3D[]; pronta?(): void }
-
-// Devolve o lugar vazio, que já pode ser posicionado. "alvo" é o tamanho que o modelo deve ter, em metros.
-export function encomendar(lista: Encomenda[], pai: THREE.Object3D, nome: string, grupo: string, nivel: number,
-  alvo: number | null = null, eixo: 'h' | 'y' = 'h', aoMontar?: (o: THREE.Object3D) => void): THREE.Group {
-  const lugar = new THREE.Group();
-  pai.add(lugar);
-  lista.push({
-    arquivo: `modelos/${nome}.glb`, grupo, nivel,
-    montar: (g) => {
-      const c = g.scene.clone(true);
-      const { grupo: o, tam } = embrulhar(c);
-      if (alvo) {
-        const s = alvo / (eixo === 'h' ? Math.max(tam.x, tam.z) : tam.y);
-        c.scale.multiplyScalar(s);
-        c.position.multiplyScalar(s);
-      }
-      sombras(o);
-      lugar.add(o);
-      aoMontar?.(o);
-      return [o];
-    },
-  });
-  return lugar;
-}
-
-export interface OpcoesPBR {
-  cor?: number; // tinge a textura de cor
-  rugosidade?: number; // multiplicador
-  metal?: number;
-  normal?: number;
-  sem?: ('nor' | 'orm')[];
-  envInt?: number;
-}
-
-// Material PBR de um conjunto ambientCG convertido: <nome>_cor/_nor/_orm.webp
-// (ORM: R = oclusão, G = rugosidade, B = metal). As UVs dos objetos são em metros.
-export function materialPBR(nome: string, op: OpcoesPBR = {}, chave = ''): THREE.MeshStandardMaterial {
-  const k = nome + JSON.stringify(op) + chave;
-  const existente = cacheMat.get(k);
-  if (existente) return existente;
-  const sem = op.sem ?? [];
-  const m = new THREE.MeshStandardMaterial({
-    map: textura(`texturas/${nome}_cor.webp`, true),
-    color: op.cor ?? 0xffffff,
-    roughness: op.rugosidade ?? 1,
-    metalness: op.metal ?? 0,
-  });
-  if (!sem.includes('nor')) {
-    m.normalMap = textura(`texturas/${nome}_nor.webp`, false);
-    const n = op.normal ?? 1;
-    m.normalScale.set(n, n);
-  }
-  if (!sem.includes('orm')) {
-    const orm = textura(`texturas/${nome}_orm.webp`, false);
-    m.roughnessMap = orm;
-    m.metalnessMap = orm; // sem metal o valor é zero e a imagem não muda nada
-    m.aoMap = orm;
-    m.aoMapIntensity = 0.9;
-  }
-  if (op.envInt !== undefined) m.envMapIntensity = op.envInt;
-  m.name = nome;
-  cacheMat.set(k, m);
-  return m;
-}
-
-// Ajusta as UVs de uma geometria para "metros" (tamanho do ladrilho da textura).
-export function escalarUV(geo: THREE.BufferGeometry, su: number, sv: number, ou = 0, ov = 0): THREE.BufferGeometry {
-  const uv = geo.getAttribute('uv') as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su + ou, uv.getY(i) * sv + ov);
-  uv.needsUpdate = true;
-  return geo;
-}
-
-// Caixa com UV em metros em todas as faces (para paredes, móveis).
-export function caixaUV(w: number, h: number, d: number, ladrilho = 1): THREE.BoxGeometry {
-  const g = new THREE.BoxGeometry(w, h, d);
-  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
-  // ordem das faces: +x, -x, +y, -y, +z, -z (4 vértices cada)
-  const dims: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-  for (let f = 0; f < 6; f++) {
-    for (let v = 0; v < 4; v++) {
-      const i = f * 4 + v;
-      uv.setXY(i, uv.getX(i) * dims[f][0] / ladrilho, uv.getY(i) * dims[f][1] / ladrilho);
-    }
-  }
-  uv.needsUpdate = true;
-  return g;
-}
-
-export function sombras(o: THREE.Object3D, projeta = true, recebe = true): void {
-  o.traverse((c) => {
-    const m = c as THREE.Mesh;
-    if (m.isMesh) { m.castShadow = projeta; m.receiveShadow = recebe; }
-  });
-}
-
-// Coloca um modelo carregado apoiado no chão (y=0), centralizado em x/z, e devolve as medidas.
-export function apoiar(o: THREE.Object3D): THREE.Vector3 {
-  o.updateMatrixWorld(true);
-  const caixa = new THREE.Box3().setFromObject(o);
-  const tam = caixa.getSize(new THREE.Vector3());
-  const centro = caixa.getCenter(new THREE.Vector3());
-  o.position.x -= centro.x;
-  o.position.z -= centro.z;
-  o.position.y -= caixa.min.y;
-  return tam;
-}
-
-// Envolve o objeto num grupo já apoiado no chão (o grupo pode então ser posicionado/girado).
-export function embrulhar(o: THREE.Object3D): { grupo: THREE.Group; tam: THREE.Vector3 } {
-  const grupo = new THREE.Group();
-  grupo.add(o);
-  const tam = apoiar(o);
-  return { grupo, tam };
 }
 
 // Textura feita em canvas (rótulos, pôsteres, cartas de pinheiro...).

@@ -72,7 +72,7 @@ export function qualidadeDoPC(): Qualidade {
 }
 
 // "Automático": a placa dá o palpite; se numa noite ficou pesado mesmo assim, a próxima abre mais leve.
-const CHAVE_AUTO = 'lho_auto_v1';
+const CHAVE_AUTO = 'lho2_auto';
 const NIVEIS: Qualidade[] = ['baixo', 'medio', 'alto', 'ultra'];
 export function qualidadeAutomatica(): Qualidade {
   const palpite = qualidadeDoPC();
@@ -87,7 +87,7 @@ export function rebaixarAutomatica(atual: Qualidade): void {
 }
 
 // v2: a escolha guardada antes era sempre "alto", pesada demais para muito PC
-const CHAVE = 'lho_opcoes_v2';
+const CHAVE = 'lho2_opcoes';
 
 export function carregarOpcoes(): Opcoes {
   const padrao: Opcoes = { qualidade: 'auto', reduzirFlashes: false, legendas: true, volume: 0.8, sensibilidade: 1, modoTeste: false, chatNaTela: true };

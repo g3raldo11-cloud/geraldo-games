@@ -15,7 +15,7 @@ export interface Salvo {
   eventos: Record<string, Guardado>;
 }
 
-const CHAVE = 'lho_salvo_v1';
+const CHAVE = 'lho2_salvo';
 
 export function lerSalvo(): Salvo | null {
   try {

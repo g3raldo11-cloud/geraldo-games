@@ -59,9 +59,18 @@ export async function placaLivre(r: THREE.WebGLRenderer, limite = 20000): Promis
 const desenhavel = (o: THREE.Object3D): boolean =>
   !o.layers.isEnabled(CAMADA_ALVO) && ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Line).isLine);
 const NADA = (): void => { /* sem barra */ };
+// o que ninguém nota que falta no primeiro instante: as árvores e o chão lá fora, o interior da boca do Pablo e
+// as roupas dentro do guarda-roupa fechado (marcadas com userData.esperar)
+const podeEsperar = (o: THREE.Object3D): boolean => {
+  const d = ((o as THREE.Mesh).material as THREE.ShaderMaterial).defines;
+  if (o.name === 'boca' || (d && ('INSTANCIA' in d || 'CHAO' in d))) return true;
+  for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q.userData.esperar) return true;
+  return false;
+};
 
 export class Preparo {
   private depois: THREE.Object3D[] = [];
+  private guardadas = new Map<THREE.Object3D, number>(); // peças escondidas até ficarem prontas → camadas de verdade
   private pedidos = new WeakSet<THREE.Object3D>(); // peças com o shader já pedido
   private feitas = new Set<THREE.Texture>();
   private usados = new Set<unknown>(); // shaders que já desenharam alguma coisa
@@ -86,7 +95,10 @@ export class Preparo {
     this.cena.traverse((o) => {
       // toda luz ligada precisa valer também para a câmera de preparo (senão o shader sai outro)
       if ((o as THREE.Light).isLight && o.visible) o.layers.enable(CAMADA_PREPARO);
-      if (desenhavel(o)) (aparece(o) ? agora : this.depois).push(o);
+      if (!desenhavel(o)) return;
+      // cada shader a menos aqui é o jogo abrindo mais cedo; estas peças são as primeiras da fila de depois
+      if (!this.guardadas.has(o) && aparece(o) && podeEsperar(o)) { this.guardadas.set(o, o.layers.mask); o.layers.mask = 0; }
+      (aparece(o) ? agora : this.depois).push(o);
     });
     return agora;
   }
@@ -103,14 +115,22 @@ export class Preparo {
 
   // o resto do que já está na casa, em lotes: entre um e outro pode entrar uma coisa mais urgente
   lotes(): THREE.Object3D[][] {
-    const l: THREE.Object3D[][] = [];
-    for (let i = 0; i < this.depois.length; i += 40) l.push(this.depois.slice(i, i + 40));
+    const l: THREE.Object3D[][] = [], resto = this.depois.filter((o) => !this.guardadas.has(o));
+    if (this.guardadas.size) l.push([...this.guardadas.keys()]);
+    for (let i = 0; i < resto.length; i += 40) l.push(resto.slice(i, i + 40));
     this.depois = [];
     return l;
   }
 
   // sem pressa: "folga" diz quantos milissegundos descansar entre os pedaços (zero no menu)
-  async lote(objs: THREE.Object3D[], folga: () => number): Promise<void> { await this.montar(objs, NADA, folga); }
+  async lote(objs: THREE.Object3D[], folga: () => number): Promise<void> {
+    try { await this.montar(objs, NADA, folga); } finally {
+      for (const o of objs) {
+        const m = this.guardadas.get(o);
+        if (m !== undefined) { o.layers.mask = m; this.guardadas.delete(o); }
+      }
+    }
+  }
 
   // peças que acabaram de chegar (ainda escondidas)
   async pecas(raizes: THREE.Object3D[], folga: () => number): Promise<void> {

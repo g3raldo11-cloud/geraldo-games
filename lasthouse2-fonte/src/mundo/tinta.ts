@@ -53,7 +53,7 @@ float frestaVultos( vec3 p, vec3 n ) {
 // focos (lâmpadas com lugar certo), lanterna e a luz solta que os monstros trazem
 export const GLSL_FOCOS = /* glsl */`
 uniform vec4 uLanterna, uLanternaDir; uniform vec3 uLanternaCor;
-uniform vec4 uSolta[2]; uniform vec3 uSoltaCor[2];
+uniform vec4 uSolta[2]; uniform vec3 uSoltaCor[2]; uniform int uLuzes; // 4 lâmpadas do cômodo + lanterna + 2 soltas
 struct Raio { vec3 L; float e; float d; };
 Raio raioDe( vec4 pos, vec4 dim, vec4 lado, vec3 p ) {
   if ( pos.w > 1.5 ) return Raio( pos.xyz, dim.x, 100.0 );
@@ -204,45 +204,46 @@ void main() {
     if ( vDad.y > 7.5 ) { float x = vPos.x * 7.0 + sin( vPos.y * 2.1 + vPos.x * 1.3 ) * 0.5, cai = smoothstep( 0.35, 1.7, vPos.y ), fundo = 0.5 + 0.5 * sin( x + 0.6 * sin( x * 2.3 + 1.0 ) ); difusa *= mix( 0.86, 0.34 + 0.8 * fundo, 0.45 + 0.4 * cai ); }
   #endif
   difusa *= ao;
-  float sombraMaior = 1.0;
-  for ( int i = 0; i < 4; i ++ ) {
-    int k = q * 4 + i; int ch = int( uFocoLado[k].w ); if ( ch < 0 ) continue;
-    vec3 c = uCanal[q * 9 + ch]; if ( c.r + c.g + c.b < 1e-5 ) continue;
-    Raio r = raioDe( uFocoPos[k], uFocoDim[k], uFocoLado[k], vPos ); float ng = dot( Ng, r.L );
-    #ifdef LUZ_PRONTA
-      if ( ng <= 0.0 ) continue;
-      // na sombra dos móveis só chega luz rebatida, que não tem direção
-      float reto = min( lm[ch], r.e * ng ) / max( ng, 0.06 ) * smoothstep( 0.08, 0.55, lm[ch] / max( r.e * ng, 1e-7 ) );
-    #else
-      float reto = r.e * vista[i];
-    #endif
-    if ( reto < 1e-6 ) continue;
-    float s = sombraVultos( vPos + Ng * 0.012, r.L, r.d - 0.05, uFocoDim[k].w ), nl = max( dot( N, r.L ), 0.0 );
-    #ifdef LUZ_PRONTA
-      difusa += c * reto * ( nl * s - ng * ao );
-    #else
-      difusa += c * reto * nl * s;
-    #endif
-    // brilho: numa tela ou janela, o ponto do retângulo mais perto do reflexo
-    vec3 L = r.L; float a2 = a;
-    if ( uFocoPos[k].w < 1.5 ) {
-      vec3 R = reflect( - V, N ), ln = uFocoLado[k].xyz; float den = dot( R, ln );
-      if ( uFocoPos[k].w > 0.5 ) { if ( den < - 0.01 ) { vec3 e = normalize( vec3( ln.z, 0.0, - ln.x ) ), x = vPos + R * ( dot( uFocoPos[k].xyz - vPos, ln ) / den ) - uFocoPos[k].xyz; L = normalize( uFocoPos[k].xyz + e * clamp( dot( x, e ), - uFocoDim[k].y, uFocoDim[k].y ) + vec3( 0, 1, 0 ) * clamp( x.y, - uFocoDim[k].z, uFocoDim[k].z ) - vPos ); } }
-      a2 = min( 1.0, a + uFocoDim[k].y / ( 3.0 * r.d ) );
+  // todas as luzes num laço só (lâmpadas, lanterna, luzes soltas): a conta da sombra e a do brilho entram uma vez
+  // só no shader, e a placa o monta em bem menos tempo. O limite vem de fora para ela não desenrolar o laço
+  for ( int i = 0; i < uLuzes; i ++ ) {
+    vec3 c, Ld, L; float e, nl, nb, k, longe, a2 = max( a, 0.02 ), forma = 1.0, tira = 0.0; gPula = - 1;
+    if ( i < 4 ) {
+      int j = q * 4 + i, ch = int( uFocoLado[j].w ); if ( ch < 0 ) continue;
+      c = uCanal[q * 9 + ch]; if ( c.r + c.g + c.b < 1e-5 ) continue;
+      Raio r = raioDe( uFocoPos[j], uFocoDim[j], uFocoLado[j], vPos ); float ng = dot( Ng, r.L ); L = Ld = r.L;
+      #ifdef LUZ_PRONTA
+        if ( ng <= 0.0 ) continue;
+        // na sombra dos móveis só chega luz rebatida, que não tem direção
+        e = min( lm[ch], r.e * ng ) / max( ng, 0.06 ) * smoothstep( 0.08, 0.55, lm[ch] / max( r.e * ng, 1e-7 ) ); tira = ng * ao;
+      #else
+        e = r.e * vista[i];
+      #endif
+      if ( e < 1e-6 ) continue;
+      // brilho: numa tela ou janela, o ponto do retângulo mais perto do reflexo
+      a2 = a;
+      if ( uFocoPos[j].w < 1.5 ) {
+        vec3 R = reflect( - V, N ), ln = uFocoLado[j].xyz; float den = dot( R, ln );
+        if ( uFocoPos[j].w > 0.5 ) { if ( den < - 0.01 ) { vec3 t = normalize( vec3( ln.z, 0.0, - ln.x ) ), x = vPos + R * ( dot( uFocoPos[j].xyz - vPos, ln ) / den ) - uFocoPos[j].xyz; L = normalize( uFocoPos[j].xyz + t * clamp( dot( x, t ), - uFocoDim[j].y, uFocoDim[j].y ) + vec3( 0, 1, 0 ) * clamp( x.y, - uFocoDim[j].z, uFocoDim[j].z ) - vPos ); } }
+        a2 = min( 1.0, a + uFocoDim[j].y / ( 3.0 * r.d ) );
+      }
+      forma = a * a / ( a2 * a2 ); nl = max( dot( N, Ld ), 0.0 ); nb = max( dot( N, L ), 0.0 ); k = uFocoDim[j].w; longe = r.d - 0.05;
+    } else if ( i == 4 ) {
+      // lanterna: fica na mão de quem olha; o corpo dele (o primeiro vulto) não tampa a própria luz
+      c = uLanternaCor; if ( c.r <= 0.0 ) continue;
+      vec3 v = uLanterna.xyz - vPos; float d2 = dot( v, v ), d = sqrt( d2 ); L = Ld = v / d; e = facho( L, d2 ); if ( e <= 1e-5 ) continue;
+      gPula = 0; nl = nb = max( dot( N, L ), 0.0 ); k = 26.0; longe = d - 0.1;
+    } else {
+      c = uSoltaCor[i - 5]; if ( c.r + c.g + c.b <= 0.0 ) continue;
+      vec4 o = uSolta[i - 5]; vec3 v = o.xyz - vPos; float d2 = dot( v, v ), x = d2 / ( o.w * o.w ), d = sqrt( d2 ); if ( x > 1.0 ) continue;
+      L = Ld = v / d; e = ( 1.0 - x ) * ( 1.0 - x ) / ( d2 + 0.03 ); k = 7.0; longe = d - 0.05;
+      nl = nb = max( dot( N, L ), 0.0 ) * 0.85 + 0.15 * max( dot( Ng, L ) * 0.5 + 0.5, 0.0 );
     }
-    float vh, D = brilhoGGX( a2, N, V, L, vh ) * ( a * a ) / ( a2 * a2 );
-    espec += c * reto * s * max( dot( N, L ), 0.0 ) * D * ( F0 + ( 1.0 - F0 ) * pow( 1.0 - vh, 5.0 ) );
+    float s = sombraVultos( vPos + Ng * 0.012, Ld, longe, k ), vh, D = brilhoGGX( a2, N, V, L, vh ) * forma;
+    difusa += c * e * ( nl * s - tira );
+    espec += c * e * s * nb * D * ( F0 + ( 1.0 - F0 ) * pow( 1.0 - vh, 5.0 ) );
   }
-  // lanterna: fica na mão de quem olha; o corpo dele (o primeiro vulto) não tampa a própria luz
-  if ( uLanternaCor.r > 0.0 ) {
-    vec3 v = uLanterna.xyz - vPos; float d2 = dot( v, v ); vec3 L = v / sqrt( d2 ); float e = facho( L, d2 );
-    if ( e > 1e-5 ) { gPula = 0; e *= sombraVultos( vPos + Ng * 0.012, L, sqrt( d2 ) - 0.1, 26.0 ); gPula = - 1; float nl = max( dot( N, L ), 0.0 ), vh, D = brilhoGGX( max( a, 0.02 ), N, V, L, vh ); difusa += uLanternaCor * e * nl; espec += uLanternaCor * e * nl * D * ( F0 + ( 1.0 - F0 ) * pow( 1.0 - vh, 5.0 ) ); }
-  }
-  for ( int i = 0; i < 2; i ++ ) if ( uSoltaCor[i].r + uSoltaCor[i].g + uSoltaCor[i].b > 0.0 ) {
-    vec3 v = uSolta[i].xyz - vPos; float d2 = dot( v, v ), x = d2 / ( uSolta[i].w * uSolta[i].w ); if ( x > 1.0 ) continue;
-    float d = sqrt( d2 ); vec3 L = v / d; float nl = max( dot( N, L ), 0.0 ) * 0.85 + 0.15 * max( dot( Ng, L ) * 0.5 + 0.5, 0.0 ), e = ( 1.0 - x ) * ( 1.0 - x ) / ( d2 + 0.03 ), s = sombraVultos( vPos + Ng * 0.012, L, d - 0.05, 7.0 ), vh, D = brilhoGGX( max( a, 0.02 ), N, V, L, vh );
-    difusa += uSoltaCor[i] * e * nl * s; espec += uSoltaCor[i] * e * nl * s * D * ( F0 + ( 1.0 - F0 ) * pow( 1.0 - vh, 5.0 ) );
-  }
+  gPula = - 1;
   difusa = max( difusa, 0.0 );
   vec3 cor = alb * ( 1.0 - metal ) * difusa + espec;
   // reflexo do cômodo, com a paralaxe da caixa; onde a parede é escura o reflexo também é

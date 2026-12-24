@@ -11,7 +11,7 @@
 addEventListener('error', function (e) {
   var t = e.target, n = 9;
   if (!t || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
-  try { n = +(sessionStorage.lho_recarregou || 0); sessionStorage.lho_recarregou = n + 1; } catch (_) { /* sem memória: só avisa */ }
+  try { n = +(sessionStorage.lho2_recarregou || 0); sessionStorage.lho2_recarregou = n + 1; } catch (_) { /* sem memória: só avisa */ }
   if (n === 0) location.reload();
   else if (n === 1 && /^http/.test(location.protocol)) { var u = new URL(location.href); u.searchParams.set('v', Date.now()); location.replace(u.href); }
   else addEventListener('load', function () { document.getElementById('carregando-texto').textContent = 'Não deu para baixar o jogo. Confira a internet e aperte F5.'; });

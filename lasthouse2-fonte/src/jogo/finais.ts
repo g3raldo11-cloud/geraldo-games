@@ -12,7 +12,7 @@ import { CADEIRA_POS } from '../config';
 // SECRETO: o PC explode e a live cai (ripduck_clips). A cena é do evento; aqui só o registro.
 
 export type IdFinal = 'normal' | 'verdadeiro' | 'secreto';
-const CHAVE = 'lho_finais_v1';
+const CHAVE = 'lho2_finais';
 const NOMES: Record<IdFinal, string> = { normal: 'Normal', verdadeiro: 'Verdadeiro', secreto: 'Secreto' };
 const ORDEM: IdFinal[] = ['normal', 'verdadeiro', 'secreto'];
 

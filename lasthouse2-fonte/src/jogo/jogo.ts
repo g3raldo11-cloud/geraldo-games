@@ -1285,7 +1285,7 @@ export class Jogo {
     const zonaJog = jogador.modo === 'em_pe' ? zonaDe(jogador.pos.x, jogador.pos.z) : 'quarto';
     const estaFora = zonaJog === 'fora';
     animarCasa(P.casa, dt, this.tempoTotal, opcoes.reduzirFlashes, estaFora);
-    if (P.cena.fog instanceof THREE.FogExp2) P.cena.fog.density = amortecer(P.cena.fog.density, this.neblinaAlvo, 0.6, dt);
+    if (P.cena.fog instanceof THREE.FogExp2) P.cena.fog.density = amortecer(P.cena.fog.density, this.neblinaAlvo + luzes.amanhecer * 0.035, 0.6, dt);
     this.foraAgora = amortecer(this.foraAgora, estaFora ? 1 : 0, 2.5, dt);
     for (const s of this.ambFora) s.ganho.gain.value = this.foraAgora * (s === this.ambFora[0] ? 0.55 : 0.5);
     // a luz da CAM 2 acende quando ele levanta da cadeira e apaga quando senta (F liga e desliga);

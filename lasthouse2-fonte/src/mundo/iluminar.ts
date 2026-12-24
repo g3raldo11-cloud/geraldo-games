@@ -15,35 +15,36 @@ const LUZ = /* glsl */`
   #endif
   gMeu = qMeu;
   IncidentLight luz; luz.visible = true;
-  for ( int k = 0; k < 2; k ++ ) {
-    float peso = k == 0 ? 1.0 - qQuem.z : qQuem.z; if ( peso < 0.01 ) continue;
-    int q = int( k == 0 ? qQuem.x : qQuem.y ); vec4 vista = vistaDosFocos( q, pw );
+  vec4 vista[2];
+  for ( int k = 0; k < qSalas; k ++ ) {
+    float peso = k == 0 ? 1.0 - qQuem.z : qQuem.z; int q = int( k == 0 ? qQuem.x : qQuem.y ); vista[k] = vistaDosFocos( q, pw ) * peso;
     irradiance += peso * PI * luzSonda( q, pw + nw * 0.05, nw );
     #ifdef SEM_CUBO
       radiance += peso * 0.7 * luzSonda( q, pw, rw );
     #endif
-    for ( int i = 0; i < 4; i ++ ) {
-      int j = k * 4 + i, ch = int( qLado[j].w ); if ( ch < 0 ) continue;
-      vec3 c = qCanal[k * 9 + ch]; if ( c.r + c.g + c.b < 1e-5 ) continue;
-      Raio r = raioDe( qPos[j], qDim[j], qLado[j], pw );
-      luz.direction = normalize( ( viewMatrix * vec4( r.L, 0.0 ) ).xyz );
-      luz.color = c * ( r.e * PI * vista[i] * peso * sombraVultos( pw + nw * 0.012, r.L, r.d - 0.05, qDim[j].w ) );
-      RE_Direct( luz, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
-    }
   }
-  if ( uLanternaCor.r > 0.0 ) {
-    vec3 v = uLanterna.xyz - pw; float d2 = dot( v, v ); vec3 L = v / sqrt( d2 ); float e = facho( L, d2 );
-    if ( e > 1e-5 ) {
-      gPula = 0; e *= sombraVultos( pw + nw * 0.012, L, sqrt( d2 ) - 0.1, 26.0 ); gPula = - 1;
-      luz.direction = normalize( ( viewMatrix * vec4( L, 0.0 ) ).xyz ); luz.color = uLanternaCor * ( e * PI );
-      RE_Direct( luz, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  // todas as luzes num laço só (ver tinta.ts): lâmpadas do cômodo, lanterna, soltas e, na passagem, as do outro cômodo
+  int qtd = qSalas > 1 ? 11 : uLuzes;
+  for ( int i = 0; i < qtd; i ++ ) {
+    vec3 c, L; float e, kk = 0.0, longe = 0.0; gPula = - 1;
+    if ( i < 4 || i > 6 ) {
+      int k = i < 4 ? 0 : 1, j = i < 4 ? i : i - 3, ch = int( qLado[j].w ); if ( ch < 0 ) continue;
+      c = qCanal[k * 9 + ch]; if ( c.r + c.g + c.b < 1e-5 ) continue;
+      Raio r = raioDe( qPos[j], qDim[j], qLado[j], pw ); L = r.L; e = r.e * vista[k][j - k * 4]; kk = qDim[j].w; longe = r.d - 0.05;
+    } else if ( i == 4 ) {
+      c = uLanternaCor; if ( c.r <= 0.0 ) continue;
+      vec3 v = uLanterna.xyz - pw; float d2 = dot( v, v ), d = sqrt( d2 ); L = v / d; e = facho( L, d2 ); if ( e <= 1e-5 ) continue;
+      gPula = 0; kk = 26.0; longe = d - 0.1;
+    } else {
+      c = uSoltaCor[i - 5]; if ( c.r + c.g + c.b <= 0.0 ) continue;
+      vec4 o = uSolta[i - 5]; vec3 v = o.xyz - pw; float d2 = dot( v, v ), x = d2 / ( o.w * o.w ); if ( x > 1.0 ) continue;
+      L = v / sqrt( d2 ); e = ( 1.0 - x ) * ( 1.0 - x ) / ( d2 + 0.03 );
     }
-  }
-  for ( int i = 0; i < 2; i ++ ) if ( uSoltaCor[i].r + uSoltaCor[i].g + uSoltaCor[i].b > 0.0 ) {
-    vec3 v = uSolta[i].xyz - pw; float d2 = dot( v, v ), x = d2 / ( uSolta[i].w * uSolta[i].w ); if ( x > 1.0 ) continue;
-    luz.direction = normalize( ( viewMatrix * vec4( v, 0.0 ) ).xyz ); luz.color = uSoltaCor[i] * ( PI * ( 1.0 - x ) * ( 1.0 - x ) / ( d2 + 0.03 ) );
+    if ( kk > 0.0 ) e *= sombraVultos( pw + nw * 0.012, L, longe, kk ); // a luz solta não faz sombra em ninguém
+    luz.direction = normalize( ( viewMatrix * vec4( L, 0.0 ) ).xyz ); luz.color = c * ( e * PI );
     RE_Direct( luz, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   }
+  gPula = - 1;
   #ifndef SEM_CUBO
     radiance += textureLod( qCubo, rw, roughnessFactor * 6.0 ).rgb * qCuboForca;
   #endif
@@ -61,7 +62,7 @@ const PARS = `
 ${GLSL_SONDAS}
 ${GLSL_VULTOS}
 ${GLSL_FOCOS}
-uniform vec3 qQuem, qCanal[18]; uniform vec4 qPos[8], qDim[8], qLado[8]; uniform int qMeu; uniform samplerCube qCubo; uniform float qCuboForca;
+uniform vec3 qQuem, qCanal[18]; uniform vec4 qPos[8], qDim[8], qLado[8]; uniform int qMeu, qSalas; uniform samplerCube qCubo; uniform float qCuboForca;
 `;
 
 // Quem é iluminado: guarda em que cômodo está e o de onde acabou de sair (a luz passa de um para o outro sem pulo)
@@ -73,7 +74,7 @@ export class Iluminado {
   constructor(private c: Cenario) {
     this.u = {
       qQuem: { value: new THREE.Vector3() }, qCanal: { value: new Float32Array(54) }, qPos: { value: new Float32Array(32) }, qDim: { value: new Float32Array(32) },
-      qLado: { value: new Float32Array(32) }, qMeu: { value: -1 }, qCubo: { value: c.uniformesDe('quarto').tCubo.value }, qCuboForca: { value: 0 },
+      qLado: { value: new Float32Array(32) }, qMeu: { value: -1 }, qSalas: { value: 1 }, qCubo: { value: c.uniformesDe('quarto').tCubo.value }, qCuboForca: { value: 0 },
     };
   }
   get comodo(): number { return Math.max(0, this.agora); }
@@ -82,6 +83,7 @@ export class Iluminado {
     if (this.agora < 0) { this.agora = this.antes = n; this.resto = 0; } else if (n !== this.agora) { this.antes = this.agora; this.agora = n; this.resto = 1; }
     this.resto = Math.max(0, this.resto - dt / 0.3);
     u.qQuem.value.set(this.agora, this.antes, this.resto);
+    u.qSalas.value = this.resto > 0.01 ? 2 : 1;
     [this.agora, this.antes].forEach((q, k) => {
       (u.qCanal.value as Float32Array).set(c.canaisTodos.subarray(q * 27, q * 27 + 27), k * 27);
       for (const [de, para] of [['uFocoPos', 'qPos'], ['uFocoDim', 'qDim'], ['uFocoLado', 'qLado']] as const) (u[para].value as Float32Array).set((c.focosTodos[de].value as Float32Array).subarray(q * 16, q * 16 + 16), k * 16);

@@ -104,11 +104,11 @@ function ligarTelas(opcoes: Opcoes, menu: Menu, audio: MotorAudio): void {
   if (el('aviso-inicial').classList.contains('escondido')) entrar();
   else { el('btn-entendi').addEventListener('click', entrar); el('btn-entendi').focus(); }
   // trocou os gráficos: a página recarrega direto no menu
-  if (sessionStorage.getItem('lho_sem_aviso')) { sessionStorage.removeItem('lho_sem_aviso'); painel('aviso-inicial', false); }
+  if (sessionStorage.getItem('lho2_sem_aviso')) { sessionStorage.removeItem('lho2_sem_aviso'); painel('aviso-inicial', false); }
   el<HTMLSelectElement>('op-qualidade').addEventListener('change', (e) => {
     opcoes.qualidade = (e.target as HTMLSelectElement).value as EscolhaQualidade;
     guardar();
-    sessionStorage.setItem('lho_sem_aviso', '1');
+    sessionStorage.setItem('lho2_sem_aviso', '1');
     location.reload();
   });
   const folha = (abre: string, id: string, fecha: string): void => {
@@ -231,6 +231,7 @@ async function principal(): Promise<void> {
   const qGeraldo = vultos.entrar(hGeraldo.raiz, capsulasDe(hGeraldo, 0.22, 1.1)), qStef = vultos.entrar(hStef.raiz, capsulasDe(hStef));
   const qCavalo = vultos.entrar(cavalo.raiz), qDollzita = vultos.entrar(dollzita.raiz), qPato = vultos.entrar(patinho.raiz);
   vultos.pintar(vultos.entrar(quarto.guardaRoupa.interior));
+  quarto.guardaRoupa.interior.userData.esperar = true;
   const clipe = new TelaClipe(audio, `${import.meta.env.BASE_URL}assets/clipe_ripduck`);
   const explosao = new ExplosaoPC();
   cena.add(explosao.raiz);

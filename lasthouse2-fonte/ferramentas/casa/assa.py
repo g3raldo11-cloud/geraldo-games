@@ -27,13 +27,16 @@ for k, ps in g.items():
         for i, m in enumerate(o.data.materials): o.data.materials[i] = cinza(ps[0]['cam'], False, True)
 if alvo.startswith('sondas'): # cubinhos no ar: quanta luz chega em cada ponto, vinda de cada um dos seis lados
     import sondas as Q
+    if J.get('mata'): B.mata(D, J['mata'], J.get('raio', 40))
     for l in J['luzes']: B.luz(**l)
     Q.assa(J, alvo.split('_')[1], sc, t0); sys.exit()
-A = {}
-for p in pickle.load(open(f'{D}/uv_{alvo}.pkl', 'rb')): A.setdefault(p['sombra'], []).append(p)
+A = {}; SO = J.get('so') # só algumas peças: o resto do cômodo entra parado e o resultado é costurado na luz que já existe
+for i, p in enumerate(pickle.load(open(f'{D}/uv_{alvo}.pkl', 'rb'))): A.setdefault(p['sombra'] if SO is None else (p['sombra'], i in SO), []).append(p)
 img = bpy.data.images.new('luz', N, N, float_buffer=True, alpha=True); img.colorspace_settings.name = 'Non-Color'; obs = []
 for k, ps in A.items():
-    o = B.objeto(D, 'alvo_%s' % k, ps, True); obs.append(o)
+    o = B.objeto(D, 'alvo_%s' % str(k), ps, True)
+    if SO is None or k[1]: obs.append(o)
+    if SO is not None: k = k[0]
     if k == 'cupula':
         for i, m in enumerate(o.data.materials): o.data.materials[i] = cinza(ps[0]['cam'], False, True)
     if not k: o.visible_shadow = False; o.visible_diffuse = False
@@ -42,11 +45,13 @@ for l in J['luzes']: B.luz(**l)
 for m in bpy.data.materials:
     if m.use_nodes: n = m.node_tree.nodes.new('ShaderNodeTexImage'); n.image = img; m.node_tree.nodes.active = n
 for o in obs: o.data.uv_layers.active = o.data.uv_layers['uv1']
-print('cena', round(time.time() - t0, 1), flush=True); b = sc.render.bake; b.use_pass_direct = True; b.use_pass_indirect = True; b.use_pass_color = False; b.margin = 6; b.margin_type = 'EXTEND'; b.use_clear = True
+print('cena', round(time.time() - t0, 1), flush=True); b = sc.render.bake; b.use_pass_direct = True; b.use_pass_indirect = True; b.use_pass_color = False; MG = 6 if SO is None else 2; b.margin = MG; b.margin_type = 'EXTEND'; b.use_clear = True
 bpy.ops.object.select_all(action='DESELECT')
 for o in obs: o.select_set(True)
-bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=6, use_clear=True)
-a = np.empty(N * N * 4, np.float32); img.pixels.foreach_get(a); a = a.reshape(N, N, 4)[::-1]; np.save(J['saida'] + '.npy', a[..., :3].astype(np.float32)); print('assada', J['saida'], round(time.time() - t0, 1), 'média', a[..., :3].mean((0, 1)), 'máx', a[..., :3].max((0, 1)), flush=True)
+bpy.context.view_layer.objects.active = obs[0]; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=MG, use_clear=True)
+a = np.empty(N * N * 4, np.float32); img.pixels.foreach_get(a); a = a.reshape(N, N, 4)[::-1].copy()
+if SO is not None: velha = np.load(J['saida'] + '.npy'); m = a[..., 3] > 0; print('costura', m.sum(), 'pontos'); velha[m] = a[m][:, :3]; a[..., :3] = velha
+np.save(J['saida'] + '.npy', a[..., :3].astype(np.float32)); print('assada', J['saida'], round(time.time() - t0, 1), 'média', a[..., :3].mean((0, 1)), 'máx', a[..., :3].max((0, 1)), flush=True)
 # tira o chiado (OIDN pelo compositor)
 img.pixels.foreach_set(np.concatenate([a[::-1, :, :3], np.ones((N, N, 1), np.float32)], -1).ravel()); img.update(); sc.use_nodes = True; t = sc.node_tree; t.nodes.clear(); i = t.nodes.new('CompositorNodeImage'); i.image = img; d = t.nodes.new('CompositorNodeDenoise'); d.use_hdr = True; d.prefilter = 'NONE'; c = t.nodes.new('CompositorNodeComposite'); t.links.new(i.outputs[0], d.inputs[0]); t.links.new(d.outputs[0], c.inputs[0])
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)

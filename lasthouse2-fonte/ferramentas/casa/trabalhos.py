@@ -27,5 +27,6 @@ for k, v in T.items():
     for q, (l, a) in dict(p=(512, 20), f=(1536, 144)).items(): grava(f'{k}_{q}', v, alvo=z, lado=l, amostras=a)
     grava(f'{k}_s', v, alvo='sondas_' + z, lado=64, amostras=400)
 for k, v in F.items():
+    grava(f'{k}_s', v, alvo='sondas_fora', com=['porta_frente', 'porta_fundos'], mata=420, raio=46, lado=64, amostras=300)
     for alvo in ('fora', 'chao'):
         for q, (l, a) in dict(p=(512, 16), f=(1536 if alvo == 'fora' else 1024, 120)).items(): grava(f'{k.replace("fora", alvo)}_{q}', v, alvo=alvo, com=['porta_frente', 'porta_fundos'], mata=420, raio=46, lado=l, amostras=a)

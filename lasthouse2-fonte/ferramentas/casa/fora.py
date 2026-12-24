@@ -54,6 +54,11 @@ def fachada():
         for lado in (1, -1): # por fora e por dentro (o canto coberto deixa ver)
             p = grade(lambda a, b: np.stack([0 * a + x - (0 if lado > 0 else s * .03), TOPO + .10 + b * np.maximum(yr(-4.745 + a * 6.69) - TOPO - .10, 0), -4.745 + a * 6.69]), 'reboco', 24, 1, U=lambda a, b: (a * 2.9, (1 - b) * .6), cor=CAL, dens=.8 if lado > 0 else .3)
             if p['n'].mean(0)[0] * s * lado < 0: vira(p)
+    # no canto coberto a parede sobe até as telhas (de baixo dá para ver)
+    p = grade(lambda a, b: np.stack([.445 + a * 1.77, 2.79 + b * (yr(-1.945) + .02 - 2.79), 0 * a - 1.945]), 'reboco', 6, 2, U=lambda a, b: (a * .8, (1 - b) * .5), cor=CAL, dens=.6)
+    if p['n'].mean(0)[2] > 0: vira(p)
+    p = grade(lambda a, b: np.stack([0 * a + .445, 2.79 + b * np.maximum(yr(-4.745 + a * 2.8) + .02 - 2.79, 0), -4.745 + a * 2.8]), 'reboco', 12, 2, U=lambda a, b: (a * 1.25, (1 - b) * .5), cor=CAL, dens=.6)
+    if p['n'].mean(0)[0] < 0: vira(p)
     # respiros do oitão
     for i in range(3): caixa((2.250, 3.35 + i * .12, -1.4), (.012, .07, .28), 'liso', 0, cor=(.01, .01, .012), dens=.3)
 
@@ -103,7 +108,9 @@ def canto_coberto():
         q = .064 + r.random() * .014; x = k0 + q + (f % 2) * q
         while x < k1 - q:
             a = q * r.uniform(.84, 1.08); L = .23 + r.uniform(-.015, .015); dz = r.uniform(-.03, .03); g = r.uniform(0, 6); n = 9; an = np.linspace(0, 6.2832, n, endpoint=False); ra = a * (1 + .10 * np.sin(an * 2 + g) + .06 * np.sin(an * 3 + g * 2)); an2 = lambda z, k: np.stack([x + np.cos(an) * ra * k, y + a + np.sin(an) * ra * k, np.full(n, zc + dz + z)], 1); c = T('7a6654', .35) if r.random() < .7 else T('a8967c', .35)
-            loft([an2(L, 1), an2(-L, 1)], 'casca', cor=c, asp=1.2, dens=.5); loft([an2(L, .0), an2(L, .93), an2(L - .001, 1)], 'madeira', cor=T('d2a468', .30), asp=1.6, dens=.5); loft([an2(-L + .001, 1), an2(-L, .93), an2(-L, .0)], 'madeira', cor=T('d2a468', .30), asp=1.6, dens=.3); x += q * 2.02
+            n0 = len(F.PECAS); loft([an2(L, 1), an2(-L, 1)], 'casca', cor=c, asp=1.2, dens=.5); loft([an2(L, .0), an2(L, .93), an2(L - .001, 1)], 'madeira', cor=T('d2a468', .30), asp=1.6, dens=.5); loft([an2(-L + .001, 1), an2(-L, .93), an2(-L, .0)], 'madeira', cor=T('d2a468', .30), asp=1.6, dens=.3); meio = np.array([x, y + a, zc + dz])
+            for p in F.PECAS[n0:]: ((p['n'] * (p['v'] - meio)).sum(1).mean() < 0) and vira(p) # sempre com a casca para fora
+            x += q * 2.02
         y += q * 1.76; f += 1
     for x in (k0 - .04, k1 + .04): caixa((x, .69, zc), (.05, 1.38, .05), 'madeira', .004, cor=MOURAO, gira=True, dens=.5)
     bate(k0 - .06, zc - .27, k1 + .06, zc + .27, 1.3); movel('tree_stump_01', 1.92, 0, -2.75, .7, .62, tex=512, dens=.6); bate(1.64, -3.05, 2.22, -2.45, .4); movel('wooden_axe', 1.90, .30, -2.72, .5, 1., tex=256, rz=.55, apoia=True, dens=.4)
@@ -226,4 +233,7 @@ def montar(pp):
     zona('fora'); fachada(); telhado(-7.45, 2.55, *CUM, 2.25, YB); telhado(-7.45, 2.55, *CUM, -5.05, YB); x = np.arange(-7.45, 2.5, .40)
     for i, a in enumerate(x): p = grade(lambda s, t: np.stack([a + t * .43, CUM[1] + .035 + np.cos((s - .5) * 3.0) * .085 + .012 * t, CUM[0] + np.sin((s - .5) * 3.0) * .115]), 'concreto', 7, 1, U=lambda s, t: (s * .2, t * .24), cor=tuple(np.array(BARRO) * (.8 + .06 * (i * 7 % 6))), asp=1.25, dens=.4); (p['n'].mean(0)[1] < 0) and vira(p)
     tg = (CUM[1] - YB) / 3.65; forro_telha(-7.45, 2.55, 1.80, YB + .45 * tg, 2.25, YB, .6, False); forro_telha(-7.45, .46, -4.60, YB + .45 * tg, -5.05, YB, .6, False); forro_telha(.46, 2.55, -1.95, YB + 3.10 * tg, -5.05, YB, .6)
+    # beiral das duas pontas, visto de baixo
+    for x0, x1, zb in ((2.20, 2.55, 2.25), (-7.45, -7.10, 2.25), (-7.45, -7.10, -5.05)): forro_telha(x0, x1, *CUM, zb, YB, .6, False)
+    forro_telha(2.20, 2.55, *CUM, -1.95, YB + 3.10 * tg, .6, False)
     varanda(); canto_coberto(); quintal(); terreno(); eucalipto('euc0', 14.5, 1); eucalipto('euc1', 17.5, 2); eucalipto('euc2', 12., 3); cupinzeiro(); touceira(); plantar()

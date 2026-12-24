@@ -1,8 +1,9 @@
 """Pontos no ar de cada cômodo onde a luz é medida (para iluminar gente e objetos que andam)."""
 import numpy as np
 # cômodo: x0, x1, nx, z0, z1, nz, y0, y1, ny
-GRADES = {'quarto': (-1.95, 1.95, 9, -1.65, 1.65, 8, .2, 2.4, 4), 'corredor': (-3.15, -2.39, 3, -4.45, 1.65, 13, .2, 2.4, 4), 'banheiro': (-1.95, .15, 5, -4.45, -2.09, 6, .2, 2.4, 4), 'sala': (-6.85, -3.59, 8, -4.45, 1.65, 13, .2, 2.4, 4)}
-NOS = {'quarto': ['quarto'], 'casa': ['corredor', 'banheiro', 'sala']}
+GRADES = {'quarto': (-1.95, 1.95, 9, -1.65, 1.65, 8, .2, 2.4, 4), 'corredor': (-3.15, -2.39, 3, -4.45, 1.65, 13, .2, 2.4, 4), 'banheiro': (-1.95, .15, 5, -4.45, -2.09, 6, .2, 2.4, 4), 'sala': (-6.85, -3.59, 8, -4.45, 1.65, 13, .2, 2.4, 4),
+    'frente': (-7.5, 3.5, 12, 2.1, 8.1, 7, .2, 2.4, 4), 'fundos': (-6.5, 3.0, 11, -8.5, -2.1, 8, .2, 2.4, 4)}
+NOS = {'quarto': ['quarto'], 'casa': ['corredor', 'banheiro', 'sala'], 'fora': ['frente', 'fundos']}
 LADOS = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
 def pontos(q):
     """(ny, nz, nx, 3) na ordem da textura"""

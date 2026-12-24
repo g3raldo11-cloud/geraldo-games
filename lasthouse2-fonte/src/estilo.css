@@ -98,6 +98,15 @@ button.secundario { background: #26282c; font-size: 14px; letter-spacing: 1px; p
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
 #mira { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%;
   background: rgba(255, 255, 255, 0.55); box-shadow: 0 0 3px #000; transition: transform .12s, background .12s; }
+/* câmera da cabeça: cantos do quadro, REC, bateria e hora */
+#cam2 { position: absolute; inset: 0; color: rgba(255,255,255,.86); font: 700 15px/1 "Courier New", monospace; letter-spacing: 1px; text-shadow: 0 1px 3px #000; }
+#cam2 .c { position: absolute; width: 34px; height: 34px; border: 2px solid rgba(255,255,255,.55); }
+#cam2 .c.a { left: 2.2%; top: 3.4%; border-right: 0; border-bottom: 0; } #cam2 .c.b { right: 2.2%; top: 3.4%; border-left: 0; border-bottom: 0; }
+#cam2 .c.c { left: 2.2%; bottom: 3.4%; border-right: 0; border-top: 0; } #cam2 .c.d { right: 2.2%; bottom: 3.4%; border-left: 0; border-top: 0; }
+#cam2 .cam2-topo { position: absolute; left: 3.6%; top: 5.6%; display: flex; gap: 16px; align-items: center; }
+#cam2 .cam2-rec { color: #ff4a3d; } #cam2.pisca .cam2-rec { opacity: .35; }
+#cam2 .cam2-pilha { width: 30px; height: 13px; border: 2px solid rgba(255,255,255,.7); border-radius: 3px; padding: 1px; } #cam2 .cam2-pilha i { display: block; height: 100%; background: rgba(255,255,255,.85); }
+#cam2 .cam2-base { position: absolute; right: 3.6%; bottom: 5.6%; font-size: 17px; }
 #mira.ativa { transform: scale(2.2); background: rgba(255, 255, 255, 0.9); }
 #mira.oculta { opacity: 0; }
 #dica { position: absolute; left: 50%; top: calc(50% + 22px); transform: translateX(-50%); font-size: 14px;
@@ -111,6 +120,9 @@ button.secundario { background: #26282c; font-size: 14px; letter-spacing: 1px; p
 #hora-toast.visivel { opacity: 0.85; }
 #remedio-status { position: absolute; left: 24px; bottom: 22px; font-size: 13px; color: #d9d4cb; text-shadow: 0 1px 3px #000;
   opacity: 0.75; }
+#hud[data-modo="em_pe"] #remedio-status { left: 3.8%; bottom: 5.8%; }
+#hud[data-modo="pc"] #remedio-status { left: 4.4%; bottom: 12.5%; font-size: 14px; }
+#hud[data-modo="pc"] #dica { top: auto; bottom: 1.1%; }
 #aviso-toast { position: absolute; left: 50%; top: 16%; transform: translateX(-50%); font-size: 16px; color: #ffcf6e;
   text-shadow: 0 1px 4px #000; opacity: 0; transition: opacity .4s; }
 #aviso-toast.visivel { opacity: 1; }

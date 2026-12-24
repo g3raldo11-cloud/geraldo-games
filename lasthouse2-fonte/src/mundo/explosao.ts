@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// Faíscas e fumaça do PC explodindo (sem luz nova na cena: o clarão usa a luz do monitor)
+// Bola de fogo, chamas, faíscas e fumaça do PC explodindo (sem luz nova na cena: o clarão usa a luz do monitor)
 
 function texturaRedonda(interno: string, externo: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -18,6 +18,7 @@ function texturaRedonda(interno: string, externo: string): THREE.CanvasTexture {
 
 const N_FAISCAS = 180;
 const N_FUMACA = 14;
+const N_FOGO = 9;
 
 export class ExplosaoPC {
   raiz = new THREE.Group();
@@ -27,6 +28,8 @@ export class ExplosaoPC {
   private vida: Float32Array;
   private fumaca: THREE.Sprite[] = [];
   private velFumaca: THREE.Vector3[] = [];
+  private fogo: THREE.Sprite[] = [];
+  private forcaFogo = 1;
   private t = 0;
   ativa = false;
   private origem = new THREE.Vector3();
@@ -51,10 +54,18 @@ export class ExplosaoPC {
       this.velFumaca.push(new THREE.Vector3());
       this.raiz.add(s);
     }
+    const texFogo = texturaRedonda('rgba(255,206,120,1)', 'rgba(255,60,0,0)');
+    for (let i = 0; i < N_FOGO; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texFogo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+      this.fogo.push(s);
+      this.raiz.add(s);
+    }
     this.raiz.visible = false;
   }
 
-  disparar(origem: THREE.Vector3): void {
+  // calmo: a pessoa pediu menos flashes (a bola de fogo fica fraca)
+  disparar(origem: THREE.Vector3, calmo = false): void {
+    this.forcaFogo = calmo ? 0.3 : 1;
     this.origem.copy(origem);
     this.t = 0;
     this.ativa = true;
@@ -108,6 +119,22 @@ export class ExplosaoPC {
     }
     this.faiscas.geometry.attributes.position.needsUpdate = true;
     (this.faiscas.material as THREE.PointsMaterial).opacity = this.t < 7 ? 1 : Math.max(0, 1 - (this.t - 7));
+    // uma bola de fogo de meio segundo, e depois chamas pequenas comendo o monitor
+    this.fogo.forEach((s, i) => {
+      const o = this.origem, bola = Math.max(0, 1 - this.t / 0.5), lado = (i / (N_FOGO - 1) - 0.5) * 0.62;
+      const chama = 0.5 + 0.5 * Math.sin(this.t * (9 + i * 1.7) + i * 2.1) * Math.sin(this.t * (5.3 + i) + i);
+      const resto = Math.max(0, 1 - Math.max(0, this.t - 6) / 4);
+      const m = s.material as THREE.SpriteMaterial;
+      if (bola > 0) {
+        s.position.set(o.x + lado * (1 + (1 - bola) * 1.6), o.y + ((i * 37) % 10 - 5) * 0.03 + (1 - bola) * 0.2, o.z + 0.05 + (1 - bola) * 0.35);
+        s.scale.setScalar(0.35 + (1 - bola) * 1.1);
+        m.opacity = bola * 0.85 * this.forcaFogo;
+      } else {
+        s.position.set(o.x + lado, o.y - 0.12 + ((i * 53) % 7) * 0.035 + chama * 0.07, o.z + 0.04);
+        s.scale.set(0.09 + chama * 0.07, 0.15 + chama * 0.2, 1);
+        m.opacity = (0.35 + 0.45 * chama) * resto;
+      }
+    });
     // fumaça: sobe, cresce e some devagar
     this.fumaca.forEach((s, i) => {
       const tl = this.t - (s.userData.atraso as number);

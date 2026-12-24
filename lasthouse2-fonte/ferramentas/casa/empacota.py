@@ -32,10 +32,23 @@ def malha(ps, nome, uv1=True, tris=None, **k):
     arr = dict(pos=pos, nor=nor, uv0=np.round(u[us] * 4096).astype(np.int16), cor=cor, dad=dad)
     if uv1: arr['uv1'] = np.clip(np.round(w[us] * 65535), 0, 65535).astype(np.uint16)
     return dict(nome=nome, nv=len(us), nt=len(t), min=[round(float(x), 6) for x in mn], esc=e, **k), arr, t.astype(np.uint32)
+def lapis(ps):
+    """os lápis do copo da mesa vieram deitados no ar: põe cada um em pé dentro do copo, meio tombado"""
+    copo = np.array([0.3535, 0.0, -1.3655]); k = 0
+    for p in ps:
+        v = p['v']; a, b = v.min(0), v.max(0)
+        if p['cam'] != 28 or a[1] < 0.79 or a[0] < 0.1 or b[0] > 0.42 or a[2] < -1.40 or b[2] > -1.29: continue
+        if a[0] > 0.33: v[:, 0] -= 0.10; v[:, 1] -= a[1] - 0.787; v[:, 2] += 0.06; continue # a borracha fica do lado, na mesa
+        c = v.mean(0); ex = np.linalg.svd((v - c)[:: max(1, len(v) // 200)], full_matrices=False)[2]; ex = ex * np.sign(np.linalg.det(ex)); g = k * 2.4; tomba = 0.20 + 0.05 * (k % 3); r = 0.008 + 0.004 * (k % 3)
+        if ((v - c) @ ex[0])[np.argmax(np.abs((v - c) @ ex[0]))] < 0: ex[:2] *= -1
+        y = np.array([np.sin(g) * np.sin(tomba), np.cos(tomba), np.cos(g) * np.sin(tomba)]); x = np.cross(y, [0, 0, 1.]); x /= np.linalg.norm(x); R = np.stack([y, x, np.cross(y, x)]) # linha 0: comprimento
+        q = (v - c) @ ex.T; q[:, 0] -= q[:, 0].min(); v[:] = q @ R + copo + [np.sin(g) * r, 0.793, np.cos(g) * r]; p['n'][:] = p['n'] @ ex.T @ R; k += 1
+    print('lápis em pé:', k)
 def geo():
     G = {'quarto': [], 'casa': [], 'fora': []}
     for z in G:
-        ps = pickle.load(open(f'{W}/uv_{z}.pkl', 'rb')); 
+        ps = pickle.load(open(f'{W}/uv_{z}.pkl', 'rb'))
+        if z == 'quarto': lapis(ps)
         for al in (False, True):
             qs = [p for p in ps if bool(p['alfa']) == al]
             if not qs: continue

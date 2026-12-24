@@ -4,25 +4,27 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { PRESETS, type Qualidade, type PresetQualidade } from '../config';
 
 // Uma luz apagada (ou que não alcança o ponto) não precisa da conta de brilho do material:
-// pular essa conta é o que mais alivia a placa de vídeo num quarto escuro.
+// pular essa conta alivia a placa de vídeo nos jogos de dentro do PC (a casa não usa lâmpadas do three.js).
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
   /\bRE_Direct\( directLight,/g, 'if ( dot( directLight.color, vec3( 1.0 ) ) > 0.0 ) RE_Direct( directLight,');
 
-// Passo final (junta a curva de cinema ACES, que antes era um passo separado): grão de câmera, vinheta, aberração cromática leve, correção de cor
-// "noite de cinema", flash/escurecimento de susto, falhas (glitch) e modo webcam.
+// Passo final: a imagem é sempre a de uma câmera. Curva de cinema ACES, lente (barril, franja de cor e vinheta),
+// ruído de sensor que cresce quando a câmera abre para enxergar no escuro, flash/escurecimento de susto e falhas.
+// "corpo" vale 1 quando o Pablo levanta com a câmera presa na cabeça (CAM 2).
 const FinalShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
     tempo: { value: 0 },
     resolucao: { value: new THREE.Vector2(1, 1) },
-    grao: { value: 0.055 },
-    vinheta: { value: 0.42 },
-    aberracao: { value: 0.0012 },
+    grao: { value: 0.04 },
+    vinheta: { value: 0.4 },
+    aberracao: { value: 0.0016 },
+    lente: { value: 0.05 },
+    corpo: { value: 0 },
     flash: { value: 0 },
     escuro: { value: 0 },
     calma: { value: 0 },
     falha: { value: 0 },
-    webcam: { value: 0 },
     vermelho: { value: 0 },
     exposicao: { value: 1 },
   },
@@ -32,10 +34,9 @@ const FinalShader = {
   `,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
-    uniform float tempo, grao, vinheta, aberracao, flash, escuro, calma, falha, webcam, vermelho;
+    uniform float tempo, grao, vinheta, aberracao, lente, corpo, flash, escuro, calma, falha, vermelho, exposicao;
     uniform vec2 resolucao;
     varying vec2 vUv;
-    uniform float exposicao;
     // mesma curva ACES do three.js (de Stephen Hill), seguida da curva sRGB
     vec3 aces(vec3 c) {
       const mat3 entra = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
@@ -45,42 +46,40 @@ const FinalShader = {
       c = clamp(sai * c, 0.0, 1.0);
       return mix(pow(c, vec3(0.41666)) * 1.055 - vec3(0.055), c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
     }
-    float hash(vec2 p) { p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
+    // sorteio com inteiros: não forma desenho nenhum na imagem
+    float sorteio(uvec2 p, uint s) {
+      uint n = p.x * 1597334677u ^ p.y * 3812015801u ^ s * 2654435769u;
+      n = (n ^ (n >> 15)) * 2246822519u; n = (n ^ (n >> 13)) * 3266489917u;
+      return float(n ^ (n >> 16)) / 4294967295.0;
+    }
     void main() {
-      vec2 uv = vUv;
+      vec2 c0 = vUv - 0.5, medida = vec2(resolucao.x / resolucao.y, 1.0);
+      vec2 e = c0 * medida * 2.0 / length(medida); // 1 no canto da tela
+      float r2 = dot(e, e);
+      vec2 uv = 0.5 + c0 * (1.0 + lente * r2) / (1.0 + lente);
+      uint quadro = uint(mod(tempo, 4096.0) * 24.0);
       // falha: linhas horizontais deslocadas
       if (falha > 0.0) {
-        float linha = floor(uv.y * 90.0 + floor(tempo * 24.0) * 7.0);
-        float h = hash(vec2(linha, floor(tempo * 30.0)));
-        if (h > 1.0 - falha * 0.35) uv.x += (hash(vec2(linha, 3.1)) - 0.5) * 0.09 * falha;
-      }
-      // webcam: blocos de compressão e leve tremor
-      if (webcam > 0.0) {
-        vec2 bloco = floor(uv * resolucao / 6.0) * 6.0 / resolucao;
-        uv = mix(uv, bloco + 3.0 / resolucao, 0.25 * webcam);
+        uint linha = uint(uv.y * 90.0 + floor(tempo * 24.0) * 7.0);
+        if (sorteio(uvec2(linha, quadro), 5u) > 1.0 - falha * 0.35) uv.x += (sorteio(uvec2(linha, 3u), 6u) - 0.5) * 0.09 * falha;
       }
       vec2 c = uv - 0.5;
-      float r2 = dot(c, c);
-      float ab = aberracao * (1.0 + falha * 6.0) * (0.3 + r2 * 2.5);
-      vec3 cor;
-      cor.r = texture2D(tDiffuse, uv + c * ab).r;
-      cor.g = texture2D(tDiffuse, uv).g;
-      cor.b = texture2D(tDiffuse, uv - c * ab).b;
+      float ab = aberracao * (1.0 + falha * 6.0 + corpo * 1.2) * (0.15 + r2 * 1.9);
+      vec3 cor = vec3(texture2D(tDiffuse, uv + c * ab).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - c * ab).b);
       cor = aces(max(cor, 0.0));
       // correção de cor: sombras levemente frias, luzes quentes, contraste suave
       float lum = dot(cor, vec3(0.2126, 0.7152, 0.0722));
-      vec3 sombraTom = vec3(0.92, 1.0, 1.08);
-      vec3 luzTom = vec3(1.05, 1.0, 0.94);
-      cor *= mix(sombraTom, luzTom, smoothstep(0.05, 0.6, lum));
-      cor = mix(cor, vec3(lum), 0.12 + calma * 0.25 + webcam * 0.15);
-      cor = pow(max(cor, 0.0), vec3(1.0 + calma * 0.05));
+      cor *= mix(vec3(0.93, 1.0, 1.07), vec3(1.04, 1.0, 0.95), smoothstep(0.05, 0.6, lum));
+      cor = mix(cor, vec3(lum), 0.08 + calma * 0.25 + corpo * 0.08);
       cor += vec3(0.006, 0.007, 0.010); // preto levemente levantado (filme)
       // vinheta
-      float v = smoothstep(0.85, 0.15, sqrt(r2) * (1.0 + vinheta * 0.9 + calma * 0.2));
-      cor *= mix(1.0, v, vinheta + webcam * 0.2);
-      // grão
-      float g = hash(vUv * resolucao + fract(tempo * 61.7) * 1000.0) - 0.5;
-      cor += g * (grao + webcam * 0.06) * (0.35 + 0.65 * (1.0 - lum));
+      float v = smoothstep(1.55, 0.25, sqrt(r2) * (1.0 + vinheta * 0.55 + calma * 0.15 + corpo * 0.18));
+      cor *= mix(1.0, v, 0.62 + corpo * 0.2);
+      // ruído do sensor: parte igual nas três cores, parte colorida
+      uvec2 px = uvec2(gl_FragCoord.xy);
+      vec3 g = vec3(sorteio(px, quadro), sorteio(px, quadro + 7919u), sorteio(px, quadro + 15838u)) - 0.5;
+      g = mix(vec3(g.x), g, 0.45);
+      cor += g * grao * (0.55 + 0.4 * exposicao) * (1.0 + corpo * 0.6) * (0.3 + 0.7 * (1.0 - lum));
       // vermelho (perigo) e susto
       cor = mix(cor, cor * vec3(1.25, 0.55, 0.5), vermelho);
       cor = mix(cor, vec3(1.0), flash);
@@ -120,14 +119,18 @@ export class Renderizador {
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.0;
-    r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFShadowMap;
-    r.shadowMap.autoUpdate = false;
+    r.shadowMap.enabled = false; // a sombra da casa já vem calculada e a dos corpos é feita no próprio shader
     // conferir cada shader obriga o navegador a esperar a placa: só no desenvolvimento
     r.debug.checkShaderErrors = import.meta.env.DEV;
 
     this.alvo = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: this.preset.msaa });
-    if (this.preset.bloom) this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.55, 0.82);
+    if (this.preset.bloom) {
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.2, 0.35, 0.9);
+      // lâmpada vale muito mais que 1: sem teto, o halo dela cobre o quarto inteiro de neblina
+      const m = this.bloom.materialHighPassFilter, antes = m.fragmentShader;
+      m.fragmentShader = antes.replace('65504.0', '1.6');
+      if (m.fragmentShader === antes) console.warn('brilho: teto não aplicado');
+    }
     this.final = new THREE.ShaderMaterial({ name: 'Final', uniforms: THREE.UniformsUtils.clone(FinalShader.uniforms), vertexShader: FinalShader.vertexShader, fragmentShader: FinalShader.fragmentShader, depthTest: false, depthWrite: false, toneMapped: false });
     this.quad = new FullScreenQuad(this.final);
     this.redimensionar();

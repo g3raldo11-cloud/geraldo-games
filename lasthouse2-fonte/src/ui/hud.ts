@@ -27,6 +27,9 @@ export class Hud {
     this.mira.classList.toggle('ativa', ativa);
   }
 
+  // sentado, no PC ou de pé: cada um põe os textos num canto que não tampa nada
+  modo(m: string): void { this.raiz.dataset.modo = m; }
+
   esconderMira(v: boolean): void { this.mira.classList.toggle('oculta', v); }
 
   legenda(quem: string, texto: string, duracao: number, classe = ''): void {
@@ -63,6 +66,22 @@ export class Hud {
   teste(texto: string | null): void {
     this.testeEl.classList.toggle('escondido', texto === null);
     if (texto !== null) this.testeEl.textContent = texto;
+  }
+
+  // os dados da câmera que o Pablo leva na cabeça quando levanta (CAM 2)
+  private camEl = $('cam2');
+  private camTxt = '';
+  camera(sim: boolean, minuto: number, t: number, luz: boolean): void {
+    this.camEl.classList.toggle('escondido', !sim);
+    if (!sim) return;
+    const s = Math.floor(minuto * 60) % 86400, dois = (n: number): string => String(Math.floor(n)).padStart(2, '0');
+    const txt = `${minuto >= 1440 ? '24' : '23'}/12  ${dois(s / 3600)}:${dois((s / 60) % 60)}:${dois(s % 60)}`;
+    if (txt === this.camTxt) return;
+    this.camTxt = txt;
+    $('cam2-hora').textContent = txt;
+    $('cam2-bat').style.width = `${Math.max(8, 100 - t / 11)}%`;
+    $('cam2-luz').textContent = luz ? 'LUZ' : 'F: LIGAR A LUZ';
+    this.camEl.classList.toggle('pisca', Math.floor(t * 1.4) % 2 === 0);
   }
 
   // linha de objetivo fixa no topo da tela

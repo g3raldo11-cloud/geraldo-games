@@ -4,7 +4,7 @@ import { COMODOS, GLSL_SONDAS } from './sondas';
 // é somada, lâmpada por lâmpada, com a cor e a força de agora. Por cima vão o relevo, o brilho, as sombras de
 // quem anda pela casa e a lanterna.
 
-export const MAX_VULTOS = 3, MAX_CAPSULAS = 24;
+export const MAX_VULTOS = 3, MAX_CAPSULAS = 30;
 
 // sombras de quem se mexe: cada corpo é um punhado de cápsulas (ideia do Inigo Quilez). Saem macias, sem mapa
 // de sombra e sem redesenhar ninguém
@@ -13,6 +13,7 @@ uniform vec4 uCaps[${MAX_CAPSULAS * 2}];
 uniform vec4 uVulto[${MAX_VULTOS}];
 uniform vec2 uVultoFaixa[${MAX_VULTOS}];
 uniform int uVultos;
+int gMeu = - 1, gPula = - 1; // gMeu: o corpo que está sendo pintado (a sombra dele nele mesmo é mais fina); gPula: quem não conta
 float sombraCapsula( vec3 ro, vec3 rd, vec3 a, vec3 b, float r, float k, float longe ) {
   vec3 ba = b - a, oa = ro - a;
   float oad = dot( oa, rd ), dba = dot( rd, ba ), baba = dot( ba, ba ), oaba = dot( oa, ba );
@@ -25,10 +26,12 @@ float sombraCapsula( vec3 ro, vec3 rd, vec3 a, vec3 b, float r, float k, float l
 float sombraVultos( vec3 p, vec3 L, float longe, float k ) {
   float s = 1.0;
   for ( int v = 0; v < uVultos; v ++ ) {
+    if ( v == gPula ) continue;
+    float enc = v == gMeu ? 0.66 : 1.0;
     vec3 o = uVulto[v].xyz - p; float R = uVulto[v].w, t = dot( o, L ), fora = R + max( t, 0.0 ) * 0.5 / k;
     if ( R <= 0.0 || t < - R || dot( o, o ) - t * t > fora * fora ) continue;
     int i = int( uVultoFaixa[v].x ), f = int( uVultoFaixa[v].y );
-    for ( ; i < f; i ++ ) s = min( s, sombraCapsula( p, L, uCaps[i * 2].xyz, uCaps[i * 2 + 1].xyz, uCaps[i * 2].w, k, longe ) );
+    for ( ; i < f; i ++ ) s = min( s, sombraCapsula( p, L, uCaps[i * 2].xyz, uCaps[i * 2 + 1].xyz, uCaps[i * 2].w * enc, k, longe ) );
   }
   return s;
 }
@@ -59,7 +62,8 @@ Raio raioDe( vec4 pos, vec4 dim, vec4 lado, vec3 p ) {
   if ( pos.w > 0.5 ) e *= max( - dot( L, lado.xyz ), 0.0 );
   return Raio( L, e, d );
 }
-float facho( vec3 L ) { return smoothstep( uLanterna.w, uLanternaDir.w, dot( - L, uLanternaDir.xyz ) ); }
+// o miolo do facho, uma sobra fraca em volta, e um alcance que não estoura de perto nem some de longe
+float facho( vec3 L, float d2 ) { float c = dot( - L, uLanternaDir.xyz ), m = smoothstep( uLanterna.w, uLanternaDir.w, c ); return ( m * m * 0.94 + 0.06 * smoothstep( 0.2, 0.95, c ) ) / ( d2 * 0.32 + 0.9 ); }
 float brilhoGGX( float a, vec3 n, vec3 v, vec3 l, out float vh ) {
   vec3 h = normalize( v + l ); float nh = max( dot( n, h ), 0.0 ), nv = max( dot( n, v ), 1e-3 ), nl = max( dot( n, l ), 1e-3 ); vh = max( dot( v, h ), 0.0 );
   float a2 = a * a, d = nh * nh * ( a2 - 1.0 ) + 1.0;
@@ -118,7 +122,7 @@ uniform sampler2DArray tCor, tRel;
 uniform vec3 uCanal[9 * NQ]; uniform vec4 uFocoPos[4 * NQ], uFocoDim[4 * NQ], uFocoLado[4 * NQ]; // em uFocoLado.w: o canal
 uniform vec3 uEmite[10];
 uniform samplerCube tCubo; uniform vec3 uCuboPos, uCuboMin, uCuboMax; uniform float uCuboForca, uCuboMedia;
-uniform vec4 uNeblina; uniform float uTempo;
+uniform vec4 uNeblina; uniform vec3 uCeuTopo; uniform float uTempo;
 uniform int uComodo;
 #ifndef LUZ_PRONTA
 ${GLSL_SONDAS}
@@ -138,6 +142,7 @@ float meioDaEstrada( float z ) { float t = clamp( ( z - 2.0 ) / 4.0, 0.0, 16.99 
 // em que cômodo está este pedaço de porta ou cortina (as portas pegam a luz dos dois lados)
 int comodoDe( vec3 p ) {
   if ( p.z > 1.87 ) return 4; if ( p.z < - 4.67 ) return 5;
+  if ( p.x < - 7.07 || p.x > 2.17 ) return p.z > - 1.4 ? 4 : 5;
   if ( p.x > - 2.17 ) return p.z > - 1.87 ? 0 : ( p.x < 0.37 ? 2 : 5 );
   return p.x < - 3.37 ? 3 : 1;
 }
@@ -172,7 +177,10 @@ void main() {
     vec3 a = cross( q1, Ng ), b = cross( Ng, q0 ), T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float m = max( dot( T, T ), dot( B, B ) );
     if ( m > 0.0 ) { m = inversesqrt( m ); vec2 r = ( tr.rg * 2.0 - 1.0 ) * rel; N = normalize( T * ( m * r.x ) - B * ( m * r.y ) + Ng * sqrt( max( 0.04, 1.0 - min( 0.96, dot( r, r ) ) ) ) ); } }
   if ( dot( N, V ) < 0.02 ) N = normalize( N + V * ( 0.02 - dot( N, V ) ) );
-  float rug = clamp( tr.b * asp, 0.05, 1.0 ), a = rug * rug;
+  float rug = clamp( tr.b * asp, 0.05, 1.0 );
+  // relevo mais fino que um pixel vira brilho espalhado, em vez de pontinhos piscando
+  { vec3 dx = dFdx( N ), dy = dFdy( N ); float r2 = rug * rug; rug = sqrt( sqrt( min( 1.0, r2 * r2 + min( 0.18, 0.5 * ( dot( dx, dx ) + dot( dy, dy ) ) ) ) ) ); }
+  float a = rug * rug;
   vec3 F0 = mix( vec3( 0.04 ), min( alb, vec3( 1.0 ) ), metal ), difusa = vec3( 0.0 ), espec = vec3( 0.0 );
   #ifdef LUZ_PRONTA
     const int q = 0; float lm[9]; vec3 la = texture( tLuzA, vU1 ).rgb, lb = texture( tLuzB, vU1 ).rgb, lc = texture( tLuzC, vU1 ).rgb;
@@ -181,14 +189,20 @@ void main() {
   #else
     vec3 onde = vPos + Ng * 0.09;
     #ifdef INSTANCIA
-      const int q = 0; vec4 vista = vec4( 0.5, 0.8, 0.8, 0.3 );
-      difusa = luzSonda( uComodo, onde, N ) * ( 0.55 + 0.45 * smoothstep( 0.0, 3.0, vPos.y ) );
+      // dentro da copa é escuro: a folhagem varia de tufo em tufo
+      float tufo = 0.25 + 0.95 * nuvem( vPos.xy * 1.9 + vPos.zz * 1.3 ) * nuvem( vPos.zy * 0.8 + 3.0 ); alb *= mix( 1.0, tufo, smoothstep( 1.5, 5.0, vPos.y ) );
+      const int q = 0; vec4 vista = vec4( 0.32, 0.8, 0.8, 0.3 );
+      difusa = luzSonda( uComodo, onde, N ) * ( 0.42 + 0.2 * smoothstep( 0.0, 3.0, vPos.y ) );
     #else
       int q = comodoDe( onde ); vec4 vista = vistaDosFocos( q, onde );
       difusa = luzSonda( q, onde, N );
     #endif
   #endif
   float ao = frestaVultos( vPos, Ng );
+  #if ! defined( CHAO ) && ! defined( INSTANCIA )
+    // pano no varal: as dobras que caem dos pregadores
+    if ( vDad.y > 7.5 ) { float x = vPos.x * 7.0 + sin( vPos.y * 2.1 + vPos.x * 1.3 ) * 0.5, cai = smoothstep( 0.35, 1.7, vPos.y ), fundo = 0.5 + 0.5 * sin( x + 0.6 * sin( x * 2.3 + 1.0 ) ); difusa *= mix( 0.86, 0.34 + 0.8 * fundo, 0.45 + 0.4 * cai ); }
+  #endif
   difusa *= ao;
   float sombraMaior = 1.0;
   for ( int i = 0; i < 4; i ++ ) {
@@ -219,10 +233,10 @@ void main() {
     float vh, D = brilhoGGX( a2, N, V, L, vh ) * ( a * a ) / ( a2 * a2 );
     espec += c * reto * s * max( dot( N, L ), 0.0 ) * D * ( F0 + ( 1.0 - F0 ) * pow( 1.0 - vh, 5.0 ) );
   }
-  // lanterna: sai da cabeça de quem olha, então a sombra dela não aparece
+  // lanterna: fica na mão de quem olha; o corpo dele (o primeiro vulto) não tampa a própria luz
   if ( uLanternaCor.r > 0.0 ) {
-    vec3 v = uLanterna.xyz - vPos; float d2 = dot( v, v ); vec3 L = v / sqrt( d2 ); float e = facho( L ) / ( d2 + 0.12 );
-    if ( e > 1e-5 ) { float nl = max( dot( N, L ), 0.0 ), vh, D = brilhoGGX( max( a, 0.02 ), N, V, L, vh ); difusa += uLanternaCor * e * nl; espec += uLanternaCor * e * nl * D * ( F0 + ( 1.0 - F0 ) * pow( 1.0 - vh, 5.0 ) ); }
+    vec3 v = uLanterna.xyz - vPos; float d2 = dot( v, v ); vec3 L = v / sqrt( d2 ); float e = facho( L, d2 );
+    if ( e > 1e-5 ) { gPula = 0; e *= sombraVultos( vPos + Ng * 0.012, L, sqrt( d2 ) - 0.1, 26.0 ); gPula = - 1; float nl = max( dot( N, L ), 0.0 ), vh, D = brilhoGGX( max( a, 0.02 ), N, V, L, vh ); difusa += uLanternaCor * e * nl; espec += uLanternaCor * e * nl * D * ( F0 + ( 1.0 - F0 ) * pow( 1.0 - vh, 5.0 ) ); }
   }
   for ( int i = 0; i < 2; i ++ ) if ( uSoltaCor[i].r + uSoltaCor[i].g + uSoltaCor[i].b > 0.0 ) {
     vec3 v = uSolta[i].xyz - vPos; float d2 = dot( v, v ), x = d2 / ( uSolta[i].w * uSolta[i].w ); if ( x > 1.0 ) continue;
@@ -249,7 +263,7 @@ void main() {
   #ifndef CHAO
     if ( brilha > 0 && brilha < 8 ) cor += uEmite[brilha] * ( brilha == 2 || brilha == 3 ? vec3( 1.0 ) : tc.rgb * vCor.rgb );
   #endif
-  if ( uNeblina.a > 0.0 ) { float f = 1.0 - exp( - uNeblina.a * uNeblina.a * dv * dv ); cor = mix( cor, uNeblina.rgb, f ); }
+  if ( uNeblina.a > 0.0 ) { float f = 1.0 - exp( - uNeblina.a * uNeblina.a * dv * dv ); cor = mix( cor, mix( uNeblina.rgb, uCeuTopo, pow( clamp( - V.y, 0.0, 1.0 ), 0.6 ) ), f ); }
   saida = vec4( cor, 1.0 );
 }`;
 export { VERT as VERT_CASA, FRAG as FRAG_CASA };

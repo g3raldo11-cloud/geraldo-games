@@ -3,7 +3,8 @@ import { Humano, alturaTornozelo, POSE_EM_PE, aplicarPose, espelhar, type Pose }
 import { colarNaCamera, pesNoChao, raizNaFrente } from '../personagens/susto';
 import type { MotorAudio, Som } from '../audio/motor';
 import { TELA } from '../config';
-import { Aleatorio } from '../util';
+import { CabeloSolto } from '../personagens/cabelo';
+import { materialCabelo } from '../personagens/pele';
 
 // STEF: a primeira seguidora do Bennet. Nunca perdeu uma live. Cabelo preto comprido cobrindo o rosto,
 // vestido comprido. Sai de dentro da tela rastejando, fica do lado do jogador insistindo, bate na porta.
@@ -38,84 +39,12 @@ const POSE_PARADA: Pose = espelhar([
   ['upperarm01.L', 0.1, -1, 0.02], ['upperarm02.L', 0.1, -1, 0.02], ['lowerarm01.L', 0.04, -1, 0.06], ['lowerarm02.L', 0.04, -1, 0.06],
 ]);
 
-// ---------- cabelo ----------
-// No modelo cada fita do cabelo tem UV (u = de um lado ao outro da fita, v = da raiz à ponta) e,
-// no verde da cor do vértice, um número aleatório do fio. Aqui cada fita vira 3 fios finos com
-// espaço entre eles (alphaTest) e cada fio pega a luz num ângulo diferente: sem isso o cabelo
-// parecia uma casca lisa.
-function texturaFios(): THREE.CanvasTexture {
-  const W = 64, H = 256;
-  const c = document.createElement('canvas');
-  c.width = W; c.height = H;
-  const g = c.getContext('2d')!;
-  const img = g.createImageData(W, H);
-  const r = new Aleatorio(91);
-  const fios = [0.17, 0.5, 0.83].map((cx) => ({ cx, w: 0.12 + r.next() * 0.05, f: r.next() * 6.28, k: 17 + r.next() * 12 }));
-  for (let y = 0; y < H; y++) {
-    const vb = 1 - y / (H - 1); // no glTF o v vem invertido: a ponta do fio fica no alto da textura
-    for (let x = 0; x < W; x++) {
-      const u = (x + 0.5) / W;
-      let a = 0;
-      for (const f of fios) {
-        const c0 = f.cx + Math.sin(vb * f.k + f.f) * 0.03;
-        const w = f.w * (1 - 0.65 * Math.max(0, (vb - 0.78) / 0.22));
-        a = Math.max(a, 1 - Math.abs(u - c0) / w);
-      }
-      const v8 = Math.round(Math.min(1, Math.max(0, a * 1.6)) * 255);
-      const i = (y * W + x) * 4;
-      img.data[i] = img.data[i + 1] = img.data[i + 2] = v8;
-      img.data[i + 3] = 255;
-    }
-  }
-  g.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.flipY = false;
-  t.colorSpace = THREE.NoColorSpace;
-  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-  return t;
-}
-
-// posições de descanso (em metros, no espaço do personagem). A malha vem quantizada do glTF (as posições
-// guardadas não estão em metros; a conversão está nas matrizes dos ossos), então é preciso passar pelos ossos.
-function posDescanso(m: THREE.SkinnedMesh, i: number, alvo: THREE.Vector3): THREE.Vector3 {
-  alvo.fromBufferAttribute(m.geometry.getAttribute('position'), i);
-  return m.applyBoneTransform(i, alvo).applyMatrix4(m.matrixWorld);
-}
-
-function marcarAtualizar(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): void {
-  if ((a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute) (a as THREE.InterleavedBufferAttribute).data.needsUpdate = true;
-  else (a as THREE.BufferAttribute).needsUpdate = true;
-}
-
-// vira a normal de cada fio um pouco para um lado (cada fio brilha diferente) e varia o tom do preto
-function prepararFios(geo: THREE.BufferGeometry): boolean {
-  const cor = geo.getAttribute('color');
-  const nor = geo.getAttribute('normal');
-  if (!cor || !nor || !geo.hasAttribute('uv')) return false;
-  for (let i = 0; i < cor.count; i++) {
-    const tom = cor.getX(i), sorte = cor.getY(i);
-    const a = (sorte - 0.5) * 1.4;
-    const ca = Math.cos(a), sa = Math.sin(a);
-    const nx0 = nor.getX(i), nz0 = nor.getZ(i);
-    const nx = nx0 * ca - nz0 * sa, nz = nx0 * sa + nz0 * ca;
-    const ny = nor.getY(i) + (((sorte * 7.31) % 1) - 0.5) * 0.7;
-    const l = Math.hypot(nx, ny, nz) || 1;
-    nor.setXYZ(i, nx / l, ny / l, nz / l);
-    const k = 0.55 + 0.9 * ((sorte * 3.7) % 1);
-    cor.setXYZ(i, tom * k, tom * 0.92 * k, tom * 0.88 * k);
-  }
-  marcarAtualizar(nor);
-  marcarAtualizar(cor);
-  return true;
-}
-
 export class Stef {
   modo: ModoStef = 'oculto';
   // abre uma fresta no cabelo na frente do olho esquerdo dela (0 = fechado, 1 = aberto; 2 = aparece também a boca, no susto)
   fresta = 0;
-  private uFresta = { value: 0 };
-  private uRosto = { value: new THREE.Vector3(0, 1.45, 0.1) };
-  private uMatCabelo = { value: new THREE.Matrix4() };
+  // a cortina de cabelo cai solta e balança; a fresta empurra as mechas para os lados
+  private solto: CabeloSolto | null = null;
   pos = new THREE.Vector3();
   rumo = 0;
   // saindo da tela: 0 = atrás do vidro, 1 = cabeça para fora; investida = o bote na direção da câmera
@@ -135,7 +64,8 @@ export class Stef {
   private sustoDist = 1;
   private sustoT = 0;
   private tModo = 0;
-  private brilho = 0;
+  // luz fraca e fria na frente do rosto dela, para a pele pálida aparecer no escuro
+  luz = new THREE.PointLight(0xbfd0ff, 0, 1.8, 2);
   private vTmp = new THREE.Vector3();
   private vTmp2 = new THREE.Vector3();
   private vAlvo = new THREE.Vector3();
@@ -154,8 +84,11 @@ export class Stef {
     h.raiz.position.set(0, 0, 0);
     h.raiz.rotation.set(0, 0, 0);
     h.raiz.updateMatrixWorld(true);
-    this.montarCabelo();
-    this.esconderPeleSobVestido();
+    const cabelo = h.malhas.find((m) => m.name.startsWith('cabelo')) as THREE.SkinnedMesh | undefined, cabeca = h.ossos.get('head');
+    if (cabelo && cabeca) {
+      this.solto = new CabeloSolto(cabelo, cabeca, 1.50, 1.57);
+      cabelo.material = materialCabelo(0x0a0808, 0.34, this.solto);
+    }
     for (const m of h.malhas) {
       for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
         mat.clippingPlanes = [this.plano];
@@ -163,103 +96,6 @@ export class Stef {
       }
     }
     this.tornozelo = alturaTornozelo(h);
-  }
-
-  private montarCabelo(): void {
-    let cabelo: THREE.SkinnedMesh | null = null;
-    let olhos: THREE.SkinnedMesh | null = null;
-    this.h.raiz.traverse((o) => {
-      const m = o as THREE.SkinnedMesh;
-      if (!m.isSkinnedMesh) return;
-      if (m.name.startsWith('cabelo')) cabelo = m;
-      else if (m.name.startsWith('olhos')) olhos = m;
-    });
-    const cab = cabelo as THREE.SkinnedMesh | null;
-    if (!cab || !prepararFios(cab.geometry)) return;
-    // o cabelo inteiro segue só o osso da cabeça: uma matriz leva a posição guardada para metros
-    const si = cab.geometry.getAttribute('skinIndex');
-    const sw = cab.geometry.getAttribute('skinWeight');
-    let osso = si.getComponent(0, 0);
-    for (let k = 1; k < 4; k++) if (sw.getComponent(0, k) > sw.getComponent(0, 0)) osso = si.getComponent(0, k);
-    this.uMatCabelo.value.copy(cab.matrixWorld).multiply(cab.bindMatrixInverse)
-      .multiply(cab.skeleton.bones[osso].matrixWorld).multiply(cab.skeleton.boneInverses[osso]).multiply(cab.bindMatrix);
-    // centro dos olhos (pose de descanso, em metros): a fresta é medida dali
-    const ol = olhos as THREE.SkinnedMesh | null;
-    if (ol) {
-      const caixa = new THREE.Box3();
-      const v = new THREE.Vector3();
-      const n = ol.geometry.getAttribute('position').count;
-      for (let i = 0; i < n; i++) caixa.expandByPoint(posDescanso(ol, i, v));
-      caixa.getCenter(this.uRosto.value);
-    }
-    const mat = new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: 0.5, metalness: 0, side: THREE.DoubleSide,
-      alphaMap: texturaFios(), alphaTest: 0.5, envMapIntensity: 0.22,
-    });
-    mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uFresta = this.uFresta;
-      sh.uniforms.uRosto = this.uRosto;
-      sh.uniforms.uMatCabelo = this.uMatCabelo;
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vPosCabelo;\nuniform mat4 uMatCabelo;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPosCabelo = (uMatCabelo * vec4(position, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vPosCabelo;\nuniform float uFresta;\nuniform vec3 uRosto;')
-        .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
-        if (uFresta > 0.001) {
-          vec3 dr = vPosCabelo - uRosto;
-          float olho = min(uFresta, 1.0), grito = clamp(uFresta - 1.0, 0.0, 1.0) * smoothstep(-0.015, -0.05, dr.y);
-          float borda = 0.017 * olho + 0.022 * grito + 0.005 * sin(dr.y * 160.0 + dr.x * 40.0) * olho;
-          if (dr.z > -0.012 && abs(dr.x - 0.034 + 0.026 * grito) < borda && dr.y > -0.11 - 0.05 * grito && dr.y < 0.045) discard;
-        }`);
-    };
-    mat.customProgramCacheKey = () => 'stef_cabelo_fios2';
-    cab.material = mat;
-  }
-
-  // A pele que fica debaixo do vestido não é desenhada: quando o corpo dobra (agachada, rastejando)
-  // a pele atravessava o pano e ela parecia sem roupa. Fica só o que aparece de verdade:
-  // cabeça, pescoço, mãos e pés.
-  private esconderPeleSobVestido(): void {
-    let corpo: THREE.SkinnedMesh | null = null;
-    let vestido: THREE.Mesh | null = null;
-    this.h.raiz.traverse((o) => {
-      if ((o as THREE.SkinnedMesh).isSkinnedMesh && o.name.startsWith('corpo')) corpo = o as THREE.SkinnedMesh;
-      else if ((o as THREE.Mesh).isMesh && o.name.startsWith('vestido')) vestido = o as THREE.Mesh;
-    });
-    const c = corpo as THREE.SkinnedMesh | null;
-    const v = vestido as THREE.SkinnedMesh | null;
-    if (!c || !v || !c.geometry.index || !(v as THREE.SkinnedMesh).isSkinnedMesh) return;
-    // altura da gola (o ponto mais alto do vestido, na pose de descanso)
-    const tmp = new THREE.Vector3();
-    let yGola = -1;
-    const nv = v.geometry.getAttribute('position').count;
-    for (let i = 0; i < nv; i++) yGola = Math.max(yGola, posDescanso(v, i, tmp).y);
-    yGola -= 0.018;
-    const geo = c.geometry;
-    const si = geo.getAttribute('skinIndex');
-    const sw = geo.getAttribute('skinWeight');
-    const pos = geo.getAttribute('position');
-    if (!si || !sw) return;
-    const nomes = c.skeleton.bones.map((b) => b.name);
-    const COBERTO = /^(spine|pelvis|root|clavicle|shoulder|breast|upperarm|lowerarm01|upperleg|lowerleg)/;
-    const coberto = new Uint8Array(pos.count);
-    for (let i = 0; i < pos.count; i++) {
-      let melhor = 0, w = -1;
-      for (let k = 0; k < 4; k++) {
-        const wk = sw.getComponent(i, k);
-        if (wk > w) { w = wk; melhor = si.getComponent(i, k); }
-      }
-      coberto[i] = COBERTO.test(nomes[melhor] ?? '') && posDescanso(c, i, tmp).y < yGola ? 1 : 0;
-    }
-    const idx = geo.index!.array;
-    const novo: number[] = [];
-    for (let t = 0; t < idx.length; t += 3) {
-      const a = idx[t], b = idx[t + 1], d = idx[t + 2];
-      if (coberto[a] && coberto[b] && coberto[d]) continue;
-      novo.push(a, b, d);
-    }
-    geo.setIndex(novo);
   }
 
   get visivel(): boolean { return this.h.raiz.visible; }
@@ -317,7 +153,7 @@ export class Stef {
     this.sustoCam = null;
     this.plano.constant = 1000;
     this.respirar(false);
-    this.definirBrilho(0);
+    this.luz.intensity = 0;
   }
 
   pararSons(): void {
@@ -351,13 +187,6 @@ export class Stef {
     this.h.raiz.visible = true;
   }
 
-  // pele pálida que aparece no escuro (emissiva fraca, sem luz nova na cena)
-  private definirBrilho(b: number): void {
-    if (Math.abs(b - this.brilho) < 0.005) return;
-    this.brilho = b;
-    for (const m of this.h.materiaisPele) m.emissive.setRGB(0.5 * b, 0.53 * b, 0.6 * b);
-  }
-
   // ---------- quadro ----------
   atualizar(dt: number, tempo: number, cam?: THREE.Camera): void {
     const h = this.h;
@@ -378,14 +207,22 @@ export class Stef {
     const susto = this.modo === 'susto' ? 1 : 0;
     h.expressao({
       eyeWideLeft: 0.55 + susto * 0.4, eyeWideRight: 0.55 + susto * 0.4, browInnerUp: 0.35,
-      mouthSmileLeft: susto ? 0 : 0.42, mouthSmileRight: susto ? 0 : 0.36, jawOpen: susto ? 0.8 : 0.04,
+      mouthSmileLeft: susto ? 0 : 0.42, mouthSmileRight: susto ? 0 : 0.36, jawOpen: susto ? 0 : 0.04,
     });
     h.lingua = susto * 0.7;
     h.atualizarRosto(dt);
     const frestaAlvo = this.modo === 'susto' ? 2 : this.modo === 'perto' ? 0.55 * this.inclinar : this.modo === 'saindo' ? 0.6 * this.investida : this.modo === 'porta' ? 0.45 : 0;
     this.fresta += (frestaAlvo - this.fresta) * Math.min(1, dt * (this.modo === 'susto' ? 12 : frestaAlvo > this.fresta ? 6 : 3));
-    this.uFresta.value = this.fresta;
-    this.definirBrilho(this.modo === 'susto' ? 0.28 : this.modo === 'porta' ? 0.12 : this.modo === 'foto' ? 0.05 : 0.07);
+    if (this.solto) {
+      const f = Math.min(1, this.fresta), g = Math.max(0, this.fresta - 1);
+      this.solto.abrir(0.03 * (1 - g), 0.014 * f + 0.036 * g, 1.57 - 0.02 * g, 0.12 + 0.05 * g);
+      this.solto.atualizar(dt);
+    }
+    // a luz fica entre ela e quem olha
+    const cab = this.cabeca(this.vTmp);
+    if (camPos) this.luz.position.copy(camPos).sub(cab).normalize().multiplyScalar(0.42).add(cab); else this.luz.position.set(cab.x + Math.sin(this.rumo) * 0.42, cab.y, cab.z + Math.cos(this.rumo) * 0.42);
+    this.luz.position.y -= 0.12;
+    this.luz.intensity += ((this.modo === 'susto' ? 0 : this.modo === 'porta' ? 0.16 : this.modo === 'foto' ? 0.05 : 0.09) - this.luz.intensity) * Math.min(1, dt * 5);
     if (this.respiracao) this.respiracao.mover(this.cabeca(this.vTmp));
     if (this.fala) this.fala.mover(this.cabeca(this.vTmp));
   }
@@ -463,6 +300,6 @@ export class Stef {
     }
     for (const n of ['spine04', 'spine03']) h.girar(n, EIXO_X, 0.18);
     pesNoChao(h, 0, this.tornozelo);
-    colarNaCamera(h, cam, this.sustoDist, this.sustoT, tempo, 0.7, 0.05);
+    colarNaCamera(h, cam, this.sustoDist, this.sustoT, tempo, 0.5, 0.05);
   }
 }

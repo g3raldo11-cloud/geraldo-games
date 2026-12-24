@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { materialPBR, texturaCanvas, sombras } from './recursos';
+import { texturaCanvas } from './recursos';
 
 // A fantasia do BENNET guardada no guarda-roupa: jaqueta vermelha e preta no cabide
 // e a máscara branca com o mesmo sorriso de dentes. Fica de frente para as portas (+X).
@@ -42,12 +42,12 @@ function manga(mat: THREE.Material, lado: number): THREE.Mesh {
 export function montarFantasia(interior: THREE.Group): THREE.Group {
   const grupo = new THREE.Group();
   interior.add(grupo);
-  const mMetal = materialPBR('Metal046B', { metal: 1, rugosidade: 0.6 });
+  const mMetal = new THREE.MeshStandardMaterial({ color: 0x8c8c90, metalness: 1, roughness: 0.42 });
   // cabide
   const gancho = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.004, 8, 20, Math.PI * 1.4), mMetal);
   gancho.rotation.set(0, Math.PI / 2, Math.PI * 0.3);
   gancho.position.y = 0.012;
-  const ombros = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.4, 8), materialPBR('Wood067', { cor: 0x6b4f3a }, 'cabide'));
+  const ombros = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.4, 8), new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 0.6 }));
   ombros.rotation.x = Math.PI / 2;
   ombros.position.y = -0.04;
   grupo.add(gancho, ombros);
@@ -110,6 +110,5 @@ export function montarFantasia(interior: THREE.Group): THREE.Group {
   elastico.rotation.y = Math.PI / 2;
   elastico.position.set(0.04, -0.16, 0);
   grupo.add(elastico);
-  sombras(grupo);
   return grupo;
 }

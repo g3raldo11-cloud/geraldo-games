@@ -10,6 +10,13 @@ import { FRAG_CASA, MAX_CAPSULAS, MAX_VULTOS, VERT_CASA } from './tinta';
 
 export const CAMADA_CASA = 7; // o que aparece nos reflexos
 export type ZonaLuz = 'quarto' | 'casa' | 'fora' | 'chao';
+// em que cômodo está um ponto (a mesma conta do shader); devolve a posição em COMODOS
+export function comodoEm(x: number, z: number): number {
+  if (z > 1.87) return 4; if (z < -4.67) return 5;
+  if (x < -7.07 || x > 2.17) return z > -1.4 ? 4 : 5;
+  if (x > -2.17) return z > -1.87 ? 0 : x < 0.37 ? 2 : 5;
+  return x < -3.37 ? 3 : 1;
+}
 const ZONA_DE: Record<Comodo, ZonaLuz> = { quarto: 'quarto', corredor: 'casa', banheiro: 'casa', sala: 'casa', frente: 'fora', fundos: 'fora' };
 
 const pinta = async (b: Uint8Array<ArrayBuffer>, lado = 0): Promise<ImageBitmap | HTMLImageElement> => {
@@ -97,27 +104,29 @@ export class Cenario {
   private cor: Pilha; private rel: Pilha; private revelador: Revelador;
   private luzes: Record<ZonaLuz, THREE.IUniform[]>;
   private porComodo: Record<Comodo, Record<string, THREE.IUniform>>;
+  // o que brilha sozinho (lâmpada acesa, fita de led, cúpula), por zona: 10 grupos em rgb
+  readonly emite: Record<ZonaLuz, Float32Array> = { quarto: new Float32Array(30), casa: new Float32Array(30), fora: new Float32Array(30), chao: new Float32Array(30) };
   readonly canais: Record<Comodo, Float32Array>;
   readonly canaisTodos = new Float32Array(COMODOS.length * 27);
   readonly focosTodos: Record<string, THREE.IUniform>;
   private mats: Partial<Record<string, Quarteto>> = {};
   private matMovel: Quarteto | null = null;
   // os reflexos das peças que mexem são os do cômodo do jogador
-  private uMovel: Record<string, THREE.IUniform> = { tCubo: { value: null }, uCuboPos: { value: null }, uCuboMin: { value: null }, uCuboMax: { value: null }, uCuboForca: { value: 0 }, uCuboMedia: { value: 1 }, uComodo: { value: 0 } };
+  readonly uMovel: Record<string, THREE.IUniform> = { tCubo: { value: null }, uCuboPos: { value: null }, uCuboMin: { value: null }, uCuboMax: { value: null }, uCuboForca: { value: 0 }, uCuboMedia: { value: 1 }, uComodo: { value: 0 } };
   // reflexos
   private cubos: Partial<Record<Comodo, THREE.WebGLCubeRenderTarget>> = {};
   private olhoCubo: THREE.CubeCamera | null = null;
   private faces: Partial<Record<Comodo, { face: number; falta: number; assinatura: string }>> = {};
   private cuboVazio: THREE.CubeTexture;
 
-  constructor(private r: THREE.WebGLRenderer, cena: THREE.Scene, private q: QualidadeCasa) {
+  constructor(private r: THREE.WebGLRenderer, readonly cena: THREE.Scene, readonly q: QualidadeCasa) {
     this.cor = new Pilha(r, q.lado, 30, true, q.aniso); this.rel = new Pilha(r, q.lado, 30, false, q.aniso);
     this.revelador = new Revelador(r);
     this.fontes = Object.fromEntries((['monitor', 'ledA', 'ledB', 'abajur', 'corredor', 'banheiro', 'sala', 'tv', 'lua', 'sol', 'ceuDia', 'ceuNoite', 'varanda', 'janQuarto', 'janSala', 'portaQuarto', 'portaCorredor', 'nada'] as Fonte[]).map((f) => [f, new THREE.Color(0, 0, 0)])) as Record<Fonte, THREE.Color>;
     const u = (value: unknown): THREE.IUniform => ({ value });
     this.cuboVazio = new THREE.CubeTexture(Array.from({ length: 6 }, () => { const c = document.createElement('canvas'); c.width = c.height = 1; return c; })); this.cuboVazio.needsUpdate = true;
     this.comuns = {
-      tCor: u(this.cor.tex), tRel: u(this.rel.tex), uTempo: u(0), uNeblina: u(new THREE.Vector4(0, 0, 0, 0)), uEmite: u(new Float32Array(30)),
+      tCor: u(this.cor.tex), tRel: u(this.rel.tex), uTempo: u(0), uNeblina: u(new THREE.Vector4(0, 0, 0, 0)), uCeuTopo: u(new THREE.Vector3()),
       tSondas: u(this.sondas.tex), tVista: u(this.sondas.vis), uGMin: u(this.sondas.uMin), uGPasso: u(this.sondas.uPasso), uGFim: u(this.sondas.uFim),
       uCaps: u(this.uCaps), uVulto: u(this.uVulto), uVultoFaixa: u(this.uVultoFaixa), uVultos: u(0),
       uLanterna: u(new THREE.Vector4(0, 0, 0, 0.86)), uLanternaDir: u(new THREE.Vector4(0, 0, -1, 0.97)), uLanternaCor: u(new THREE.Color(0, 0, 0)),
@@ -138,7 +147,7 @@ export class Cenario {
       const can = this.canaisTodos.subarray(i * 27, i * 27 + 27); this.canais[c] = can;
       const cx = CAIXA[c], z = this.luzes[ZONA_DE[c]];
       this.porComodo[c] = {
-        tLuzA: z[0], tLuzB: z[1], tLuzC: z[2], uCanal: u(can), uComodo: u(i),
+        tLuzA: z[0], tLuzB: z[1], tLuzC: z[2], uCanal: u(can), uComodo: u(i), uEmite: u(this.emite[ZONA_DE[c]]),
         uFocoPos: u(P.subarray(i * 16, i * 16 + 16)), uFocoDim: u(D.subarray(i * 16, i * 16 + 16)), uFocoLado: u(L.subarray(i * 16, i * 16 + 16)),
         tCubo: u(this.cuboVazio), uCuboPos: u(new THREE.Vector3(...cx.centro)), uCuboMin: u(new THREE.Vector3(...cx.min)), uCuboMax: u(new THREE.Vector3(...cx.max)), uCuboForca: u(0), uCuboMedia: u(0.1),
       };
@@ -156,7 +165,7 @@ export class Cenario {
   private doComodo(c: Comodo): Quarteto { return this.mats[c] ??= { fixo: this.material(this.porComodo[c], { LUZ_PRONTA: '' }, false), alfa: this.material(this.porComodo[c], { LUZ_PRONTA: '' }, true) }; }
   // portas, cadeira, cortinas: sem luz pronta, usam as sondas
   get movel(): Quarteto {
-    const base = { ...this.uMovel, ...this.focosTodos };
+    const base = { ...this.uMovel, ...this.focosTodos, uEmite: { value: new Float32Array(30) } };
     return this.matMovel ??= { fixo: this.material(base, { MOVEL: '' }, false), alfa: this.material(base, { MOVEL: '' }, true) };
   }
 
@@ -214,25 +223,27 @@ export class Cenario {
   }
   somarSondas(quais: Iterable<Comodo>): void { for (const c of quais) this.sondas.somar(COMODOS.indexOf(c), this.canais[c]); }
 
-  // Reflexos: uma face do cubo por quadro, e só quando a luz do cômodo mudou.
+  // Reflexos: uma face do cubo por vez, e só quando a luz do cômodo mudou.
+  private espera = 0;
   refletir(cena: THREE.Scene, onde: Comodo, tudo = false): void {
     if (!this.q.reflexo || onde === 'frente' || onde === 'fundos') { this.refletirMoveis(onde); return; }
     if (!this.olhoCubo) { this.olhoCubo = new THREE.CubeCamera(0.05, 14, new THREE.WebGLCubeRenderTarget(1)); this.olhoCubo.coordinateSystem = this.r.coordinateSystem; this.olhoCubo.updateCoordinateSystem(); this.olhoCubo.children.forEach((c) => { (c as THREE.PerspectiveCamera).layers.set(CAMADA_CASA); }); }
     const alvo = this.cubos[onde] ??= new THREE.WebGLCubeRenderTarget(this.q.reflexo, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const e = this.faces[onde] ??= { face: 0, falta: 12, assinatura: '' };
-    const ass = Array.from(this.canais[onde], (v) => (v < 1e-4 ? 0 : Math.round(Math.log2(v) * 6))).join();
+    const ass = Array.from(this.canais[onde], (v) => (v < 1e-4 ? 0 : Math.round(Math.log2(v) * 2))).join();
     if (ass !== e.assinatura) { e.assinatura = ass; e.falta = Math.max(e.falta, 6); }
-    if (!e.falta && !tudo) { this.refletirMoveis(onde); return; }
+    // com a tela do PC mudando o tempo todo, uma face a cada três quadros chega
+    if (!tudo && (!e.falta || (e.falta <= 6 && ++this.espera % 3))) { this.refletirMoveis(onde); return; }
     this.uMovel.uCuboForca.value = 0; this.uMovel.tCubo.value = this.cuboVazio;
-    const u = this.porComodo[onde], forca = u.uCuboForca.value, emite = (this.comuns.uEmite.value as Float32Array).slice(), vultos = this.comuns.uVultos.value, lant = (this.comuns.uLanternaCor.value as THREE.Color).clone();
+    const u = this.porComodo[onde], forca = u.uCuboForca.value, brilha = this.emite[ZONA_DE[onde]], emite = brilha.slice(), vultos = this.comuns.uVultos.value, lant = (this.comuns.uLanternaCor.value as THREE.Color).clone();
     u.uCuboForca.value = 0; u.tCubo.value = this.cuboVazio; this.comuns.uVultos.value = 0; this.comuns.uLanternaCor.value.setRGB(0, 0, 0);
     // as lâmpadas já têm o brilho calculado à parte; no reflexo só entram as fitas de led e a cúpula
-    if (onde !== 'quarto') (this.comuns.uEmite.value as Float32Array).fill(0, 0, 21);
+    if (onde !== 'quarto') brilha.fill(0, 0, 21);
     this.olhoCubo.position.fromArray(CAIXA[onde].centro); this.olhoCubo.updateMatrixWorld(true);
     const antes = this.r.getRenderTarget(), auto = this.r.shadowMap.autoUpdate, fundo = cena.background; cena.background = null;
     for (let n = tudo ? 6 : 1; n > 0; n--) { this.r.setRenderTarget(alvo, e.face); this.r.clear(); this.r.render(cena, this.olhoCubo.children[e.face] as THREE.PerspectiveCamera); e.face = (e.face + 1) % 6; if (e.falta) e.falta--; }
     this.r.setRenderTarget(antes); this.r.shadowMap.autoUpdate = auto; cena.background = fundo;
-    this.comuns.uVultos.value = vultos; this.comuns.uLanternaCor.value.copy(lant); (this.comuns.uEmite.value as Float32Array).set(emite);
+    this.comuns.uVultos.value = vultos; this.comuns.uLanternaCor.value.copy(lant); brilha.set(emite);
     u.tCubo.value = alvo.texture; u.uCuboForca.value = tudo || forca > 0 || e.falta <= 6 ? 1 : 0;
     // claridade média do cômodo, para o reflexo escurecer onde a parede é escura
     const c = this.sondas.em(COMODOS.indexOf(onde), this.olhoCubo.position, new THREE.Color()); u.uCuboMedia.value = Math.max(1e-5, c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722);

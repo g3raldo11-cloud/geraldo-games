@@ -13,6 +13,8 @@ import type { Comodo, Esconderijo } from '../mundo/casa';
 const TEMPO = 20;
 const CARENCIA = 2.2; // o Pablo percebe a respiração antes do relógio começar
 
+const FRENTE_ROUPEIRO = -1.46; // x das portas do guarda-roupa
+
 type Fase = 'espera' | 'respirando' | 'achado' | 'atras' | 'fim';
 
 const ONDE: Record<Comodo, string> = {
@@ -57,7 +59,8 @@ export class EventoGeraldo implements Evento {
     if (esc.porta) { const pt = casa.portas[esc.porta]; pt.trancada = false; pt.alvo = 1; pt.aberta = 1; pt.atualizar(0); }
     if (esc.cortina) esc.cortina.fechar();
     if (esc.guardaRoupa) { quarto.guardaRoupa.alvoAberto = 0; quarto.guardaRoupa.aberto = 0; }
-    geraldo.esconder(esc.pos, esc.rumo, esc.pose);
+    quarto.guardaRoupa.interior.visible = !esc.guardaRoupa; // a fantasia pendurada fica no mesmo lugar que ele
+    geraldo.esconder(esc.pos, esc.rumo, esc.pose, esc.lado, esc.sai);
     this.desencostar();
     this.fase = 'respirando';
     this.tFase = 0;
@@ -168,7 +171,12 @@ export class EventoGeraldo implements Evento {
     const d = this.vCam.distanceTo(cab);
     // fechado na cortina ou no guarda-roupa: só vendo depois de abrir
     if (esc.cortina && esc.cortina.aberta < 0.6) return false;
-    if (esc.guardaRoupa && quarto.guardaRoupa.aberto < 0.5) return false;
+    if (esc.guardaRoupa) {
+      // só pela porta aberta: o olhar tem que passar pelo vão
+      if (quarto.guardaRoupa.aberto < 0.5 || this.vCam.x <= FRENTE_ROUPEIRO) return false;
+      const z = this.vCam.z + (cab.z - this.vCam.z) * (this.vCam.x - FRENTE_ROUPEIRO) / (this.vCam.x - cab.x);
+      if (z < -1.3 || z > -0.74) return false;
+    }
     const limite = esc.pose === 'em_pe' ? 2.8 : 2.3;
     if (d > limite) return false;
     cam.getWorldDirection(this.vDir);
@@ -193,7 +201,7 @@ export class EventoGeraldo implements Evento {
 
   // ---------- achou ----------
   private achou(): void {
-    const { geraldo, hud, chat, jogador } = this.jogo.p;
+    const { geraldo, hud, chat, jogador, quarto } = this.jogo.p;
     this.fase = 'achado';
     this.tFase = 0;
     hud.objetivo(null);
@@ -205,6 +213,7 @@ export class EventoGeraldo implements Evento {
     this.depois(dur + 0.6, () => geraldo.desaparecer());
     this.depois(dur + 1.8, () => {
       this.fase = 'fim';
+      quarto.guardaRoupa.interior.visible = true;
       this.jogo.soltarAtaque('geraldo', 30);
       this.jogo.falar('p_foi_embora');
     });
@@ -215,27 +224,63 @@ export class EventoGeraldo implements Evento {
     const { geraldo, hud, jogador, audio, chat } = this.jogo.p;
     this.fase = 'atras';
     this.tFase = 0;
+    this.tVisto = 0;
     hud.objetivo(null);
     geraldo.pararSons(); // a respiração para. silêncio.
     const cam = jogador.camera.getWorldPosition(new THREE.Vector3());
     const tras = jogador.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(-0.45).add(cam);
+    // some do esconderijo e reaparece em pé atrás do jogador: quem virar para olhar toma o susto na hora
+    geraldo.sumir();
     this.depois(1.1, () => {
+      this.pertoDoJogador();
       const s = audio.tocar('g_minha_vez', { pos: tras, volume: 1.15, bus: 'vozes', distRef: 0.5 });
       const dur = s?.duracao ?? 2.2;
       const f = FALAS_OUTROS.g_minha_vez;
       hud.legenda(f[0], f[1], dur + 0.4, 'bennet');
       chat.grupo('geraldo_perdeu', 3, 0.2, 2);
-      this.depois(dur + 0.25, () => {
-        this.fase = 'fim';
-        this.jogo.derrotaMonstro({
-          titulo: 'GERALDO TE ACHOU',
-          texto: 'O tempo acabou, e foi ele quem achou você.',
-          dica: 'Use fone de ouvido e siga a respiração: quanto mais forte, mais perto. Abra o guarda-roupa, olhe embaixo da mesa e atrás dos móveis. O corujão do chat diz o cômodo certo; o zoeiro mente.',
-          alvo: geraldo,
-          taxaGrito: 0.8,
-        });
-      });
+      this.depois(dur + 0.25, () => this.pegou());
     });
+  }
+
+  // procura um lugar livre logo atrás do jogador e deixa o Geraldo lá, olhando para a nuca dele
+  private pertoDoJogador(): void {
+    const { geraldo, jogador, mundo } = this.jogo.p;
+    if (jogador.modo === 'cinematica') return;
+    const cam = jogador.camera.getWorldPosition(this.vCam);
+    const d = jogador.camera.getWorldDirection(this.vDir);
+    const atras = Math.atan2(-d.x, -d.z);
+    const q = new THREE.Vector3();
+    for (const dist of [0.95, 1.15, 0.8]) for (const ang of [0, 0.35, -0.35, 0.7, -0.7]) {
+      const a = atras + ang;
+      q.set(cam.x + Math.sin(a) * dist, 0, cam.z + Math.cos(a) * dist);
+      if (!mundo.livre(q, 0.3) || !mundo.enxerga(cam, q)) continue;
+      q.y = mundo.chao(q.x, q.z);
+      geraldo.atras(q, a + Math.PI, cam.clone());
+      return;
+    }
+  }
+
+  private pegou(): void {
+    if (this.fase !== 'atras') return;
+    this.fase = 'fim';
+    this.agenda = [];
+    this.jogo.derrotaMonstro({
+      titulo: 'GERALDO TE ACHOU',
+      texto: 'O tempo acabou, e foi ele quem achou você.',
+      dica: 'Use fone de ouvido e siga a respiração: quanto mais forte, mais perto. Abra o guarda-roupa, olhe embaixo da mesa e atrás dos móveis. O corujão do chat diz o cômodo certo; o zoeiro mente.',
+      alvo: this.jogo.p.geraldo,
+      taxaGrito: 0.8,
+    });
+  }
+
+  // o jogador virou e deu de cara com ele
+  private olhouParaTras(): boolean {
+    const { geraldo, jogador } = this.jogo.p;
+    if (!geraldo.visivel || jogador.modo === 'pc') return false;
+    jogador.camera.getWorldPosition(this.vCam);
+    jogador.camera.getWorldDirection(this.vDir);
+    this.vPara.copy(geraldo.cabeca(this.vCab)).sub(this.vCam).normalize();
+    return this.vPara.dot(this.vDir) > 0.78;
   }
 
   atualizar(dt: number): void {
@@ -260,6 +305,9 @@ export class EventoGeraldo implements Evento {
         if (this.falta <= 0) this.tempoAcabou();
         break;
       }
+      case 'atras':
+        if (this.olhouParaTras()) { this.tVisto += dt; if (this.tVisto > 0.12) this.pegou(); } else this.tVisto = 0;
+        break;
       default:
         break;
     }
@@ -300,6 +348,7 @@ export class EventoGeraldo implements Evento {
   reiniciar(): void {
     this.encerrar();
     this.jogo.p.geraldo.sumir();
+    this.jogo.p.quarto.guardaRoupa.interior.visible = true;
     this.fase = 'espera';
     this.esc = null;
     this.sortear();

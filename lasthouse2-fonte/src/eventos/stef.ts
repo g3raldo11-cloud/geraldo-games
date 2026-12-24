@@ -799,6 +799,8 @@ export class EventoStef implements Evento {
     chat.ultimaMsgStef = '';
   }
 
+  previsao(): number | null { return this.fase === 'antes_porta' ? this.horaPorta : null; }
+
   estado(): string {
     switch (this.fase) {
       case 'espera': return 'Stef: chega às 22:00';

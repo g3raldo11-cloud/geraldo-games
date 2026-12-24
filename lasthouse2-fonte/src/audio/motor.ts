@@ -39,6 +39,7 @@ export const VOZES = ['p_abertura', 'p_remedio_hoje', 'p_fala_comigo', 'p_ta_vin
   'n_bom', 'n_ruim', 'n_paz', 'n_raiva', 'n_voltei', 'n_achei',
   'p_respiracao', 'g_demorou', 'g_minha_vez', 'p_doutora_nao', 's_doutora', 's_abre', 's_amigos', 's_fica', 'p_nao_olha_stef',
   'p_banheiro', 'p_cavalo', 'p_nao_atende', 'p_robloxo', 'd_vamos', 'p_clipe', 'p_pc_explode',
+  'p_atraso', 'p_adiantada', 'p_futuro', 'p_vazia',
   'p_gravacao', 'p_ja_fui', 'p_encerrar', 'b_sem_mim'] as const;
 
 // o que o Pablo pode falar logo no começo da noite vem antes de o jogo abrir; as outras vozes, depois

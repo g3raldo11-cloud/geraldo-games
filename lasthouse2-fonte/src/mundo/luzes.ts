@@ -1,282 +1,141 @@
 import * as THREE from 'three';
-import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { TELA, JANELA, SALA } from '../config';
-import type { PresetQualidade } from '../config';
-import type { Zona } from './casa';
+import { CAMADA_CASA, type Cenario } from './cenario';
+import type { Fonte } from './fontes';
+import { COMODOS, type Comodo } from './sondas';
+import type { Casa, Zona } from './casa';
+import { suave } from '../util';
 
-// Luzes: o monitor é a luz principal (muda de cor com a tela), abajur quente, luar azul pela janela.
-//
-// Cada luz pesa em TODOS os pixels da tela e deixa cada shader maior (e mais lento de preparar),
-// então poucas são de verdade. As lâmpadas dos cômodos e as luzes dos monstros são "virtuais"
-// (invisíveis para o desenho) e a cada quadro as mais importantes emprestam posição, cor e força
-// para os poucos pontos de luz de verdade.
+// As luzes da noite. Cada lâmpada foi calculada antes, em branco; aqui fica a cor e a força de agora: o monitor
+// acompanha a tela, o abajur falha quando algo está errado, a fita de led avermelha, a lua some no amanhecer.
+// Os monstros trazem uma luz fraca própria: as duas mais importantes entram na conta.
 
-interface Virtual { luz: THREE.PointLight; zona: Zona | null; peso: number }
-interface Ponto { real: THREE.PointLight; dono: Virtual | null; fator: number }
-interface Sombra { luz: THREE.SpotLight | THREE.DirectionalLight; dentro: number; fora: number; t: number }
-
-const DIR_LUA = new THREE.Vector3(0.28, 0.52, 0.81).normalize();
-const DIR_SOL = new THREE.Vector3(0.55, 0.18, 0.82).normalize();
-// a sombra cobre a casa inteira (senão o luar atravessa o telhado dos outros cômodos)
-const CENTRO_CASA = new THREE.Vector3(-2.45, 1.2, -1.4);
-// camada dos objetos escondidos por estarem em outro cômodo: só as sombras continuam vendo
-export const CAMADA_SOMBRA = 5;
+interface Solta { luz: THREE.PointLight; peso: number }
+const COR = {
+  ledA: new THREE.Color(0.875, 0.0875, 0.394), ledB: new THREE.Color(0.04, 0.48, 0.8), abajur: new THREE.Color(0.818, 0.507, 0.245),
+  corredor: new THREE.Color(1, 0.72, 0.42), banheiro: new THREE.Color(1, 0.86, 0.66), sala: new THREE.Color(1, 0.72, 0.42),
+  lua: new THREE.Color(0.1925, 0.245, 0.35), varanda: new THREE.Color(0.62, 0.36, 0.15), ceuNoite: new THREE.Color(0.010, 0.015, 0.026),
+  sol: new THREE.Color(7.6, 3.9, 1.9), ceuDia: new THREE.Color(0.42, 0.42, 0.5), perigo: new THREE.Color(0.95, 0.02, 0.02),
+};
 
 export class Luzes {
-  lua: THREE.DirectionalLight; // o luar e, no amanhecer, o sol
-  monitorArea: THREE.RectAreaLight | null = null;
-  monitorSpot: THREE.SpotLight;
-  abajur: THREE.PointLight;
-  abajurBaixo: THREE.SpotLight;
-  hemi: THREE.HemisphereLight;
   corMonitor = new THREE.Color(0.45, 0.55, 0.75);
   brilhoMonitor = 0.4;
   abajurLigado = true;
   piscarAbajur = 0;
   amanhecer = 0;
-  private cupula: THREE.MeshStandardMaterial | null = null;
-  private lampada: THREE.MeshBasicMaterial | null = null;
-  private virtuais: Virtual[] = [];
-  private pontos: Ponto[] = [];
-  private sombras: Sombra[] = [];
-  private deDia = false;
+  led = 0.34; // força da fita de led
+  perigo = 0; // 0..1: a fita puxa para o vermelho e treme
+  exposicao = 1.6;
+  private soltas: Solta[] = [];
+  private donos: (Solta | null)[] = [null, null];
+  private fator = [0, 0];
+  private assinatura: Partial<Record<Comodo, string>> = {};
   private v = new THREE.Vector3();
+  private c = new THREE.Color();
+  private vez = 0;
 
-  constructor(private cena: THREE.Scene, preset: PresetQualidade, posAbajur: THREE.Vector3) {
-    this.hemi = new THREE.HemisphereLight(0x22304a, 0x0c0907, 0.22);
-    cena.add(this.hemi);
+  constructor(private cena: THREE.Scene, private cen: Cenario, private casa: Casa, private lanterna: THREE.SpotLight) {
+    lanterna.visible = false;
+    // vale para o jogador, a webcam e as fotos; nos reflexos ela não entra
+    cena.onBeforeRender = (_r, _c, cam) => { if (cam.layers.mask !== 1 << CAMADA_CASA) this.levarLanterna(); };
+  }
 
-    // luar entrando pela janela (vem do sul, de cima)
-    this.lua = new THREE.DirectionalLight(0x9db4e6, 1.1);
-    this.lua.target.position.copy(CENTRO_CASA);
-    this.lua.castShadow = true;
-    const tl = preset.sombraLua ? preset.sombra : 1024;
-    this.lua.shadow.mapSize.set(tl, tl);
-    const sc = this.lua.shadow.camera;
-    sc.left = -6.8; sc.right = 6.8; sc.top = 6.2; sc.bottom = -6.2; sc.near = 6; sc.far = 28;
-    this.lua.shadow.bias = -0.0006;
-    this.lua.shadow.normalBias = 0.02;
-    this.lua.shadow.radius = 3;
-    cena.add(this.lua, this.lua.target);
-    this.posicionarAstro(false);
+  // luz que o jogo controla como sempre (cor, força, lugar), mas que só entra na conta quando é das mais importantes
+  registrar(luz: THREE.PointLight, peso = 1): void { luz.visible = false; this.soltas.push({ luz, peso }); }
 
-    // monitor: spot com sombra (a sombra do Pablo na parede) e, nos gráficos altos, luz de área
-    if (preset.area) {
-      RectAreaLightUniformsLib.init();
-      this.monitorArea = new THREE.RectAreaLight(0xffffff, 10, TELA.largura, TELA.altura);
-      this.monitorArea.position.set(TELA.x, TELA.centroY, TELA.z + 0.01);
-      this.monitorArea.lookAt(TELA.x, TELA.centroY, TELA.z + 5);
-      cena.add(this.monitorArea);
+  private levarLanterna(): void {
+    const l = this.lanterna, u = this.cen.comuns, cor = u.uLanternaCor.value as THREE.Color;
+    if (l.intensity < 0.02) { cor.setRGB(0, 0, 0); } else {
+      l.updateWorldMatrix(true, false); l.target.updateWorldMatrix(true, false);
+      const p = this.v.setFromMatrixPosition(l.matrixWorld), pos = u.uLanterna.value as THREE.Vector4, dir = u.uLanternaDir.value as THREE.Vector4;
+      pos.set(p.x, p.y, p.z, Math.cos(l.angle));
+      const d = new THREE.Vector3().setFromMatrixPosition(l.target.matrixWorld).sub(p).normalize();
+      dir.set(d.x, d.y, d.z, Math.cos(l.angle * (1 - l.penumbra)));
+      cor.copy(l.color).multiplyScalar(l.intensity / Math.PI);
     }
-    this.monitorSpot = new THREE.SpotLight(0xffffff, 3, 7, 1.15, 1.0, 2);
-    this.monitorSpot.position.set(TELA.x, TELA.centroY, TELA.z + 0.03);
-    this.monitorSpot.target.position.set(TELA.x, 0.9, 2.0);
-    this.monitorSpot.castShadow = true;
-    this.monitorSpot.shadow.mapSize.set(preset.sombra / 2, preset.sombra / 2);
-    this.monitorSpot.shadow.bias = -0.0008;
-    this.monitorSpot.shadow.normalBias = 0.015;
-    this.monitorSpot.shadow.radius = 4;
-    this.monitorSpot.shadow.camera.near = 0.05;
-    this.monitorSpot.shadow.camera.far = 6;
-    cena.add(this.monitorSpot, this.monitorSpot.target);
-
-    // abajur: o facho para baixo tem sombra; o brilho em volta é uma luz virtual que só vale
-    // quando o quarto está à vista (assim não atravessa a parede para o banheiro)
-    this.abajur = new THREE.PointLight(0xffa860, 1.6, 5, 2);
-    this.abajur.position.copy(posAbajur);
-    cena.add(this.abajur);
-    this.registrar(this.abajur, 'quarto');
-    this.abajurBaixo = new THREE.SpotLight(0xffb070, 2.2, 3, 1.05, 0.8, 2);
-    this.abajurBaixo.position.copy(posAbajur).add(new THREE.Vector3(0, 0.05, 0));
-    this.abajurBaixo.target.position.copy(posAbajur).add(new THREE.Vector3(0, -2, 0));
-    this.abajurBaixo.castShadow = preset.sombra >= 1024;
-    this.abajurBaixo.shadow.mapSize.set(512, 512);
-    this.abajurBaixo.shadow.bias = -0.001;
-    this.abajurBaixo.shadow.radius = 3;
-    this.abajurBaixo.shadow.camera.near = 0.05;
-    cena.add(this.abajurBaixo, this.abajurBaixo.target);
-
-    for (let i = 0; i < preset.luzes; i++) {
-      const real = new THREE.PointLight(0xffffff, 0, 5, 2);
-      real.layers.enableAll();
-      cena.add(real);
-      this.pontos.push({ real, dono: null, fator: 0 });
-    }
-
-    // sombras em rodízio: quase tudo está parado, não precisa redesenhar todas a cada quadro
-    const rapido = preset.sombra >= 2048 ? 1 / 20 : 1 / 12;
-    this.agendar(this.monitorSpot, rapido, 0.8);
-    this.agendar(this.lua, 0.45, 0.12);
-    if (this.abajurBaixo.castShadow) this.agendar(this.abajurBaixo, 0.3, 1.5);
-    for (const l of [this.hemi, this.lua, this.monitorSpot, this.abajurBaixo, this.monitorArea]) l?.layers.enableAll();
-  }
-
-  // sombra que só é redesenhada de tempos em tempos (segundos, com o jogador dentro ou fora de casa)
-  agendar(luz: THREE.SpotLight | THREE.DirectionalLight, dentro: number, fora: number): void {
-    luz.shadow.autoUpdate = false;
-    luz.shadow.needsUpdate = true;
-    luz.shadow.camera.layers.enable(1); // o corpo do Pablo
-    luz.shadow.camera.layers.enable(CAMADA_SOMBRA);
-    this.sombras.push({ luz, dentro, fora, t: 99 });
-  }
-
-  // luz que o jogo controla normalmente, mas que só ilumina quando ganha um dos pontos de verdade
-  registrar(luz: THREE.PointLight, zona: Zona | null, peso = 1): void {
-    luz.visible = false;
-    this.virtuais.push({ luz, zona, peso });
-  }
-
-  private posicionarAstro(dia: boolean): void {
-    this.deDia = dia;
-    this.lua.position.copy(CENTRO_CASA).addScaledVector(dia ? DIR_SOL : DIR_LUA, 16);
-    this.lua.color.set(dia ? 0xffa25a : 0x9db4e6);
-    this.lua.updateMatrixWorld();
-    this.lua.shadow.needsUpdate = true;
-  }
-
-  ligarMateriaisAbajur(cupula: THREE.Mesh, lampada: THREE.Mesh): void {
-    this.cupula = cupula.material as THREE.MeshStandardMaterial;
-    this.cupula.emissive = new THREE.Color(0xffa860);
-    this.lampada = lampada.material as THREE.MeshBasicMaterial;
-  }
-
-  // Reflexos do quarto (a tela acesa, a janela azulada, o abajur), já prontos num arquivo: calcular
-  // na hora levava boa parte do carregamento. Se o arquivo faltar, calcula como antes.
-  async criarAmbiente(renderer: THREE.WebGLRenderer, arquivo: Promise<ArrayBuffer>): Promise<THREE.Texture> {
-    try {
-      const cru = await new Response(new Blob([await arquivo]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-      const LADO = 256, NIVEIS = 6;
-      const t = new THREE.CubeTexture();
-      const niveis: THREE.DataTexture[][] = [];
-      let o = 0;
-      for (let n = 0; n < NIVEIS; n++) {
-        const l = LADO >> n;
-        const faces: THREE.DataTexture[] = [];
-        for (let f = 0; f < 6; f++) { faces.push(new THREE.DataTexture(new Uint16Array(cru, o, l * l * 4), l, l, THREE.RGBAFormat, THREE.HalfFloatType)); o += l * l * 8; }
-        niveis.push(faces);
-      }
-      if (o !== cru.byteLength) throw new Error('tamanho');
-      t.image = niveis[0] as unknown as HTMLImageElement[];
-      // o three.js conta os níveis por esta lista, que aqui não inclui o primeiro: um nível a mais, que
-      // nunca é lido, acerta a conta
-      const l = LADO >> NIVEIS;
-      niveis.push(niveis[NIVEIS - 1].map((f) => {
-        const de = f.image.data as unknown as Uint16Array, para = new Uint16Array(l * l * 4);
-        for (let y = 0; y < l; y++) for (let x = 0; x < l; x++) for (let c = 0; c < 4; c++) para[(y * l + x) * 4 + c] = de[(y * 2 * l * 2 + x * 2) * 4 + c];
-        return new THREE.DataTexture(para, l, l, THREE.RGBAFormat, THREE.HalfFloatType);
-      }));
-      t.mipmaps = niveis.slice(1).map((image) => ({ image })) as unknown as typeof t.mipmaps;
-      t.type = THREE.HalfFloatType;
-      t.format = THREE.RGBAFormat;
-      t.colorSpace = THREE.LinearSRGBColorSpace;
-      t.minFilter = THREE.LinearMipmapLinearFilter;
-      t.magFilter = THREE.LinearFilter;
-      t.generateMipmaps = false;
-      t.flipY = false;
-      (t as unknown as { isPMREMTexture: boolean }).isPMREMTexture = true;
-      t.needsUpdate = true;
-      return t;
-    } catch (e) {
-      console.warn('reflexos prontos não carregaram; calculando', e);
-      return this.calcularAmbiente(renderer);
-    }
-  }
-
-  calcularAmbiente(renderer: THREE.WebGLRenderer): THREE.Texture {
-    const pm = new THREE.PMREMGenerator(renderer);
-    const env = new THREE.Scene();
-    const sala = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.65, 3.6), new THREE.MeshBasicMaterial({ color: 0x0b0a09, side: THREE.BackSide }));
-    sala.position.y = 1.32;
-    env.add(sala);
-    const tela = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.4), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.8, 2.2) }));
-    tela.position.set(TELA.x, TELA.centroY, TELA.z);
-    env.add(tela);
-    const jan = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.15), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.08, 0.12, 0.22), side: THREE.DoubleSide }));
-    jan.position.set((JANELA.x0 + JANELA.x1) / 2, 1.5, SALA.z1 - 0.01);
-    env.add(jan);
-    const abj = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 0.8, 0.35) }));
-    abj.position.set(0.9, 1.0, -1.53);
-    env.add(abj);
-    const rt = pm.fromScene(env, 0.02, 0.1, 20);
-    pm.dispose();
-    return rt.texture;
+    const f = this.cena.fog as THREE.FogExp2 | null;
+    if (f) (u.uNeblina.value as THREE.Vector4).set(f.color.r, f.color.g, f.color.b, f.density);
   }
 
   atualizar(dt: number, tempo: number, reduzirFlashes: boolean): void {
-    // monitor
-    const lum = Math.max(0.05, this.brilhoMonitor);
-    const fade = 1 - this.amanhecer * 0.6;
-    if (this.monitorArea) {
-      this.monitorArea.color.copy(this.corMonitor);
-      this.monitorArea.intensity = 26 * lum * fade;
-    }
-    this.monitorSpot.color.copy(this.corMonitor);
-    this.monitorSpot.intensity = (this.monitorArea ? 5.5 : 8) * lum * fade;
-
+    const F = this.cen.fontes, a = this.amanhecer, casa = this.casa;
+    this.cen.comuns.uTempo.value = tempo;
+    const lum = Math.max(0.05, this.brilhoMonitor) * (1 - a * 0.6);
+    F.monitor.copy(this.corMonitor).multiplyScalar(3 * lum);
     // abajur (com tremida quando algo está errado)
-    let fator = this.abajurLigado ? 1 : 0;
+    let ab = this.abajurLigado ? 1 : 0;
     if (this.piscarAbajur > 0 && this.abajurLigado) {
       this.piscarAbajur = Math.max(0, this.piscarAbajur - dt);
       const n = Math.sin(tempo * 47) * Math.sin(tempo * 13.3) * Math.sin(tempo * 5.1);
-      fator *= reduzirFlashes ? 0.75 + 0.15 * n : (n > 0.1 ? 1 : 0.15);
+      ab *= reduzirFlashes ? 0.75 + 0.15 * n : n > 0.1 ? 1 : 0.15;
     }
-    this.abajur.intensity = 1.6 * fator;
-    this.abajurBaixo.intensity = 2.4 * fator;
-    if (this.cupula) this.cupula.emissiveIntensity = 0.55 * fator;
-    if (this.lampada) this.lampada.color.setRGB(1.0 * fator + 0.05, 0.92 * fator + 0.04, 0.75 * fator + 0.03);
-
-    // amanhecer: a lua se apaga e a mesma luz volta como o sol
-    const a = this.amanhecer;
-    const dia = a > 0.4;
-    if (dia !== this.deDia) this.posicionarAstro(dia);
-    this.lua.intensity = dia ? 2.6 * a * Math.min(1, (a - 0.4) / 0.25) : 1.1 * (1 - a / 0.4);
-    this.hemi.intensity = 0.22 + a * 0.9;
-    this.hemi.color.setRGB(0.13 + a * 0.5, 0.19 + a * 0.38, 0.29 + a * 0.2);
-    if (this.cena.fog instanceof THREE.FogExp2) {
-      this.cena.fog.color.setRGB(0.02 + a * 0.55, 0.028 + a * 0.42, 0.045 + a * 0.32);
-    }
+    F.abajur.copy(COR.abajur).multiplyScalar(0.8 * ab);
+    const treme = this.perigo > 0.02 ? 1 - this.perigo * (reduzirFlashes ? 0.15 : 0.55) * Math.max(0, Math.sin(tempo * 31) * Math.sin(tempo * 7.7)) : 1;
+    const led = this.led * treme * (1 - a * 0.75);
+    F.ledA.copy(COR.ledA).lerp(COR.perigo, this.perigo).multiplyScalar(led);
+    F.ledB.copy(COR.ledB).lerp(COR.perigo, this.perigo * 0.8).multiplyScalar(led);
+    for (const l of casa.luzes) F[l.nome].copy(COR[l.nome]).multiplyScalar(0.8 * l.f);
+    F.tv.copy(casa.tv.cor).multiplyScalar(casa.tv.f);
+    F.varanda.copy(COR.varanda).multiplyScalar(casa.varandaForca);
+    // a lua se apaga e o sol nasce
+    F.lua.copy(COR.lua).multiplyScalar(Math.max(0, 1 - a / 0.4));
+    F.ceuNoite.copy(COR.ceuNoite).multiplyScalar(1 - a * 0.5).add(this.c.copy(COR.ceuDia).multiplyScalar(a * a * 0.8));
+    F.sol.copy(COR.sol).multiplyScalar(a > 0.4 ? a * Math.min(1, (a - 0.4) / 0.25) : 0);
+    F.ceuDia.copy(COR.ceuDia).multiplyScalar(a * a * 14); // de manhã o quarto inteiro clareia
+    // o que cada cômodo manda para fora: pela porta e pela janela
+    F.portaQuarto.copy(F.monitor).multiplyScalar(0.42).add(this.c.copy(F.abajur).multiplyScalar(0.38)).add(this.c.copy(F.ledA).multiplyScalar(0.2));
+    F.janQuarto.copy(F.monitor).multiplyScalar(0.35).add(this.c.copy(F.abajur).multiplyScalar(0.9)).add(this.c.copy(F.ledA).multiplyScalar(0.5));
+    F.janSala.copy(F.sala).add(this.c.copy(F.tv).multiplyScalar(0.3));
+    F.portaCorredor.copy(F.corredor);
+    // o que brilha sozinho
+    const p = (z: 'quarto' | 'casa' | 'fora', i: number, c: THREE.Color, g: number): void => { const e = this.cen.emite[z]; e[i * 3] = c.r * g; e[i * 3 + 1] = c.g * g; e[i * 3 + 2] = c.b * g; };
+    p('quarto', 2, F.ledA, 1.5); p('quarto', 3, F.ledB, 1.5); p('quarto', 4, F.abajur, 0.24);
+    p('casa', 1, F.corredor, 2.2); p('casa', 2, F.banheiro, 2.2); p('casa', 3, F.sala, 2.2); p('casa', 7, this.c.setRGB(0.5, 0.05, 0.02), 0.85 + 0.15 * Math.sin(tempo * 11) * Math.sin(tempo * 3.1));
+    p('fora', 2, F.varanda, 3.2);
+    const neblina = this.cena.fog as THREE.FogExp2 | null;
+    neblina?.color.setRGB(0.0085 + a * 0.55, 0.0118 + a * 0.42, 0.0195 + a * 0.32);
+    (this.cen.comuns.uCeuTopo.value as THREE.Vector3).set(0.0011 + a * 0.26, 0.0017 + a * 0.38, 0.0040 + a * 0.60);
   }
 
-  // entrega os pontos de luz de verdade para as lâmpadas mais importantes à vista
-  distribuir(dt: number, olho: THREE.Vector3, aVista: (z: Zona) => boolean): void {
-    const nota = (q: Virtual): number => {
-      if (q.luz.intensity < 0.01 || (q.zona && !aVista(q.zona))) return 0;
-      return q.peso * q.luz.intensity / (1 + q.luz.getWorldPosition(this.v).distanceToSquared(olho) * 0.25);
-    };
-    const escolhidas = this.virtuais.map((q) => ({ q, n: nota(q) })).filter((x) => x.n > 0).sort((x, y) => y.n - x.n).slice(0, this.pontos.length).map((x) => x.q);
-    const passo = Math.min(1, dt * 7);
-    for (const p of this.pontos) {
-      const fica = p.dono !== null && escolhidas.includes(p.dono);
-      if (!fica) {
-        p.fator -= passo;
-        if (p.fator <= 0 || !p.dono) {
-          p.fator = 0;
-          p.dono = escolhidas.find((q) => !this.pontos.some((o) => o.dono === q)) ?? null;
-        }
-      } else p.fator = Math.min(1, p.fator + passo);
-      if (!p.dono) { p.real.intensity = 0; continue; }
-      const l = p.dono.luz;
-      l.getWorldPosition(p.real.position);
-      p.real.color.copy(l.color);
-      p.real.distance = l.distance;
-      p.real.decay = l.decay;
-      p.real.intensity = l.intensity * p.fator;
+  // soma as lâmpadas de cada cômodo à vista, escolhe as duas luzes soltas e ajusta a exposição do olho
+  distribuir(dt: number, olho: THREE.Vector3, zona: Zona, vista: ReadonlySet<Comodo>): void {
+    const { cen, casa } = this, P = casa.portas, abre = (n: 'quarto' | 'banheiro'): number => suave(0, 0.8, P[n].aberta), q = abre('quarto'), b = abre('banheiro');
+    cen.somarFontes((c: Comodo, f: Fonte) => {
+      if (c === 'quarto') return f === 'portaCorredor' ? q : 1;
+      if (c === 'banheiro') return f === 'banheiro' || f === 'lua' || f === 'sol' || f === 'ceuDia' ? 1 : f === 'portaQuarto' ? b * q : b;
+      if (c === 'corredor' || c === 'sala') return f === 'portaQuarto' ? q : f === 'banheiro' ? b : 1;
+      return 1;
+    });
+    // as sondas de um cômodo só são refeitas quando a luz dele muda; no máximo dois por quadro
+    const mudou: Comodo[] = [];
+    for (let i = 0; i < COMODOS.length; i++) {
+      const c = COMODOS[(i + this.vez) % COMODOS.length];
+      if (!vista.has(c) || mudou.length >= 2) continue;
+      const s = Array.from(cen.canais[c], (v) => (v < 2e-5 ? 0 : Math.round(Math.log2(v) * 14))).join();
+      if (s !== this.assinatura[c]) { this.assinatura[c] = s; mudou.push(c); }
     }
+    this.vez = (this.vez + 1) % COMODOS.length;
+    cen.somarSondas(mudou);
+    // luzes soltas
+    const nota = (s: Solta): number => (s.luz.intensity < 0.004 ? 0 : s.peso * s.luz.intensity / (1 + s.luz.getWorldPosition(this.v).distanceToSquared(olho) * 0.25));
+    const boas = this.soltas.map((s) => ({ s, n: nota(s) })).filter((x) => x.n > 0).sort((x, y) => y.n - x.n).slice(0, 2).map((x) => x.s);
+    const uS = cen.comuns.uSolta.value as THREE.Vector4[], uC = cen.comuns.uSoltaCor.value as THREE.Color[];
+    for (let i = 0; i < 2; i++) {
+      const d = this.donos[i];
+      if (d && boas.includes(d)) this.fator[i] = Math.min(1, this.fator[i] + dt * 9);
+      else { this.fator[i] -= dt * 9; if (this.fator[i] <= 0 || !d) { this.fator[i] = 0; this.donos[i] = boas.find((s) => !this.donos.includes(s)) ?? null; } }
+      const s = this.donos[i];
+      if (!s) { uC[i].setRGB(0, 0, 0); continue; }
+      s.luz.getWorldPosition(this.v); uS[i].set(this.v.x, this.v.y, this.v.z, s.luz.distance || 4);
+      uC[i].copy(s.luz.color).multiplyScalar(s.luz.intensity * Math.max(this.fator[i], s.peso > 20 ? 1 : 0) / Math.PI);
+    }
+    // o olho se acostuma: no claro fecha, no escuro abre um pouco (o escuro continua escuro)
+    const onde = zona === 'fora' ? (olho.z > -1.4 ? 'frente' : 'fundos') : zona;
+    const l = cen.sondas.em(COMODOS.indexOf(onde), olho, this.c), e = l.r * 0.2126 + l.g * 0.7152 + l.b * 0.0722;
+    const alvo = Math.min(THREE.MathUtils.lerp(2.7, 1.25, THREE.MathUtils.smoothstep(Math.log2(e + 1e-4), -7.5, -0.6)), this.lanterna.intensity > 1 ? 1.5 : 9);
+    this.exposicao += (alvo - this.exposicao) * Math.min(1, dt * (alvo < this.exposicao ? 2.6 : 0.9));
   }
 
-  // escolhe no máximo uma sombra por quadro para redesenhar; devolve true se alguma precisa
-  girarSombras(dt: number, fora: boolean): boolean {
-    let melhor: Sombra | null = null, atraso = 1, forcada = false;
-    for (const s of this.sombras) {
-      s.t += dt;
-      if (s.luz.shadow.needsUpdate) { forcada = true; s.t = 0; continue; }
-      if (s.luz.intensity < 0.005) continue;
-      const k = s.t / (fora ? s.fora : s.dentro);
-      if (k >= atraso) { atraso = k; melhor = s; }
-    }
-    if (melhor) { melhor.luz.shadow.needsUpdate = true; melhor.t = 0; }
-    return forcada || melhor !== null;
-  }
-
-  refazerSombras(): void { for (const s of this.sombras) s.luz.shadow.needsUpdate = true; }
+  // tudo de novo no próximo quadro (depois de abrir ou de trocar de cena)
+  refazer(): void { this.assinatura = {}; }
 }

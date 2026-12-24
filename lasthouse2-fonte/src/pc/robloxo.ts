@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Aleatorio, clamp } from '../util';
-import { criarAvatarB3nny, criarBonecaDollzita, texturaTexto, type Boneco, type BonecaDollzita } from '../monstros/dollzita';
+import { criarAvatarB3nny, texturaTexto, BonecaDollzita, type Boneco } from '../monstros/dollzita';
 
 // ROBLOXO: o jogo de blocos do PC do Pablo. Um servidor vazio e bugado (faltam pedaços do chão,
 // as texturas estão trocadas e a música toca ao contrário). É uma cena 3D separada, desenhada
@@ -138,7 +138,7 @@ export class Robloxo {
     this.lab.add(this.paredes, chao, this.saidaPad, this.saidaFeixe, this.saidaNome);
     this.lab.visible = false;
     this.avatar = criarAvatarB3nny();
-    this.boneca = criarBonecaDollzita();
+    this.boneca = new BonecaDollzita();
     this.boneca.raiz.visible = false;
     this.balao = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }));
     this.balao.scale.set(14, 2.6, 1);
@@ -365,8 +365,7 @@ export class Robloxo {
     this.luzCeu.color.set('#d8f0c0');
     this.luzSol.color.set('#fff2d6');
     this.boneca.raiz.visible = false;
-    this.boneca.rosto.map = this.boneca.rostoNormal;
-    this.boneca.rosto.needsUpdate = true;
+    this.boneca.grita = false;
     this.balao.visible = false;
     this.textoBalao = '';
     this.mensagens = [];
@@ -450,8 +449,7 @@ export class Robloxo {
   // vitória: a câmera cola na cara dela
   sustoNaTela(): void {
     this.modo = 'susto';
-    this.boneca.rosto.map = this.boneca.rostoGrito;
-    this.boneca.rosto.needsUpdate = true;
+    this.boneca.grita = true;
     this.falarBoneca('...DESSA VEZ.');
   }
 
@@ -522,7 +520,7 @@ export class Robloxo {
     if (b.raiz.visible) {
       const dx = this.pos.x - b.raiz.position.x, dz = this.pos.z - b.raiz.position.z;
       b.raiz.rotation.y = Math.atan2(dx, dz);
-      b.cabeca.rotation.z = Math.sin(this.tempo * 1.7) * 0.25;
+      b.pose(this.tempo);
       b.raiz.position.y = Math.abs(Math.sin(this.tempo * 3)) * 0.2;
     }
     if (this.modo === 'labirinto') {
@@ -540,10 +538,10 @@ export class Robloxo {
     const cam = this.camera;
     if (this.modo === 'susto' || this.modo === 'travado') {
       const b = this.boneca.raiz;
-      const cab = new THREE.Vector3(0, 4.62, 0).applyMatrix4(b.matrixWorld);
+      const cab = new THREE.Vector3(0, 4.3, 0).applyMatrix4(b.matrixWorld);
       const f = new THREE.Vector3(Math.sin(b.rotation.y), 0, Math.cos(b.rotation.y));
       const treme = this.modo === 'susto' ? 0.12 : 0;
-      cam.position.copy(cab).addScaledVector(f, 1.75).add(new THREE.Vector3((Math.random() - 0.5) * treme, (Math.random() - 0.5) * treme, 0));
+      cam.position.copy(cab).addScaledVector(f, 2.3).add(new THREE.Vector3((Math.random() - 0.5) * treme, (Math.random() - 0.5) * treme, 0));
       cam.lookAt(cab);
       return;
     }

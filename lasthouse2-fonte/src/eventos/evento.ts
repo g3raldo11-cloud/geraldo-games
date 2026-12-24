@@ -14,6 +14,8 @@ export interface Evento {
   readonly prendeF?: boolean;
   // modo teste: chama o monstro agora (shift = pula para a parte perigosa)
   forcar(shift: boolean): void;
+  // em que minuto da noite ele aparece, se já está decidido (a live adiantada mostra antes)
+  previsao?(): number | null;
   // o que está acontecendo agora, para o chat com IA (null = nada)
   descrever(): string | null;
   // derrota ou amanhecer: para sons e esconde a interface do evento

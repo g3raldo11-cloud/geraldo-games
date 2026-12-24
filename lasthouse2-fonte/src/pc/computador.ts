@@ -90,12 +90,12 @@ const SHADER_V = /* glsl */ `
 `;
 const SHADER_F = /* glsl */ `
   uniform sampler2D tUI, tCam, tCursor, tJogo;
-  uniform vec4 camRect, jogoRect;
+  uniform vec4 camRect, camLadrilho, jogoRect;
   uniform float jogoLigado;
   uniform vec2 cursor, resCam;
   uniform float brilho, tempo, falha, camLigada, camGanho, mostrarCursor, ruidoCam;
   varying vec2 vUv;
-  float hash(vec2 p) { p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
+  float hash(vec2 p) { uvec2 q = uvec2(ivec2(floor(p * 8.0))); uint n = q.x * 1597334677u ^ q.y * 3812015801u; n = (n ^ (n >> 15)) * 2246822519u; n = (n ^ (n >> 13)) * 3266489917u; return float(n ^ (n >> 16)) / 4294967295.0; }
   vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
   void main() {
     vec2 uv = vUv;
@@ -109,13 +109,14 @@ const SHADER_F = /* glsl */ `
     if (c.x >= 0.0 && c.x <= 1.0 && c.y >= 0.0 && c.y <= 1.0) {
       vec2 q = c;
       q.x += (hash(vec2(floor(tempo * 12.0), floor(c.y * 40.0))) - 0.5) * 0.004 * (1.0 + falha * 8.0);
-      vec3 cam = texture2D(tCam, q).rgb * camGanho;
+      vec3 cam = texture2D(tCam, camLadrilho.xy + clamp(q, 0.0, 1.0) * camLadrilho.zw).rgb * camGanho;
+      // a webcam mede a luz pelo rosto e levanta o escuro do fundo, como toda câmera barata
       cam = aces(cam);
       float l = dot(cam, vec3(0.299, 0.587, 0.114));
-      cam = mix(vec3(l), cam, 0.78);
-      cam = pow(cam, vec3(0.92));
-      float n = hash(q * resCam + fract(tempo * 13.7) * 100.0) - 0.5;
-      cam += n * (0.035 + ruidoCam * 0.12) * (1.0 - l);
+      cam = mix(vec3(l), cam, 0.82);
+      cam = pow(cam, vec3(0.80)) * 0.96;
+      float n = hash(floor(q * resCam) + floor(tempo * 15.0) * 17.0) - 0.5;
+      cam += n * (0.02 + ruidoCam * 0.12) * (1.0 - l);
       cam *= camLigada;
       cor = mix(cam, ui.rgb, ui.a);
     }
@@ -153,6 +154,7 @@ export class Computador {
   private tempo = 0;
   minuto = 21 * 60 + 30;
   tituloLive = 'MADRUGADA ATÉ AS 6 | conversando com vcs 💬';
+  atraso: number | null = null; // quantos segundos a live está atrás (ou na frente) do quarto
   rotuloLive: string | null = null; // troca o "AO VIVO" (ex.: "▶ GRAVAÇÃO")
   tituloAlerta = false;
   aoVivo = true;
@@ -210,8 +212,8 @@ export class Computador {
         tUI: { value: this.textura }, tCam: { value: webcam }, tCursor: { value: tCursor },
         camRect: { value: new THREE.Vector4(CAM.x / W, 1 - (CAM.y + CAM.h) / H, (CAM.x + CAM.w) / W, 1 - CAM.y / H) },
         cursor: { value: new THREE.Vector2() }, resCam: { value: resCam },
-        brilho: { value: 1.35 }, tempo: { value: 0 }, falha: { value: 0 }, camLigada: { value: 1 }, camGanho: { value: 1.7 },
-        mostrarCursor: { value: 0 }, ruidoCam: { value: 0 },
+        brilho: { value: 1.35 }, tempo: { value: 0 }, falha: { value: 0 }, camLigada: { value: 1 }, camGanho: { value: 0.62 },
+        mostrarCursor: { value: 0 }, ruidoCam: { value: 0 }, camLadrilho: { value: new THREE.Vector4(0, 0, 1, 1) },
         tJogo: { value: null }, jogoLigado: { value: 0 },
         jogoRect: { value: new THREE.Vector4(JOGO_RECT.x / W, 1 - (JOGO_RECT.y + JOGO_RECT.h) / H, (JOGO_RECT.x + JOGO_RECT.w) / W, 1 - JOGO_RECT.y / H) },
       },
@@ -528,9 +530,21 @@ export class Computador {
     c.beginPath(); c.arc(CAM.x + 22, CAM.y + 22, 5, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#fff'; c.font = '13px "Courier New", monospace';
     c.fillText('CAM 1  REC', CAM.x + 32, CAM.y + 27);
+    // o atraso da live, que não para no zero
+    if (this.atraso !== null && !this.rotuloLive) {
+      const a = this.atraso, ruim = a < -0.05, txt = `ATRASO ${ruim ? '−' : ''}${Math.abs(a).toFixed(1).replace('.', ',')} s`;
+      c.font = 'bold 15px "Courier New", monospace';
+      const lw = c.measureText(txt).width + 20;
+      c.fillStyle = ruim ? (Math.floor(this.tempo * 2.4) % 2 ? 'rgba(179,20,14,0.92)' : 'rgba(110,8,6,0.92)') : a < 0.6 ? 'rgba(150,104,8,0.8)' : 'rgba(0,0,0,0.5)';
+      c.fillRect(CAM.x + CAM.w - 12 - lw, CAM.y + 10, lw, 26);
+      c.fillStyle = '#fff';
+      c.fillText(txt, CAM.x + CAM.w - 2 - lw, CAM.y + 28);
+      c.font = '13px "Courier New", monospace';
+    }
     c.fillStyle = 'rgba(255,255,255,0.75)';
     c.textAlign = 'right';
-    c.fillText(`23/12  ${formatarHora(this.minuto)}`, CAM.x + CAM.w - 12, CAM.y + CAM.h - 12);
+    const hc = this.minuto - (this.atraso ?? 0) * 0.5;
+    c.fillText(`${hc >= 1440 ? 24 : 23}/12  ${formatarHora(hc)}`, CAM.x + CAM.w - 12, CAM.y + CAM.h - 12);
     c.textAlign = 'left';
     c.fillStyle = 'rgba(255,255,255,0.18)';
     c.font = 'bold 22px "Courier New", monospace';

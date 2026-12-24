@@ -18,14 +18,12 @@ export function raizNaFrente(h: Humano, cam: THREE.Camera, dist: number, chao = 
 
 export function colarNaCamera(h: Humano, cam: THREE.Camera, dist: number, t: number, tempo: number, boca = 0.55, tremor = 0.03): void {
   const f = cam.getWorldDirection(vA);
-  const alvo = vB.copy(cam.position).addScaledVector(f, dist).add(vC.set(0, -0.08, 0));
-  const cab = h.posOsso('head', vC);
-  const d = alvo.sub(cab);
+  // o meio do rosto fica no centro da tela, um tico acima para a boca aberta caber
+  const alvo = vB.copy(cam.position).addScaledVector(f, dist);
+  alvo.y += 0.035;
   const k = tremor * (1 - Math.min(1, t / 1.3));
-  d.x += (Math.random() - 0.5) * k; d.y += (Math.random() - 0.5) * k; d.z += (Math.random() - 0.5) * k;
-  h.raiz.position.add(d);
-  h.raiz.updateMatrixWorld(true);
-  h.encararPonto(cam.position, new THREE.Vector3(Math.sin(tempo * 60) * 0.25, 1, 0).normalize());
+  alvo.x += (Math.random() - 0.5) * k; alvo.y += (Math.random() - 0.5) * k; alvo.z += (Math.random() - 0.5) * k;
+  h.levarRosto(alvo, cam.position, vC.set(Math.sin(tempo * 60) * 0.18, 1, 0).normalize());
   h.dobrar('jaw', boca + Math.sin(tempo * 45) * 0.08);
 }
 

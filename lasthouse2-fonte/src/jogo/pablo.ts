@@ -33,6 +33,7 @@ export class Pablo {
   medo = 0;
   sorriso = 0;
   cabecaBaixa = 0;
+  viraNaLive = 0; // na live adiantada ele olha para trás antes de o jogador olhar
 
   constructor(public h: Humano) {
     // a luz do monitor vem de frente e entra na boca dele: sem a sombra do lábio dá para ver a língua na webcam
@@ -106,6 +107,9 @@ export class Pablo {
       const p = j.camera.position;
       this.vOlhar.set(p.x - Math.sin(j.yawVisao), p.y + 0.8, p.z - Math.cos(j.yawVisao));
       h.olharPara(this.vOlhar, 0.8);
+    } else if (this.viraNaLive > 0) {
+      this.vOlhar.set(CADEIRA_POS.x - 2.4, 1.3, CADEIRA_POS.z + 1.6);
+      h.olharPara(this.vOlhar, suave(0, 0.35, this.viraNaLive) * suave(0, 0.35, 2.4 - this.viraNaLive), 1.45, 0.85);
     } else {
       j.camera.getWorldDirection(this.vOlhar).multiplyScalar(3).add(j.camera.position);
       h.olharPara(this.vOlhar, 1, 1.3, 0.85);

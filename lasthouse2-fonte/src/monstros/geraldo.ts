@@ -4,6 +4,7 @@ import { colarNaCamera, corpoNoChao, pesNoChao, raizNaFrente } from '../personag
 import type { PoseEscondido } from '../mundo/casa';
 import type { MotorAudio, Som } from '../audio/motor';
 import type { Circulo } from '../mundo/colisao';
+import { suave } from '../util';
 
 // GERALDO: o convidado que o Bennet mandou se esconder num esconde-esconde ao vivo. A live acabou e
 // ninguém foi procurar. Ele continua escondido, respirando forte, em algum canto da casa.
@@ -25,16 +26,19 @@ const POSE_AGACHADO: Pose = [
   ['upperarm01.R', -0.3, -0.85, 0.35], ['upperarm02.R', -0.3, -0.85, 0.35], ['lowerarm01.R', 0.75, -0.15, 0.55], ['lowerarm02.R', 0.75, -0.15, 0.55],
 ];
 
-// encolhido de lado (debaixo da mesa): joelhos no peito, braços abraçando as pernas, cabeça baixa
+// encolhido debaixo da mesa: sentado no chão, abraçando os joelhos, com as costas curvadas (cabe em 70 cm de altura)
 const POSE_ENCOLHIDO: Pose = [
-  ['spine05', 0, 1, 0.5], ['spine04', 0, 1, 0.55], ['spine03', 0, 1, 0.6], ['spine02', 0, 1, 0.55], ['spine01', 0, 1, 0.45],
-  ['neck01', 0, 1, 0.7], ['neck02', 0, 1, 0.6], ['head', 0, 0.7, 1],
-  ['upperleg01.L', 0.12, 0.45, 1], ['upperleg02.L', 0.12, 0.45, 1], ['lowerleg01.L', 0.04, -1, -0.05], ['lowerleg02.L', 0.04, -1, -0.05],
-  ['upperleg01.R', -0.12, 0.45, 1], ['upperleg02.R', -0.12, 0.45, 1], ['lowerleg01.R', -0.04, -1, -0.05], ['lowerleg02.R', -0.04, -1, -0.05],
-  ['foot.L', 0.05, -0.3, 1], ['foot.R', -0.05, -0.3, 1],
-  ['upperarm01.L', 0.25, -0.35, 0.9], ['upperarm02.L', 0.25, -0.35, 0.9], ['lowerarm01.L', -0.7, 0.1, 0.55], ['lowerarm02.L', -0.7, 0.1, 0.55],
-  ['upperarm01.R', -0.25, -0.35, 0.9], ['upperarm02.R', -0.25, -0.35, 0.9], ['lowerarm01.R', 0.7, 0.1, 0.55], ['lowerarm02.R', 0.7, 0.1, 0.55],
+  ['spine05', 0, 1, 0.5], ['spine04', 0, 1, 0.9], ['spine03', 0, 0.6, 1], ['spine02', 0, 0.25, 1], ['spine01', 0, 0.05, 1],
+  ['neck01', 0, -0.05, 1], ['neck02', 0, 0.1, 1], ['head', 0, 0.9, 0.45],
+  ['upperleg01.L', 0.42, 0.72, 0.58], ['upperleg02.L', 0.42, 0.72, 0.58], ['lowerleg01.L', 0, -0.95, -0.08], ['lowerleg02.L', 0, -0.95, -0.08],
+  ['upperleg01.R', -0.42, 0.72, 0.58], ['upperleg02.R', -0.42, 0.72, 0.58], ['lowerleg01.R', 0, -0.95, -0.08], ['lowerleg02.R', 0, -0.95, -0.08],
+  ['foot.L', 0.15, -0.25, 1], ['foot.R', -0.15, -0.25, 1],
+  ['upperarm01.L', 0.55, -0.4, 0.7], ['upperarm02.L', 0.55, -0.4, 0.7], ['lowerarm01.L', -0.55, -0.45, 0.6], ['lowerarm02.L', -0.55, -0.45, 0.6],
+  ['upperarm01.R', -0.55, -0.4, 0.7], ['upperarm02.R', -0.55, -0.4, 0.7], ['lowerarm01.R', 0.55, -0.45, 0.6], ['lowerarm02.R', 0.55, -0.45, 0.6],
 ];
+
+// do osso mais baixo até a pele encostar no chão, nessa pose
+const FOLGA_ENCOLHIDO = 0.09;
 
 export class Geraldo {
   modo: ModoGeraldo = 'oculto';
@@ -54,6 +58,11 @@ export class Geraldo {
   private sustoT = 0;
   private tModo = 0;
   private vTmp = new THREE.Vector3();
+  private vOlhar = new THREE.Vector3();
+  // para que lado o rosto fica virado quando ele está debaixo da mesa (1 = esquerda dele)
+  private lado = 1;
+  // debaixo da mesa: para onde ele se arrasta quando é achado (x, z em metros)
+  private sai = new THREE.Vector2();
 
   constructor(public h: Humano, private audio: MotorAudio) {
     h.raiz.visible = false;
@@ -77,7 +86,9 @@ export class Geraldo {
   cabeca(alvo = new THREE.Vector3()): THREE.Vector3 { return this.h.posOsso('head', alvo); }
 
   // entra no esconderijo e começa a respirar forte (som 3D na cabeça dele)
-  esconder(pos: THREE.Vector3, rumo: number, pose: PoseEscondido): void {
+  esconder(pos: THREE.Vector3, rumo: number, pose: PoseEscondido, lado = 1, sai: [number, number] = [0, 0]): void {
+    this.lado = lado;
+    this.sai.set(...sai);
     this.pos.copy(pos);
     this.rumo = rumo;
     this.pose = pose;
@@ -110,6 +121,18 @@ export class Geraldo {
     return s;
   }
 
+  // o tempo acabou: ele está em pé atrás do jogador, em silêncio
+  atras(pos: THREE.Vector3, rumo: number, olhar: THREE.Vector3): void {
+    this.pos.copy(pos);
+    this.rumo = rumo;
+    this.pose = 'em_pe';
+    this.modo = 'achado';
+    this.sumindo = -1;
+    this.alvoOlhar = olhar;
+    this.h.raiz.visible = true;
+    this.atualizar(0, 0);
+  }
+
   desaparecer(): void { if (this.sumindo < 0 && this.visivel) this.sumindo = 0; }
 
   sumir(): void {
@@ -140,6 +163,21 @@ export class Geraldo {
     this.h.raiz.visible = true;
   }
 
+  // debaixo da mesa ele fica com o rosto virado para o lado de fora (e olha para quem achou, até onde o pescoço deixa)
+  private espiar(): void {
+    const h = this.h;
+    const cab = this.cabeca(this.vTmp);
+    let giro = this.lado * 0.55, sobe = 0.3;
+    if (this.alvoOlhar) {
+      const dx = this.alvoOlhar.x - cab.x, dz = this.alvoOlhar.z - cab.z;
+      const a = Math.atan2(dx, dz) - this.rumo;
+      giro = THREE.MathUtils.clamp(Math.atan2(Math.sin(a), Math.cos(a)), -1.5, 1.5);
+      sobe = THREE.MathUtils.clamp(Math.atan2(this.alvoOlhar.y - cab.y, Math.hypot(dx, dz)), 0, 0.5);
+    }
+    const y = this.rumo + giro;
+    h.encararPonto(this.vOlhar.set(cab.x + Math.sin(y) * Math.cos(sobe), cab.y + Math.sin(sobe), cab.z + Math.cos(y) * Math.cos(sobe)));
+  }
+
   atualizar(dt: number, tempo: number): void {
     const h = this.h;
     if (this.sumindo >= 0) {
@@ -153,8 +191,7 @@ export class Geraldo {
       this.rumo = raizNaFrente(h, this.sustoCam!, this.sustoDist, 0);
     } else {
       h.raiz.position.copy(this.pos);
-      if (this.pose === 'encolhido') h.raiz.rotation.set(0, this.rumo, Math.PI / 2, 'YXZ');
-      else h.raiz.rotation.set(0, this.rumo, 0, 'YXZ');
+      h.raiz.rotation.set(0, this.rumo, 0, 'YXZ');
     }
     h.resetarPose();
     const pose: PoseEscondido = susto ? 'em_pe' : this.pose;
@@ -183,21 +220,29 @@ export class Geraldo {
       pesNoChao(h, 0, this.tornozelo);
       colarNaCamera(h, this.sustoCam!, this.sustoDist, this.sustoT, tempo, 0.45);
     } else {
-      if (pose === 'encolhido') corpoNoChao(h, this.pos.x, this.pos.z, this.pos.y, 0.17);
-      else pesNoChao(h, this.pos.y, this.tornozelo);
-      if (this.alvoOlhar) h.olharPara(this.alvoOlhar, 0.95, 1.4, 0.8);
+      if (pose === 'encolhido') {
+        // achado debaixo da mesa: ele se arrasta para fora até o rosto aparecer
+        const s = this.modo === 'achado' ? suave(0.05, 0.75, this.tModo) : 0;
+        if (s > 0) for (const [n, y, z] of [['spine05', 1, 0.8], ['spine04', 0.8, 1], ['spine03', 0.5, 1], ['spine02', 0.4, 1], ['spine01', 0.5, 1], ['neck01', 0.75, 1], ['neck02', 1, 0.9]] as const) h.apontar(n, 0, y, z, s);
+        corpoNoChao(h, this.pos.x + this.sai.x * s, this.pos.z + this.sai.y * s, this.pos.y, FOLGA_ENCOLHIDO);
+        this.espiar();
+      }
+      else {
+        pesNoChao(h, this.pos.y, this.tornozelo);
+        if (this.alvoOlhar) h.olharPara(this.alvoOlhar, 0.95, 1.4, 0.8);
+      }
     }
     // rosto: medo e cansaço de quem ficou escondido tempo demais
     const achado = this.modo === 'achado' ? 1 : 0;
     h.expressao({
       browInnerUp: 0.6 - achado * 0.2, browDownLeft: 0.1 + (susto ? 0.6 : 0), browDownRight: 0.1 + (susto ? 0.6 : 0),
       eyeWideLeft: 0.25 + (susto ? 0.7 : 0), eyeWideRight: 0.25 + (susto ? 0.7 : 0),
-      mouthOpen: 0.15 + 0.1 * Math.max(0, resp), jawOpen: (susto ? 0.75 : 0.12 + 0.06 * Math.max(0, resp)),
+      mouthOpen: 0.15 + 0.1 * Math.max(0, resp), jawOpen: susto ? 0 : 0.12 + 0.06 * Math.max(0, resp),
       mouthSmileLeft: achado * 0.35, mouthSmileRight: achado * 0.35,
     });
     h.atualizarRosto(dt);
     // colisão com o jogador: um círculo no tronco
-    if (!susto) { const t = h.posOsso('spine03', this.vTmp); this.colisor.x = t.x; this.colisor.z = t.z; this.colisor.r = 0.3; } else this.colisor.r = 0;
+    if (!susto) { const t = h.posOsso('spine03', this.vTmp); this.colisor.x = t.x; this.colisor.z = t.z; this.colisor.r = 0.36; } else this.colisor.r = 0;
     // som da respiração acompanha a cabeça; uma luz fria e fraca para ele não sumir no breu
     if (this.respiracao) this.respiracao.mover(this.cabeca(this.vTmp));
     if (this.fala) this.fala.mover(this.cabeca(this.vTmp));

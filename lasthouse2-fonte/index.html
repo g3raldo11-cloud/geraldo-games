@@ -23,6 +23,9 @@ addEventListener('error', function (e) {
 <canvas id="tela3d"></canvas>
 
 <div id="hud" class="escondido">
+  <div id="cam2" class="escondido" aria-hidden="true"><i class="c a"></i><i class="c b"></i><i class="c c"></i><i class="c d"></i>
+    <div class="cam2-topo"><b class="cam2-rec">● REC</b><span>CAM 2</span><span id="cam2-luz"></span><span class="cam2-pilha"><i id="cam2-bat"></i></span></div>
+    <div class="cam2-base" id="cam2-hora"></div></div>
   <div id="mira"></div>
   <div id="dica"></div>
   <div id="legenda"></div>
@@ -66,7 +69,7 @@ addEventListener('error', function (e) {
     <div class="menu-carga" id="menu-carga" role="status"><span id="carregando-texto">carregando...</span><i><b id="carregando-barra"></b></i></div>
   </div>
   <button type="button" id="menu-comecar" class="menu-comecar escondido">Pronto!<b>Clique para começar</b></button>
-  <div class="menu-versao">v 1.2</div>
+  <div class="menu-versao">v 2.0</div>
   <div class="menu-canto">©2026 geraldo-games · <a href="#" id="link-creditos">créditos</a></div>
 </div>
 
@@ -122,7 +125,7 @@ addEventListener('error', function (e) {
       <dt>W A S D</dt><dd>anda (saindo da cadeira) · <b>Shift</b> corre</dd>
       <dt>E</dt><dd>senta, vira a cadeira para o PC e luta para voltar quando puxam você</dd>
       <dt>Q</dt><dd>toma o remédio</dd>
-      <dt>F</dt><dd><b>sai do PC</b> (escrevendo no chat, segure o F); fora dele, lanterna do celular</dd>
+      <dt>F</dt><dd><b>sai do PC</b> (escrevendo no chat, segure o F); de pé, liga e desliga a luz da câmera</dd>
       <dt>Enter</dt><dd>escreve no chat (no PC) · <b>M</b> liga o microfone</dd>
       <dt>Botão direito</dt><dd>aproxima a visão; no chat, para de escrever</dd>
       <dt>Esc</dt><dd>pausa</dd>
@@ -133,6 +136,7 @@ addEventListener('error', function (e) {
       <li><b>Converse com o chat.</b> Ficar quieto espanta o público. Com zero espectadores a live cai, e você fica sozinho com ele.</li>
       <li><b>Leia o chat.</b> Tem gente que avisa certo e gente que mente. Com o tempo você descobre quem é quem.</li>
       <li><b>Se puxarem a sua cadeira:</b> Q, depois E várias vezes, e olhe só para a tela até a respiração sumir.</li>
+      <li><b>Olhe o ATRASO da live.</b> No começo da noite a webcam mostra você 3 segundos atrasado. Quando o número fica vermelho e negativo, ela mostra o que <b>ainda vai acontecer</b>: quem aparecer atrás de você na live está vindo.</li>
       <li><b>Se baterem na porta:</b> ouça o jeito da batida antes de abrir.</li>
       <li><b>Se ouvir alguém respirando pela casa:</b> siga o som e ache a pessoa antes do tempo acabar.</li>
       <li><b>Se o celular tocar:</b> recuse. Olhe a cor do botão, porque eles trocam de lugar.</li>

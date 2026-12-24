@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Renderizador } from './renderizador';
+import { CAMADA_ALVO } from '../mundo/alvos';
 
 // Preparo da cena. A placa monta os shaders em paralelo e a página só pergunta se já acabou, sem
 // ficar parada esperando: era isso que congelava o carregamento.
@@ -56,13 +57,12 @@ export async function placaLivre(r: THREE.WebGLRenderer, limite = 20000): Promis
 }
 
 const desenhavel = (o: THREE.Object3D): boolean =>
-  (o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Line).isLine;
+  !o.layers.isEnabled(CAMADA_ALVO) && ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Line).isLine);
 const NADA = (): void => { /* sem barra */ };
 
 export class Preparo {
   private depois: THREE.Object3D[] = [];
   private pedidos = new WeakSet<THREE.Object3D>(); // peças com o shader já pedido
-  private sombras = new Map<string, THREE.MeshDepthMaterial>();
   private feitas = new Set<THREE.Texture>();
   private usados = new Set<unknown>(); // shaders que já desenharam alguma coisa
   private camCompila = new THREE.PerspectiveCamera();
@@ -154,29 +154,9 @@ export class Preparo {
         const m = (o as THREE.Mesh).material as THREE.Material;
         r.clippingPlanes = m.clippingPlanes ?? [];
         r.compile(o, this.camCompila, this.cena);
-        if (o.castShadow) this.pedirSombra(o as THREE.Mesh);
         r.clippingPlanes = [];
       });
       if (performance.now() - t0 > 10) { aoAndar(i / objs.length); await espera(folga()); t0 = performance.now(); }
-    }
-  }
-
-  // A sombra de cada tipo de peça tem um shader próprio, que o three.js só monta no primeiro quadro (com a
-  // página parada). Aqui ele é pedido antes, com um material igual ao que o three.js vai usar.
-  private pedirSombra(o: THREE.Mesh): void {
-    const dono = o.material, neblina = this.cena.fog;
-    for (const m of (Array.isArray(dono) ? dono : [dono]) as THREE.MeshStandardMaterial[]) {
-      const lado = m.shadowSide ?? (m.side === THREE.FrontSide ? THREE.BackSide : m.side === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide);
-      const k = [(o as THREE.InstancedMesh).isInstancedMesh, (o as THREE.SkinnedMesh).isSkinnedMesh, o.geometry.morphAttributes.position?.length ?? 0,
-        !!m.map, !!m.alphaMap, m.alphaTest > 0, lado, m.clipShadows ? m.clippingPlanes?.length : 0].join();
-      if (this.sombras.has(k)) continue;
-      const d = new THREE.MeshDepthMaterial({ side: lado, alphaTest: m.alphaTest, map: m.map, alphaMap: m.alphaMap ?? null });
-      d.clipShadows = m.clipShadows;
-      d.clippingPlanes = m.clippingPlanes;
-      this.sombras.set(k, d); // guardado: enquanto ele existir o shader fica pronto
-      o.material = d;
-      this.cena.fog = null; // na sombra não tem neblina
-      try { this.rend.renderer.compile(o, this.camCompila, this.cena); } finally { o.material = dono; this.cena.fog = neblina; }
     }
   }
 
@@ -243,12 +223,10 @@ export class Preparo {
         volta.push(() => { dono.visible = false; });
       }
     }
-    const r = this.rend.renderer, auto = r.autoClear, sombra = r.shadowMap.needsUpdate;
+    const r = this.rend.renderer, auto = r.autoClear;
     r.autoClear = false;
-    r.shadowMap.needsUpdate = false;
     try { r.render(this.cena, this.camDesenha); } finally {
       r.autoClear = auto;
-      r.shadowMap.needsUpdate = sombra;
       for (const f of volta.reverse()) f();
     }
   }

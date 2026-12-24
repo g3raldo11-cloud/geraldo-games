@@ -5,11 +5,8 @@ import type { Mundo } from '../mundo/colisao';
 // Para onde um monstro anda para chegar até alguém: atravessa os cômodos pelas portas
 // (busca em largura entre as zonas) e, do lado de fora, contorna a casa pelos cantos.
 
-const CANTOS_FORA = [
-  new THREE.Vector3(-7.85, 0, 2.6), new THREE.Vector3(2.95, 0, 2.6), new THREE.Vector3(2.95, 0, -5.45),
-  new THREE.Vector3(-7.85, 0, -5.45), new THREE.Vector3(-2.8, 0, -5.45), new THREE.Vector3(-5.15, 0, 2.65),
-  new THREE.Vector3(0.75, 0, -5.45), new THREE.Vector3(2.95, 0, -1.6),
-];
+const CANTOS_FORA = ([[-5.15, 3.2], [-5.15, 5.5], [-7.9, 5.5], [-2.9, 3.2], [2.95, 3.2], [2.95, -1.6], [2.95, -5.45], [0.75, -5.45], [-2.8, -5.45], [-7.9, -5.45]] as const)
+  .map(([x, z]) => new THREE.Vector3(x, 0, z));
 
 export interface Passo { ponto: THREE.Vector3; porta: Porta | null }
 

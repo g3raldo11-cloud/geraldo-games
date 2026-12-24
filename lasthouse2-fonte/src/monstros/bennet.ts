@@ -11,8 +11,8 @@ import { Aleatorio } from '../util';
 export type FaseBennet = 'ausente' | 'aviso' | 'puxando' | 'atras' | 'indo' | 'susto';
 export type TipoAviso = 'janela' | 'canto';
 
-export const ESCALA_BENNET = 0.8;
-const ALTURA_TORNOZELO = 0.135;
+export const ESCALA_BENNET = 0.92;
+const ALTURA_TORNOZELO = 0.095;
 
 function espelhar(p: Pose): Pose {
   const out: Pose = [];
@@ -119,10 +119,9 @@ export class Bennet {
   queixo = 0;
   proxSussurro = 0;
   ultimoSussurro = '';
-  // âncora: põe a cabeça num ponto do mundo (usada nos sustos), com peso 0..1
+  // âncora: põe o meio do rosto num ponto do mundo (usada nos sustos), com peso 0..1
   ancora: THREE.Vector3 | null = null;
   pesoAncora = 1;
-  ancoraSoXZ = false;
   agito = 0; // tremedeira violenta da cabeça (jumpscare)
   // luz fraca e fria na frente dele (o reflexo do monitor no quarto): deixa ver a silhueta e o sorriso
   luz = new THREE.PointLight(0x9aa8c8, 0, 2.4, 2);
@@ -132,11 +131,6 @@ export class Bennet {
     h.raiz.parent?.add(this.luz);
     h.raiz.visible = false;
     h.piscar = false;
-    // olhos: buracos pretos. Metal preto não reflete nada, nem com a luz do susto em cima
-    h.quandoPronto(() => {
-      const preto = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, metalness: 1, alphaTest: 0.5 });
-      for (const m of h.malhas) if (m.name.startsWith('olhos')) m.material = preto;
-    });
   }
 
   get visivel(): boolean { return this.h.raiz.visible; }
@@ -168,7 +162,6 @@ export class Bennet {
     this.inclinacao = inclinacao;
     this.ancora = null;
     this.pesoAncora = 1;
-    this.ancoraSoXZ = false;
     this.agito = 0;
     this.h.raiz.visible = true;
   }
@@ -200,7 +193,7 @@ export class Bennet {
     this.base.set(CADEIRA_POS.x + 0.3, 0, CADEIRA_POS.z + 1.0);
     this.rumo = Math.PI;
     this.mostrar(POSE_ATRAS, 0.6, 0.55);
-    this.ancora = new THREE.Vector3(CADEIRA_POS.x + 0.36, 1.36, CADEIRA_POS.z + 0.24);
+    this.ancora = new THREE.Vector3(CADEIRA_POS.x + 0.36, 1.4, CADEIRA_POS.z + 0.14);
   }
 
   // luz no rosto dele (nos finais)
@@ -209,7 +202,7 @@ export class Bennet {
   // final normal: na gravação, debruçado ao lado da cabeça do Pablo, com o rosto iluminado pela tela
   mostrarNaGravacao(): void {
     this.mostrarAtras();
-    this.ancora = new THREE.Vector3(CADEIRA_POS.x + 0.5, 1.32, CADEIRA_POS.z + 0.2);
+    this.ancora = new THREE.Vector3(CADEIRA_POS.x + 0.5, 1.37, CADEIRA_POS.z + 0.1);
     this.luzAlvo = 1.8;
   }
 
@@ -220,7 +213,7 @@ export class Bennet {
     this.base.set(camera.position.x + fh.x * (dist + 0.5), 0, camera.position.z + fh.z * (dist + 0.5));
     this.rumo = Math.atan2(-fh.x, -fh.z);
     this.mostrar(POSE_SUSTO, 0.15, 0.7);
-    this.ancora = camera.position.clone().addScaledVector(f, dist).add(new THREE.Vector3(0, -0.1, 0));
+    this.ancora = camera.position.clone().addScaledVector(f, dist).add(new THREE.Vector3(0, 0.03, 0));
     this.agito = 1;
   }
 
@@ -273,14 +266,6 @@ export class Bennet {
     h.raiz.position.y += this.base.y + ALTURA_TORNOZELO * ESCALA_BENNET - pe;
     h.raiz.updateMatrixWorld(true);
     // âncora da cabeça (sustos): desloca o corpo todo para a cabeça cair no ponto
-    if (this.ancora && this.pesoAncora > 0) {
-      const cab = h.posOsso('head', this.vTmp2);
-      const d = this.vTmp.copy(this.ancora).sub(cab).multiplyScalar(this.pesoAncora);
-      if (this.ancoraSoXZ) d.y = 0;
-      if (this.agito > 0) d.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.025 * this.agito));
-      h.raiz.position.add(d);
-      h.raiz.updateMatrixWorld(true);
-    }
     // cabeça: encara o alvo com a cabeça torta, com trancos de vez em quando
     this.proxTremida -= dt;
     if (this.proxTremida <= 0) { this.tremida = 0.12; this.proxTremida = this.r.entre(1.2, 3.5); }
@@ -288,8 +273,12 @@ export class Bennet {
     if (this.tremida > 0) { this.tremida -= dt; torto += Math.sin(tempo * 80) * 0.18; }
     const fr = this.vTmp.set(Math.sin(this.rumo), 0, Math.cos(this.rumo));
     this.cimaInclinado.set(0, 1, 0).applyAxisAngle(fr, torto);
-    h.encararPonto(this.alvoOlhar, this.cimaInclinado);
-    if (this.queixo > 0) h.dobrar('jaw', this.queixo);
+    if (this.ancora && this.pesoAncora > 0) {
+      const p = this.vTmp2.copy(this.ancora), a = 0.025 * this.agito;
+      p.x += (Math.random() - 0.5) * a; p.y += (Math.random() - 0.5) * a; p.z += (Math.random() - 0.5) * a;
+      h.levarRosto(p, this.alvoOlhar, this.cimaInclinado, this.pesoAncora);
+    } else h.encararPonto(this.alvoOlhar, this.cimaInclinado);
+    h.dobrar('jaw', -0.25 + this.queixo * 0.5); // parado, só o sorriso; no bote, escancara
     // no bote, de boca escancarada, a língua sai e balança
     h.lingua += ((this.queixo > 0.45 ? 1 : 0) - h.lingua) * Math.min(1, dt * 7);
     h.moverLingua(dt, 0.25);

@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import type { Jogo } from './jogo';
 import { painel, el } from '../ui/hud';
 import { suave, formatarHora } from '../util';
-import { CADEIRA_POS, MESA_X, SALA } from '../config';
-import { caixaPizza } from '../mundo/casa';
+import { CADEIRA_POS } from '../config';
 
 // Os três finais de LAST HOUSE ONLINE.
 // NORMAL (6:00): mais tarde, com uma caixa de pizza na mesa, o Pablo assiste à gravação sozinho.
@@ -36,15 +35,6 @@ export function resumoFinais(): string {
   return `<div class="finais">Finais descobertos: <b>${v.length} de 3</b><br>${itens}</div>`;
 }
 
-// a mesma caixa que o Neex entrega (mesma pizzaria), em cima da mesa do PC
-function criarPizza(): THREE.Group {
-  const grupo = caixaPizza();
-  grupo.position.set(MESA_X + 0.77, 0.787, SALA.z0 + 0.62);
-  grupo.rotation.y = 0.22;
-  grupo.visible = false;
-  return grupo;
-}
-
 export class CenaFinal {
   tipo: IdFinal = 'normal';
   ativa = false;
@@ -53,7 +43,6 @@ export class CenaFinal {
   private olhando = 0;
   private tEncarou = -1;
   private tSumiu = -1;
-  pizza = criarPizza();
   private readonly vTmp = new THREE.Vector3();
   private readonly vTmp2 = new THREE.Vector3();
 
@@ -121,7 +110,7 @@ export class CenaFinal {
     if (t > 8.5 && t < 12) u.escuro.value = suave(8.5, 9.6, t) * (1 - suave(10.8, 12, t));
     this.uma('mais_tarde', t > 9.7, () => {
       hud.aviso('Mais tarde, naquela manhã.', 3.2);
-      this.pizza.visible = true;
+      j.p.casa.caixaPizzaMesa.visible = true;
       this.sentarNoPC();
       pc.abrir('live');
       pc.rotuloLive = '▶ GRAVAÇÃO';
@@ -226,11 +215,11 @@ export class CenaFinal {
   }
 
   reiniciar(): void {
-    const { bennet, pc } = this.jogo.p;
+    const { bennet, pc, casa } = this.jogo.p;
     this.ativa = false;
     this.t = 0;
     this.feitos.clear();
-    this.pizza.visible = false;
+    casa.caixaPizzaMesa.visible = false;
     bennet.h.definirCamada(0);
     pc.rotuloLive = null;
   }

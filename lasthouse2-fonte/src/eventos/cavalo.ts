@@ -55,7 +55,7 @@ export class EventoCavalo implements Evento {
 
   constructor(private jogo: Jogo) {
     const { quarto, casa } = jogo.p;
-    const alvo = casa.vaso.tampa.parent ?? casa.vaso.tampa;
+    const alvo = casa.vaso.alvo;
     quarto.interacoes.adicionar({
       alvo, nome: 'vaso', alcance: 1.7, ativo: () => this.fase === 'vontade',
       dica: () => 'Abrir a tampa (clique)', acao: () => this.abrirTampa(),
@@ -430,6 +430,8 @@ export class EventoCavalo implements Evento {
     if (this.tocando) return 'o celular do B3NNY está tocando sem parar (CAVALO chamando)';
     return null;
   }
+
+  previsao(): number | null { return this.fase === 'espera' ? this.hora : null; }
 
   estado(): string {
     const nomes: Record<Fase, string> = {

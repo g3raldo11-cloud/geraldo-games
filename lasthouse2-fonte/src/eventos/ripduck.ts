@@ -181,7 +181,7 @@ export class EventoRipDuck implements Evento {
       this.zumbido?.parar(0.05);
       this.zumbido = null;
       audio.tocar('explosao', { pos: this.monitor, volume: 0.95 });
-      explosao.disparar(this.monitor);
+      explosao.disparar(this.monitor, j.p.opcoes.reduzirFlashes);
       pc.desligado = true;
       pc.aoVivo = false;
       j.p.chat.caiu = true; // a live caiu junto com o PC

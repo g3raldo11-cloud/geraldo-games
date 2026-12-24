@@ -32,9 +32,8 @@ const luz = (o: Record<string, [number, number, number]>): void => {
   for (const k in F) F[k as keyof typeof F].setRGB(0, 0, 0);
   for (const k in o) F[k as keyof typeof F].setRGB(...o[k]);
   casa.somarFontes(() => 1); casa.somarSondas(COMODOS);
-  const e = casa.comuns.uEmite.value as Float32Array;
-  const c = (i: number, f: THREE.Color, g: number): void => { e[i * 3] = f.r * g; e[i * 3 + 1] = f.g * g; e[i * 3 + 2] = f.b * g; };
-  c(2, F.ledA, 0.6); c(3, F.ledB, 0.6); c(4, F.abajur, 0.2); c(1, F.corredor, 1); c(7, new THREE.Color(0.5, 0.05, 0.02), 1);
+  const c = (z: 'quarto' | 'casa' | 'fora', i: number, f: THREE.Color, g: number): void => { const e = casa.emite[z]; e[i * 3] = f.r * g; e[i * 3 + 1] = f.g * g; e[i * 3 + 2] = f.b * g; };
+  c('quarto', 2, F.ledA, 0.6); c('quarto', 3, F.ledB, 0.6); c('quarto', 4, F.abajur, 0.2); c('casa', 1, F.corredor, 1); c('casa', 2, F.banheiro, 1); c('casa', 3, F.sala, 1); c('casa', 7, new THREE.Color(0.5, 0.05, 0.02), 1); c('fora', 2, F.varanda, 1);
 };
 const ver = (olho: number[], alvo_: number[], fov: number, expo: number, comodo: Comodo, comodos: Comodo[] = [...COMODOS]): string => {
   cam.position.fromArray(olho); cam.lookAt(new THREE.Vector3().fromArray(alvo_)); cam.fov = fov; cam.updateProjectionMatrix();

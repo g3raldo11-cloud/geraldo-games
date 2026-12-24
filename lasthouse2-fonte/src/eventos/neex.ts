@@ -516,6 +516,8 @@ export class EventoNeex implements Evento {
     neex.alvoOlhar = null;
   }
 
+  previsao(): number | null { return this.fase === 'longe' && this.voltaMin > 0 ? this.voltaMin : null; }
+
   estado(): string {
     return `Neex: ${this.fase}${this.fase === 'conversa' ? ` estresse ${Math.round(this.estresse)}%` : ''}${this.fase === 'longe' ? ` volta ${formatarHora(this.voltaMin)}` : ''}${this.fase === 'caca' ? ` fora ${this.tFora.toFixed(0)}/30 s` : ''}`;
   }

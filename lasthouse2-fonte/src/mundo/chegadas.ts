@@ -1,10 +1,7 @@
-// O que chega com o jogo já aberto: o resto dos móveis, as texturas grandes, as vozes e os monstros.
+// O que chega com o jogo já aberto: as vozes, a luz da manhã e os monstros.
 // Cada coisa é baixada na ordem da fila, montada escondida, preparada na placa e só então aparece. Vai uma
 // por vez, sempre a mais importante das que já chegaram. Um arquivo que falha não para o jogo: quem depende
 // dele só não entra em cena.
-
-// quem precisa de mais do que o próprio corpo (a fuga do Neex é na floresta)
-const PRECISA: Record<string, string[]> = { neex: ['neex', 'floresta'] };
 
 interface Chegada { nivel: number; abrir: () => unknown; aberta?: Promise<unknown>; encaixar: (x: unknown) => Promise<void> | void; fim: (e?: unknown) => void }
 
@@ -66,6 +63,6 @@ export class Chegadas {
 
   // tudo de que "quem" precisa para entrar em cena já está na casa?
   chegou(quem: string): boolean {
-    return !this.falhou.has(quem) && (PRECISA[quem] ?? [quem]).every((g) => !this.falta.get(g));
+    return !this.falhou.has(quem) && !this.falta.get(quem);
   }
 }

@@ -59,6 +59,9 @@ def pesos(v, t, g, ossos, ajuste, depois=None):
     nomes = [o['nome'] for o in ossos]; W0 = np.zeros((nv, nb)); 
     for k, n in enumerate(nomes):
         if n.startswith('eye') or n.startswith('lingua') or (depois and n == 'jaw'): D[:, k] = 1e6
+        if n == 'jaw': D[(v[:, 2] < ossos[k]['a'][2] - 4) | (np.abs(v[:, 0]) > 15), k] = 1e6 # costas e ombros não são queixo
+        if n.startswith(('spine', 'clavicle', 'upperarm', 'neck')) and 'head' in nomes: # do queixo para cima o rosto é só da cabeça: o peito não puxa o nariz
+            c = ossos[nomes.index('head')]['a']; D[((v[:, 1] - c[1]) + .6 * (v[:, 2] - c[2]) > (3 if n.startswith('neck') else 0)) & (np.abs(v[:, 0]) < 16), k] = 1e6
     W0[np.arange(nv), D.argmin(1)] = 1
     fixo = np.zeros(nv, bool)
     if ajuste: W0, fixo = ajuste(v, g, W0, nomes, D)

@@ -46,8 +46,6 @@ export class Fotografo {
       flash.distance = 14;
       flash.updateMatrixWorld(true);
       flash.target.updateMatrixWorld(true);
-      // as sombras da lanterna precisam sair do lugar novo do flash
-      if (flash.castShadow) { flash.shadow.needsUpdate = true; renderer.shadowMap.needsUpdate = true; }
       renderer.setRenderTarget(this.rt);
       renderer.clear();
       renderer.render(this.cena, cam);
@@ -61,7 +59,6 @@ export class Fotografo {
       cam.updateProjectionMatrix();
       cam.updateMatrixWorld(true);
       this.mostrarTudo(false);
-      if (flash.castShadow) flash.shadow.needsUpdate = true;
       flash.intensity = fi; flash.angle = fa; flash.distance = fd; flash.penumbra = fp;
     }
     return cv;

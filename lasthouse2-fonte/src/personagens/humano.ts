@@ -13,6 +13,8 @@ const _qa = new THREE.Quaternion();
 const _qb = new THREE.Quaternion();
 const _qc = new THREE.Quaternion();
 const _qd = new THREE.Quaternion();
+// para onde o pescoço dos corpos do MakeHuman aponta em repouso: as poses foram escritas a partir dele
+const PESCOCO = new Map([['neck01', new THREE.Vector3(0, 0.96, 0.28)], ['neck02', new THREE.Vector3(0, 0.96, 0.28)], ['neck03', new THREE.Vector3(0, 0.95, 0.31)]]);
 const _va = new THREE.Vector3();
 const _vb = new THREE.Vector3();
 const _vc = new THREE.Vector3();
@@ -111,6 +113,7 @@ export interface OpcoesHumano {
   rugosidadePele?: number;
   corCabelo?: THREE.ColorRepresentation;
   leve?: boolean; // pele e olhos sem as camadas de brilho (quem só aparece pequeno, na webcam)
+  dupla?: boolean; // desenha também o avesso (peças finas: vestido, laço)
 }
 
 type Expr = Record<string, number>;
@@ -132,6 +135,7 @@ export class Humano {
   private proxPiscada = 2;
   private piscando = 0;
   materiaisPele: THREE.MeshStandardMaterial[] = [];
+  private pescoco = new Map<string, THREE.Vector3>(); // direção de repouso do pescoço dos corpos esculpidos
   // eixos da cabeça no espaço local do osso (frente do rosto e topo), medidos na pose de repouso
   private eixosCabeca: { frente: THREE.Vector3; cima: THREE.Vector3 } | null = null;
 
@@ -144,9 +148,9 @@ export class Humano {
     const op = this.op, r = this.raiz;
     // Aqui tudo é medido em repouso, com ele reto e na origem. Quando o corpo chega no meio do jogo, a raiz já
     // pode estar em outro lugar e virada (o Bennet atrás da cadeira): sai de lá para medir e volta no fim.
-    const onde = { p: r.position.clone(), q: r.quaternion.clone(), e: r.scale.clone() };
+    const onde = { p: r.position.clone(), g: r.rotation.clone(), e: r.scale.clone() }; // os ângulos, e não o quaternion: quem anima só mexe no y
     r.position.set(0, 0, 0);
-    r.quaternion.identity();
+    r.rotation.set(0, 0, 0);
     r.scale.set(1, 1, 1);
     this.modelo = gltf.scene;
     this.raiz.add(this.modelo);
@@ -179,16 +183,27 @@ export class Humano {
       const qi = cab.getWorldQuaternion(new THREE.Quaternion()).invert();
       this.eixosCabeca = { frente: new THREE.Vector3(0, 0, 1).applyQuaternion(qi), cima: new THREE.Vector3(0, 1, 0).applyQuaternion(qi) };
     }
+    this.pescoco.clear();
+    if (this.malhas.some((m) => m.name.startsWith('esculpido'))) for (const n of PESCOCO.keys()) {
+      const o = this.ossos.get(n), d = o && new THREE.Vector3(0, 1, 0).applyQuaternion(o.getWorldQuaternion(_qa));
+      if (d && d.z > 0.2 * d.y) this.pescoco.set(n, d);
+    }
     // os ossos dos olhos apontam para a frente? (então dá para mirar o olhar)
     const olho = this.ossos.get('eye.L');
     if (olho) {
       const d = _va.copy(Y).applyQuaternion(olho.getWorldQuaternion(_qa));
       this.olhosApontam = d.z > 0.6;
     }
+    // o meio do rosto (entre os olhos e a boca), medido do osso da cabeça
+    if (olho && cab) {
+      const m = olho.getWorldPosition(new THREE.Vector3()).add(this.ossos.get('eye.R')?.getWorldPosition(_vb) ?? olho.getWorldPosition(_vb)).multiplyScalar(0.5);
+      m.sub(cab.getWorldPosition(_vc));
+      this.rosto = [m.y - 0.05, m.z + 0.02];
+    }
     for (const f of this.aoChegar) f();
     this.aoChegar = [];
     r.position.copy(onde.p);
-    r.quaternion.copy(onde.q);
+    r.rotation.copy(onde.g);
     r.scale.copy(onde.e);
     r.updateMatrixWorld(true);
   }
@@ -198,7 +213,7 @@ export class Humano {
     const nome = m.name.toLowerCase();
     const completa = peleCompleta && !op.leve;
     if (nome.startsWith('esculpido')) {
-      m.material = materialEsculpido(orig, { tinge: op.tinge });
+      m.material = materialEsculpido(orig, { tinge: op.tinge, dupla: op.dupla });
     } else if (nome.startsWith('cabelo') && m.geometry.getAttribute('uv')) {
       prepararFios(m.geometry);
       m.material = materialCabelo(op.corCabelo);
@@ -285,7 +300,11 @@ export class Humano {
     if (!b || !b.parent) return;
     b.getWorldQuaternion(_qa);
     const atual = _va.copy(Y).applyQuaternion(_qa);
-    const alvo = _vb.set(x, y, z).normalize().applyQuaternion(this.qRaiz);
+    const alvo = _vb.set(x, y, z).normalize();
+    // cada corpo esculpido tem o seu pescoço (o do Geraldo sai bem para a frente): vale o tanto que a pose vira, não a direção
+    const nasce = this.pescoco.get(nome);
+    if (nasce) alvo.copy(nasce).applyQuaternion(_qb.setFromUnitVectors(PESCOCO.get(nome)!, _vc.set(x, y, z).normalize()));
+    alvo.applyQuaternion(this.qRaiz);
     _qb.setFromUnitVectors(atual, alvo);
     if (peso < 1) _qb.slerp(IDENT, 1 - peso);
     _qb.multiply(_qa);
@@ -363,6 +382,30 @@ export class Humano {
     b.updateWorldMatrix(false, true);
   }
 
+  // o meio do rosto no mundo: é ele que vai para o centro da câmera nos sustos
+  rosto: [number, number] = [0.06, 0.1];
+  posRosto(alvo = new THREE.Vector3()): THREE.Vector3 {
+    const b = this.ossos.get('head');
+    if (!b || !this.eixosCabeca) return this.posOsso('head', alvo);
+    b.getWorldPosition(alvo);
+    b.getWorldQuaternion(_qa);
+    const e = this.raiz.scale.x;
+    alvo.addScaledVector(_va.copy(this.eixosCabeca.cima).applyQuaternion(_qa), this.rosto[0] * e);
+    return alvo.addScaledVector(_va.copy(this.eixosCabeca.frente).applyQuaternion(_qa), this.rosto[1] * e);
+  }
+
+  // vira a cabeça para "olho" e leva o corpo todo até o meio do rosto cair em "ponto"
+  levarRosto(ponto: THREE.Vector3, olho: THREE.Vector3, cima: THREE.Vector3, peso = 1): void {
+    for (let i = 0; i < 2; i++) {
+      this.encararPonto(olho, cima);
+      const d = new THREE.Vector3().copy(ponto).sub(this.posRosto(new THREE.Vector3())).multiplyScalar(peso);
+      this.raiz.position.add(d);
+      this.raiz.updateMatrixWorld(true);
+      if (peso < 1) break;
+    }
+    this.encararPonto(olho, cima);
+  }
+
   posOsso(nome: string, alvo = new THREE.Vector3()): THREE.Vector3 {
     const b = this.ossos.get(nome);
     return b ? b.getWorldPosition(alvo) : alvo.set(0, 0, 0);
@@ -384,6 +427,8 @@ export class Humano {
 
   // boca/queixo extra (fala) somado à expressão
   boca = 0;
+  // quanto o osso do queixo gira para a boca fechar direito (nos corpos esculpidos ela vem entreaberta)
+  queixoFechado = -0.03;
   // língua para fora (0..1), usada nos sustos
   lingua = 0;
   private tLingua = Math.random() * 10;
@@ -421,9 +466,7 @@ export class Humano {
     this.aplicarMorfo('mouthFunnel', Math.min(1, val('mouthFunnel') + this.boca * 0.15));
     this.moverLingua(dt);
     // queixo por osso (criaturas sem o morph do queixo)
-    if (this.boca > 0.01 && !this.morfos.some((m) => 'jawOpen' in m.dic)) {
-      this.girar('jaw', new THREE.Vector3(1, 0, 0), this.boca * 0.35);
-    }
+    if (!this.morfos.some((m) => 'jawOpen' in m.dic)) this.dobrar('jaw', this.queixoFechado + Math.min(1, val('jawOpen') + this.boca * 0.55) * 0.5);
   }
 }
 

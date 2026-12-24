@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Humano, alturaTornozelo, POSE_EM_PE, aplicarPose } from '../personagens/humano';
 import { poseAndando } from '../personagens/andar';
 import { caixaPizza } from '../mundo/casa';
+import { colarNaCamera } from '../personagens/susto';
 import type { MotorAudio, Som } from '../audio/motor';
 import { amortecerAngulo, clamp } from '../util';
 
@@ -183,16 +184,7 @@ export class Neex {
     h.raiz.updateMatrixWorld(true);
     // susto: cabeça exatamente na frente da câmera, tremendo
     if (this.modo === 'susto' && this.sustoCam) {
-      const cam = this.sustoCam;
-      const f = cam.getWorldDirection(this.vTmp);
-      const alvo = this.vTmp2.copy(cam.position).addScaledVector(f, this.sustoDist).add(new THREE.Vector3(0, -0.08, 0));
-      const cab = h.posOsso('head', new THREE.Vector3());
-      const d = alvo.sub(cab);
-      d.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.03 * (1 - Math.min(1, this.sustoT / 1.3))));
-      h.raiz.position.add(d);
-      h.raiz.updateMatrixWorld(true);
-      h.encararPonto(cam.position, new THREE.Vector3(Math.sin(tempo * 60) * 0.25, 1, 0).normalize());
-      h.dobrar('jaw', 0.55 + Math.sin(tempo * 45) * 0.08);
+      colarNaCamera(h, this.sustoCam, this.sustoDist, this.sustoT, tempo, 0.55);
     } else if (this.alvoOlhar) {
       h.olharPara(this.alvoOlhar, 0.9, 1.2, 0.7);
     }
@@ -206,7 +198,7 @@ export class Neex {
       mouthPressLeft: 0.3 * (1 - susto), mouthPressRight: 0.3 * (1 - susto),
       noseSneerLeft: r * 0.5 + susto * 0.7, noseSneerRight: r * 0.5 + susto * 0.7,
       mouthUpperUpLeft: susto * 0.7, mouthUpperUpRight: susto * 0.7,
-      jawOpen: susto * 0.8,
+      distorcao: Math.min(1, r * 0.35 + susto), // o rosto dele estica quando a raiva toma conta
     });
     h.lingua = susto * 0.55;
     h.boca = this.fala ? 0.25 + 0.35 * Math.abs(Math.sin(tempo * 14)) : 0;

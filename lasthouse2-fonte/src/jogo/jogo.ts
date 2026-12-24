@@ -30,6 +30,8 @@ import type { Navegacao } from './navegacao';
 import type { Evento, Guardado } from '../eventos/evento';
 import type { Visao } from '../mundo/visao';
 import type { Chegadas } from '../mundo/chegadas';
+import type { Vultos } from '../mundo/vultos';
+import type { Patinho } from '../monstros/patinho';
 import { lerSalvo, guardarSalvo, apagarSalvo } from './salvo';
 import { EventoNeex } from '../eventos/neex';
 import { EventoGeraldo } from '../eventos/geraldo';
@@ -42,7 +44,9 @@ import type { Robloxo } from '../pc/robloxo';
 import type { DollzitaCabeca } from '../monstros/dollzita';
 import { EventoStef } from '../eventos/stef';
 import { painel, el } from '../ui/hud';
+import { alvo } from '../mundo/alvos';
 import { CenaFinal } from './finais';
+import { AtrasoLive } from './atraso';
 import { Aleatorio, anguloDif, clamp, formatarHora, lerp, suave, amortecer } from '../util';
 
 // A noite: relógio, remédio, o diretor dos sustos (um ataque mortal por vez, com respiro),
@@ -95,6 +99,10 @@ export const FALAS: Record<string, string> = {
   p_banheiro: 'preciso ir ao banheiro. já volto, chat.',
   p_cavalo: 'que... que isso?!',
   p_nao_atende: 'não atende. não atende.',
+  p_atraso: 'ué... o atraso da live sumiu. eu nunca vi isso.',
+  p_adiantada: 'a live tá... adiantada? como assim, adiantada?',
+  p_futuro: 'a câmera mostrou antes. ela mostra antes de acontecer.',
+  p_vazia: 'cadê eu? chat... cadê eu na câmera?',
   p_robloxo: 'esse jogo tá todo bugado...',
   p_clipe: 'um clipe meu? deixa eu ver.',
   p_pc_explode: 'o pc... sai de perto!',
@@ -153,7 +161,7 @@ export interface Partes {
   audio: MotorAudio; hud: Hud; chatHud: ChatHud; voz: Voz; opcoes: Opcoes;
   casa: Casa; mundo: Mundo; nav: Navegacao; neex: Neex; geraldo: Geraldo; stef: Stef; lanterna: THREE.SpotLight;
   visao: Visao; cavalo: Cavalo; celular: Celular; qte: Qte; robloxo: Robloxo; dollzita: DollzitaCabeca; clipe: TelaClipe; explosao: ExplosaoPC;
-  chegadas: Chegadas;
+  chegadas: Chegadas; vultos: Vultos; patinho: Patinho;
 }
 
 export class Jogo {
@@ -199,17 +207,21 @@ export class Jogo {
   // falas
   private falando: Som | null = null;
   private filaFalas: { id: string; prio: boolean }[] = [];
+  private alvoPato = alvo(-0.07, 0, -0.07, 0.07, 0.12, 0.08); // onde a mira acerta o patinho (anda com ele)
+  private falasDepois: { t: number; id: string; prio: boolean }[] = []; // com hora marcada (no tempo do jogo)
   private proxFalaSolta = 45;
   private ultimaFalaComigo = -999;
   private ditas = new Set<string>();
   final!: CenaFinal;
+  live: AtrasoLive;
+  private modoAntes = '';
   private horaAnunciada = 21;
   // som ambiente
   private musica: Som | null = null;
   private ambiente: Som[] = [];
   private coracao: Som | null = null;
   private proxTique = 0;
-  private tempoTotal = 0;
+  tempoTotal = 0;
   private abriuFantasia = false;
   testeTexto = '';
   // um ataque mortal por vez, com respiro entre eles
@@ -236,7 +248,7 @@ export class Jogo {
   constructor(readonly p: Partes) {
     const { jogador, quarto, pc, casa, audio } = p;
     p.cena.add(this.luzSusto);
-    p.luzes.registrar(this.luzSusto, null, 40);
+    p.luzes.registrar(this.luzSusto, 40);
     p.mundo.caixas.push(...quarto.colisores);
     // portas: rangem ao abrir e batem ao fechar
     for (const porta of Object.values(casa.portas)) {
@@ -282,12 +294,17 @@ export class Jogo {
     p.neex.enxerga = (a, b) => p.mundo.enxerga(a, b);
     // o Cavalo vem primeiro: no QTE e com o celular tocando, as teclas são dele
     this.final = new CenaFinal(this);
-    this.p.cena.add(this.final.pizza);
+    this.live = new AtrasoLive(this);
     this.eventos = [new EventoCavalo(this), new EventoDollzita(this), new EventoRipDuck(this), new EventoNeex(this), new EventoGeraldo(this), new EventoStef(this)];
     pc.aoAbrir = (oque) => this.abriuNoPC(oque);
     p.chat.contexto = () => ({ hora: formatarHora(this.minuto), evento: this.descreverEvento(), stef: p.chat.stefAtiva, aliado: p.chat.aliadoRipDuck });
     p.chat.aoCair = () => this.liveCaiu();
     window.addEventListener('tomarRemedio', () => this.tomarRemedio());
+    // a TV velha da sala só pega chuvisco
+    window.addEventListener('tv', (e) => {
+      audio.tocar('interruptor', { pos: casa.tv.pos, volume: 0.7, taxa: 0.7 });
+      this.ligarSomDaTv((e as CustomEvent).detail as boolean);
+    });
     window.addEventListener('falaPablo', (e) => {
       const d = (e as CustomEvent).detail as string;
       if (d === 'janela') p.hud.legenda('Pablo', 'lá fora é só mato e a estrada de terra. a minha janela é a única luz.', 4);
@@ -296,6 +313,14 @@ export class Jogo {
       p.luzes.abajurLigado = (e as CustomEvent).detail as boolean;
       p.audio.tocar('tecla', { pos: quarto.abajur.posLuz, volume: 0.8, taxa: 0.6 });
       if (!p.luzes.abajurLigado) p.chat.grupo('abajur', 2, 0.8, 4);
+    });
+    quarto.interacoes.adicionar({
+      alvo: this.alvoPato, nome: 'patinho', alcance: 1.7, dica: () => 'Apertar o patinho',
+      acao: () => {
+        this.p.patinho.apertar();
+        audio.tocar('quack', { pos: this.p.patinho.raiz.position, volume: 0.42, taxa: 1.3 + Math.random() * 0.15 });
+        if (this.r.chance(0.35)) p.chat.postar(p.chat.qualquerNick(), this.r.um(['quack', 'KKKKK o patinho', 'aperta de novo', 'ele olhou feio pra vc']), 'normal', this.r.entre(1, 2.5));
+      },
     });
     window.addEventListener('guardaRoupa', (e) => {
       const aberto = (e as CustomEvent).detail as number;
@@ -307,6 +332,12 @@ export class Jogo {
         p.chat.fixo('fa', 'A FANTASIA. veste ela, só uma vez', 4);
       }
     });
+  }
+
+  private somTv: Som | null = null;
+  ligarSomDaTv(sim: boolean): void {
+    this.somTv?.parar(0.08);
+    this.somTv = sim ? this.p.audio.tocar('chiado', { pos: this.p.casa.tv.pos, loop: true, volume: 0.5, distRef: 0.9, bus: 'ambiente' }) : null;
   }
 
   // ---------- início / reinício ----------
@@ -329,6 +360,7 @@ export class Jogo {
     this.horaAnunciada = 21;
     this.ditas.clear();
     this.final.reiniciar();
+    this.falasDepois = [];
     this.filaFalas = [];
     this.falando?.parar(0.1);
     this.falando = null;
@@ -341,6 +373,7 @@ export class Jogo {
     this.visitaForcada = false;
     this.reconectarEm = -1;
     this.falasSoltas = this.r.embaralhar([...FALAS_SOLTAS]);
+    this.live.reiniciar();
     pc.aoVivo = true;
     // casa: portas fechadas, luzes como no começo, neblina normal, sem pizza na mesa
     const { casa, lanterna } = this.p;
@@ -348,12 +381,18 @@ export class Jogo {
     for (const c of casa.cortinas) c.fechar();
     for (const l of casa.luzes) { l.ligada = l.nome === 'sala'; l.tremer = 0; }
     casa.farolForca = 0;
+    casa.varandaTremer = 0;
+    casa.tv.ligada = false;
+    this.ligarSomDaTv(false);
+    this.p.luzes.perigo = 0;
+    this.p.patinho.reiniciar();
     casa.caixaPizzaMesa.visible = false;
     casa.vaso.abertura = 0;
     this.neblinaAlvo = 0.05;
     if (this.p.cena.fog instanceof THREE.FogExp2) this.p.cena.fog.density = 0.05;
     lanterna.intensity = 0;
     jogador.lanterna = false;
+    this.modoAntes = '';
     jogador.travarPasso = false;
     jogador.pos.set(CADEIRA_POS.x, 0, CADEIRA_POS.z);
     this.historia = historiaNova();
@@ -532,7 +571,7 @@ export class Jogo {
   medicado(): boolean { return this.t < this.remedioAte; }
 
   private tomarRemedio(): void {
-    const { jogador, hud, audio, pablo, chat, quarto } = this.p;
+    const { jogador, hud, audio, pablo, quarto } = this.p;
     if (!this.rodando || this.fim !== 'nao' || this.tomando >= 0 || jogador.modo === 'cinematica') return;
     const frasco = quarto.frascoRemedio.getWorldPosition(new THREE.Vector3());
     if (jogador.modo === 'em_pe' && jogador.camera.position.distanceTo(frasco) > 1.6) {
@@ -549,18 +588,20 @@ export class Jogo {
     audio.tocar('comprimidos', { pos: frasco, volume: 0.9 });
     audio.tocar('engolir', { volume: 0.7, atraso: 1.05 });
     this.doses++;
-    window.setTimeout(() => {
-      if (this.fim !== 'nao') return;
-      this.remedioAte = this.t + EFEITO_REMEDIO;
-      if (!this.ditas.has('p_remedio_hoje')) { this.ditas.add('p_remedio_hoje'); this.falar('p_remedio_hoje', false); }
-      else if (this.r.chance(0.6)) this.falar('p_tomei', false);
-      chat.grupo('remedio_tomou', this.r.inteiro(2, 3), 0.8, 5);
-    }, 1400);
+  }
+
+  // 1,4 s depois de pegar o frasco: engoliu
+  private engoliu(): void {
+    if (this.fim !== 'nao') return;
+    this.remedioAte = this.t + EFEITO_REMEDIO;
+    if (!this.ditas.has('p_remedio_hoje')) { this.ditas.add('p_remedio_hoje'); this.falar('p_remedio_hoje', false); }
+    else if (this.r.chance(0.6)) this.falar('p_tomei', false);
+    this.p.chat.grupo('remedio_tomou', this.r.inteiro(2, 3), 0.8, 5);
   }
 
   // ---------- falas do Pablo ----------
   falar(id: string, prio = false, atraso = 0): void {
-    if (atraso > 0) { window.setTimeout(() => this.falar(id, prio), atraso * 1000); return; }
+    if (atraso > 0) { this.falasDepois.push({ t: this.tempoTotal + atraso, id, prio }); return; }
     if (this.fim !== 'nao' && !FALAS_DO_FIM.has(id)) return;
     if (prio) { this.filaFalas = this.filaFalas.filter((f) => f.prio); this.filaFalas.unshift({ id, prio }); if (this.falando) this.falando.parar(0.15); this.falando = null; }
     else if (this.filaFalas.length < 2) this.filaFalas.push({ id, prio });
@@ -568,6 +609,10 @@ export class Jogo {
 
   private atualizarFalas(): void {
     const { audio, hud } = this.p;
+    for (let i = 0; i < this.falasDepois.length; i++) {
+      const d = this.falasDepois[i];
+      if (this.tempoTotal >= d.t) { this.falasDepois.splice(i--, 1); this.falar(d.id, d.prio); }
+    }
     if (this.falando) return;
     const f = this.filaFalas.shift();
     if (!f) return;
@@ -668,6 +713,12 @@ export class Jogo {
     else if (bennet.fase === 'aviso') this.comecarAtaque();
   }
 
+  // se a live adiantada já mostrou onde ele aparece, é lá mesmo
+  private ondeBennet(): TipoAviso { const t = this.live.tipoBennet; this.live.tipoBennet = null; return t ?? (this.r.chance(0.5) ? 'janela' : 'canto'); }
+  get proximoBennet(): number { return this.proxVisita; }
+  // tem ataque, visita ou coisa acontecendo agora?
+  get ocupado(): boolean { return !!this.ataqueAtivo || this.p.bennet.fase !== 'ausente' || this.t < this.respiroAte || !this.p.pc.aoVivo || this.p.pc.desligado || this.eventos.some((e) => e.descrever() !== null && e.nome !== 'stef' && e.nome !== 'ripduck'); }
+
   private iniciarVisita(tipo: TipoAviso): void {
     const { bennet, chat, audio, luzes, jogador } = this.p;
     this.travarAtaque('bennet');
@@ -718,7 +769,7 @@ export class Jogo {
     this.olhoPuxado = jogador.olhoSentado(new THREE.Vector3(), 0);
     jogador.cadeiraYaw = yaw;
     bennet.mostrarPuxando(Math.PI);
-    bennet.ancora = this.olhoPuxado.clone().add(new THREE.Vector3(0, -0.05, 0.3));
+    bennet.ancora = this.olhoPuxado.clone().add(new THREE.Vector3(0, 0, 0.36));
     bennet.pesoAncora = 1;
     bennet.agito = 1;
     bennet.queixo = 0.62;
@@ -819,10 +870,10 @@ export class Jogo {
         // live caiu: ele entra sem esperar
         this.bennetForcado = false;
         this.visitaForcada = true;
-        this.iniciarVisita(this.r.chance(0.5) ? 'janela' : 'canto');
+        this.iniciarVisita(this.ondeBennet());
         this.duracaoAviso = 3.5;
       } else if (this.minuto >= BENNET_INICIO_MIN && this.t >= this.proxVisita && this.podeAtacar('bennet') && jogador.modo !== 'cinematica') {
-        this.iniciarVisita(this.r.chance(0.5) ? 'janela' : 'canto');
+        this.iniciarVisita(this.ondeBennet());
       } else if (this.t >= this.proxVisita && !this.podeAtacar('bennet')) this.proxVisita = this.t + 8;
       u.falha.value = amortecer(u.falha.value, 0, 3, dt);
       return;
@@ -861,10 +912,9 @@ export class Jogo {
       const tp = this.tPuxao;
       // jumpscare: a cadeira gira de uma vez (0,15 s), a cara dele fica colada e depois ele recua até agarrar a cadeira
       const susto = 1 - suave(0.7, 1.2, tp);
-      bennet.pesoAncora = susto;
+      bennet.ancora?.set(this.olhoPuxado.x + Math.sin(tp * 1.9) * 0.05 * (1 - susto), this.olhoPuxado.y - 0.07 * (1 - susto), this.olhoPuxado.z + lerp(0.66 - 0.16 * suave(2, 12, tp), 0.36, susto));
       bennet.agito = susto;
       bennet.queixo = lerp(0.1, 0.62 + Math.sin(tp * 37) * 0.06, susto);
-      if (susto <= 0) bennet.ancora = null;
       if (tp < 1.2) {
         jogador.tremor = lerp(0.6, opcoes.reduzirFlashes ? 1.4 : 3, susto);
         jogador.cabecaYaw = amortecer(jogador.cabecaYaw, 0, 12, dt);
@@ -1146,6 +1196,7 @@ export class Jogo {
     const P = this.p;
     const { jogador, pablo, bennet, chat, pc, luzes, hud, quarto, audio, rend, poeira, fora, opcoes } = P;
     this.tempoTotal += dt;
+    this.live.esconder();
     if (this.rodando) {
       this.t += dt;
       if (this.fim === 'nao') {
@@ -1172,7 +1223,9 @@ export class Jogo {
       else this.atualizarAmanhecer(dt);
       // remédio
       if (this.tomando >= 0) {
+        const antes = this.tomando;
         this.tomando += dt;
+        if (antes < 1.4 && this.tomando >= 1.4) this.engoliu();
         const k = this.tomando < 0.6 ? suave(0, 0.6, this.tomando) : 1 - suave(1.2, 1.7, this.tomando);
         quarto.frascoRemedio.position.y = 0.787 + k * 0.08;
         quarto.frascoRemedio.rotation.z = k * 0.5;
@@ -1235,15 +1288,37 @@ export class Jogo {
     if (P.cena.fog instanceof THREE.FogExp2) P.cena.fog.density = amortecer(P.cena.fog.density, this.neblinaAlvo, 0.6, dt);
     this.foraAgora = amortecer(this.foraAgora, estaFora ? 1 : 0, 2.5, dt);
     for (const s of this.ambFora) s.ganho.gain.value = this.foraAgora * (s === this.ambFora[0] ? 0.55 : 0.5);
-    // lanterna do celular (F)
-    P.lanterna.intensity = amortecer(P.lanterna.intensity, jogador.lanterna && this.fim === 'nao' ? 14 : 0, 18, dt);
+    // a luz da CAM 2 acende quando ele levanta da cadeira e apaga quando senta (F liga e desliga);
+    // apagada, sobra a luzinha da câmera, que mostra só o que está a um passo
+    if (jogador.modo !== this.modoAntes) {
+      if (jogador.modo === 'em_pe' && this.modoAntes !== 'cinematica') jogador.lanterna = true;
+      else if (jogador.modo === 'sentado' || jogador.modo === 'pc') jogador.lanterna = false;
+      this.modoAntes = jogador.modo;
+      hud.modo(jogador.modo);
+    }
+    P.lanterna.intensity = amortecer(P.lanterna.intensity, this.fim !== 'nao' ? 0 : jogador.lanterna ? 14 : jogador.modo === 'em_pe' ? 0.45 : 0, 18, dt);
     P.neex.atualizar(dt, this.tempoTotal);
     P.geraldo.atualizar(dt, this.tempoTotal);
     P.stef.atualizar(dt, this.tempoTotal, jogador.camera);
     P.cavalo.atualizar(dt);
     pc.mostrarCursor = this.rodando && this.fim === 'nao' && jogador.modo === 'pc';
     poeira.atualizar(dt, this.tempoTotal, luzes.corMonitor, luzes.brilhoMonitor, luzes.abajurLigado ? 1 : 0, window.innerHeight);
-    if (quarto.ventilador) quarto.ventilador.rotation.y += dt * 0.0;
+    if (quarto.ventilador) quarto.ventilador.rotation.y += dt * 1.1;
+    // o patinho da mesa: aliado, ele olha para o lado de onde o próximo susto vem
+    P.patinho.aliado = this.historia.ripDuckAliado;
+    P.patinho.perigo = bennet.visivel ? bennet.h.raiz.position : P.neex.visivel ? P.neex.pos : P.stef.visivel ? P.stef.h.raiz.position : P.geraldo.visivel ? P.geraldo.pos : null;
+    this.alvoPato.position.copy(P.patinho.raiz.position).y += 0.06;
+    this.alvoPato.updateMatrixWorld();
+    if (P.patinho.atualizar(dt, jogador.camera, !pc.desligado) && this.rodando) {
+      if (this.r.chance(0.4)) audio.tocar('quack', { pos: P.patinho.raiz.position, volume: 0.12, taxa: 1.5 });
+      if (this.r.chance(0.3)) chat.postar(chat.qualquerNick(), this.r.um(['esse pato da mesa não tava do outro lado?', 'o patinho mudou de lugar kkkkk', 'b3nny quem mexeu no pato']), 'normal', 3);
+    }
+    this.live.atualizar(dt, this.fim === 'nao');
+    // de pé, a imagem é a da câmera da cabeça: lente aberta, mais ruído e os dados na tela
+    const corpo = jogador.modo === 'em_pe' ? 1 : 0;
+    rend.u.corpo.value = amortecer(rend.u.corpo.value, corpo, 5, dt);
+    rend.u.lente.value = amortecer(rend.u.lente.value, jogador.modo === 'pc' ? 0 : corpo ? 0.2 : 0.05, 5, dt);
+    hud.camera(corpo > 0 && this.rodando && this.fim === 'nao', this.minuto, this.t, jogador.lanterna);
     // mira e dica
     if (this.rodando && this.fim === 'nao') {
       if (jogador.modo === 'pc') {
@@ -1268,20 +1343,21 @@ export class Jogo {
     void CADEIRA_POS;
   }
 
-  // o que precisa ser desenhado neste quadro: cômodos à vista, lâmpadas importantes e a sombra da vez
+  // o que precisa ser desenhado neste quadro: cômodos à vista, as lâmpadas de cada um e a sombra dos corpos
   private prepararDesenho(dt: number): void {
-    const { jogador, visao, luzes, rend } = this.p;
+    const { jogador, visao, luzes, vultos } = this.p;
     const c = jogador.camera.getWorldPosition(this.olhoCam);
     const zona = zonaDe(c.x, c.z);
     visao.atualizar(zona, zona === 'fora' && Math.hypot(c.x + 2.45, c.z + 1.4) > 28);
-    luzes.distribuir(dt, c, (z) => visao.vista(z));
-    if (luzes.girarSombras(dt, zona === 'fora')) rend.renderer.shadowMap.needsUpdate = true;
+    luzes.distribuir(dt, c, zona, visao.comodos);
+    vultos.quadro(dt, c);
   }
 
   // de volta ao menu principal: a noite para onde está (o ponto salvo continua valendo)
   parar(): void {
     this.rodando = false;
     this.luzSusto.intensity = 0;
+    this.ligarSomDaTv(false);
     this.filaFalas = [];
     this.falando?.parar(0.05);
     this.falando = null;

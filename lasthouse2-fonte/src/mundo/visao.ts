@@ -62,21 +62,22 @@ export class Visao {
     this.mostrar((c) => this.comodos.has(c));
   }
 
-  // antes de cada imagem (olho do jogador, webcam): o lado de fora só entra se um vão dele estiver no quadro
-  enquadrar(cam: THREE.PerspectiveCamera): void {
+  // antes de cada imagem (olho do jogador, webcam): o lado de fora só entra se um vão dele estiver no quadro.
+  // Com "soMexe" fica de fora o que não sai do lugar (a webcam já tem a imagem disso guardada)
+  enquadrar(cam: THREE.PerspectiveCamera, soMexe = false): void {
     if (this.livre) return;
     cam.updateWorldMatrix(true, false);
     this.cone.setFromProjectionMatrix(this.m4.multiplyMatrices(cam.projectionMatrix, this.m4.copy(cam.matrixWorld).invert()));
     const p = this.casa.portas;
     const ve = (c: PortaDe): boolean => this.zona === 'fora' || VAOS.some((v) => v.lado === c && this.zonas.has(v.de as Zona) && (!v.porta || p[v.porta].aberta > 0.005) && this.cone.intersectsBox(v.box));
     const f = ve('frente'), t = ve('fundos');
-    this.mostrar((c) => (c === 'frente' ? f : c === 'fundos' ? t : this.comodos.has(c)));
+    this.mostrar((c) => (c === 'frente' ? f : c === 'fundos' ? t : this.comodos.has(c)), !soMexe);
   }
 
-  private mostrar(tem: (c: Comodo) => boolean): void {
-    for (const c of COMODOS) this.cen.grupos[c].visible = tem(c);
+  private mostrar(tem: (c: Comodo) => boolean, parado = true): void {
+    for (const c of COMODOS) this.cen.grupos[c].visible = parado && tem(c);
     for (const { g, de } of this.guardados) g.visible = de.some(tem);
-    this.fora.grupo.visible = tem('frente') || tem('fundos');
+    this.fora.grupo.visible = parado && (tem('frente') || tem('fundos'));
   }
 
   // a casa inteira de uma vez (fotos dos outros cômodos), e depois volta ao normal

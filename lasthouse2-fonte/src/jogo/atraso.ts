@@ -38,6 +38,7 @@ export class AtrasoLive {
     this.rangeEm = -1;
     this.fimDaCadeiraVazia();
     this.j.p.pablo.viraNaLive = 0;
+    this.j.p.webcam.recomecar();
   }
 
   private noMinuto(m: number): number {

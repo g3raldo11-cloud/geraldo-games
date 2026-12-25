@@ -108,14 +108,15 @@ const SHADER_F = /* glsl */ `
     vec2 c = (uv - camRect.xy) / (camRect.zw - camRect.xy);
     if (c.x >= 0.0 && c.x <= 1.0 && c.y >= 0.0 && c.y <= 1.0) {
       vec2 q = c;
-      q.x += (hash(vec2(floor(tempo * 12.0), floor(c.y * 40.0))) - 0.5) * 0.004 * (1.0 + falha * 8.0);
+      // as linhas tremem de leve, no mesmo ritmo da imagem; quando ela falha, saem do lugar
+      q.x += (hash(vec2(floor(tempo * 30.0), floor(c.y * 40.0))) - 0.5) * (0.001 + 0.035 * falha);
       vec3 cam = texture2D(tCam, camLadrilho.xy + clamp(q, 0.0, 1.0) * camLadrilho.zw).rgb * camGanho;
       // a webcam mede a luz pelo rosto e levanta o escuro do fundo, como toda câmera barata
       cam = aces(cam);
       float l = dot(cam, vec3(0.299, 0.587, 0.114));
       cam = mix(vec3(l), cam, 0.82);
       cam = pow(cam, vec3(0.80)) * 0.96;
-      float n = hash(floor(q * resCam) + floor(tempo * 15.0) * 17.0) - 0.5;
+      float n = hash(floor(q * resCam) + floor(tempo * 30.0) * 17.0) - 0.5;
       cam += n * (0.02 + ruidoCam * 0.12) * (1.0 - l);
       cam *= camLigada;
       cor = mix(cam, ui.rgb, ui.a);
@@ -336,6 +337,11 @@ export class Computador {
   }
 
   get appAtivo(): App | null { return this.janelas[this.janelas.length - 1] ?? null; }
+  // a imagem da webcam aparece na tela? (o ROBLOXO e os CLIPES ocupam a tela inteira, por cima da live)
+  get camAVista(): boolean {
+    const i = this.janelas.indexOf('live');
+    return !this.desligado && i >= 0 && !this.janelas.some((a, k) => k > i && (a === 'robloxo' || a === 'clipes'));
+  }
 
   // ---------- entrada ----------
   moverCursor(dx: number, dy: number): void {

@@ -9,6 +9,7 @@ import { FRAG_CASA, MAX_CAPSULAS, MAX_VULTOS, VERT_CASA } from './tinta';
 // texturas e a luz já calculada; aqui não há nenhuma lâmpada nem mapa de sombra do three.js.
 
 export const CAMADA_CASA = 7; // o que aparece nos reflexos
+export const CAMADA_FUNDO = 8; // o que não sai do lugar: a webcam guarda a imagem disso e só refaz de vez em quando
 export type ZonaLuz = 'quarto' | 'casa' | 'fora' | 'chao';
 // em que cômodo está um ponto (a mesma conta do shader); devolve a posição em COMODOS
 export function comodoEm(x: number, z: number): number {
@@ -220,7 +221,7 @@ export class Cenario {
     const mata = new Map<string, { ficha: FichaMalha; geo: THREE.BufferGeometry }[]>(), fixas: THREE.Mesh[] = []; let chao: THREE.Mesh | null = null;
     for (const f of indice.malhas) {
       const g = geo(f);
-      if (f.tipo === 'fixo') { const m = this.malha(f, g, this.doComodo(f.nome as Comodo)[f.alfa ? 'alfa' : 'fixo']); m.matrixAutoUpdate = false; m.updateMatrix(); this.grupos[f.nome as Comodo].add(m); fixas.push(m); }
+      if (f.tipo === 'fixo') { const m = this.malha(f, g, this.doComodo(f.nome as Comodo)[f.alfa ? 'alfa' : 'fixo']); m.matrixAutoUpdate = false; m.updateMatrix(); m.layers.enable(CAMADA_FUNDO); this.grupos[f.nome as Comodo].add(m); fixas.push(m); }
       else if (f.tipo === 'movel') {
         let p = this.moveis.get(f.nome);
         if (!p) { p = new THREE.Group(); p.name = f.nome; p.position.fromArray(f.pivo!); p.rotation.y = f.ry ?? 0; this.moveis.set(f.nome, p); }
@@ -236,7 +237,7 @@ export class Cenario {
     const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
     g.setAttribute('lugar', new THREE.InstancedBufferAttribute(lugares, 4)); g.setAttribute('lugar2', new THREE.InstancedBufferAttribute(giros, 4)); g.instanceCount = lugares.length / 4;
     const chave = `mata_${comodo}`, m = (this.mats[chave] ??= { fixo: this.material(this.porComodo[comodo], { INSTANCIA: '' }, false), alfa: this.material(this.porComodo[comodo], { INSTANCIA: '' }, true) })[ficha.alfa ? 'alfa' : 'fixo'];
-    const o = this.malha(ficha, g, m); o.frustumCulled = false; o.layers.disable(CAMADA_CASA);
+    const o = this.malha(ficha, g, m); o.frustumCulled = false; o.layers.disable(CAMADA_CASA); o.layers.enable(CAMADA_FUNDO);
     return o;
   }
 

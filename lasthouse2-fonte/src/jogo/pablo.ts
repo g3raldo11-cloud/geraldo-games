@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Humano, POSE_SENTADO, aplicarPose, type Pose } from '../personagens/humano';
 import { CADEIRA_POS, TELA } from '../config';
 import type { Jogador } from './jogador';
-import { clamp, suave } from '../util';
+import { amortecer, clamp, suave } from '../util';
 
 // O corpo do Pablo (só a webcam vê; a câmera do jogador fica nos olhos dele).
 // Segue o jogador: sentado, no PC, andando, tomando o remédio e o final "possuído".
@@ -24,6 +24,10 @@ const POSE_PUXADO: Pose = [
   ['upperarm01.R', -0.55, -0.2, 0.6], ['upperarm02.R', -0.55, -0.2, 0.6], ['lowerarm01.R', 0.3, 0.75, 0.6], ['lowerarm02.R', 0.3, 0.75, 0.6],
 ];
 
+// para onde ele olha quando o mouse está parado (0..1 na tela do PC): lê o chat, confere a própria imagem, encara a câmera
+const OLHADAS: [number, number][] = [[0.78, 0.62], [0.76, 0.34], [0.8, 0.48], [0.3, 0.6], [0.5, 1.22]];
+const FRENTE = new THREE.Vector3(0, 0, 1);
+
 export class Pablo {
   estado: EstadoPablo = 'normal';
   private tEstado = 0;
@@ -34,6 +38,16 @@ export class Pablo {
   sorriso = 0;
   cabecaBaixa = 0;
   viraNaLive = 0; // na live adiantada ele olha para trás antes de o jogador olhar
+  // ---------- ninguém fica parado de verdade ----------
+  mouse = new THREE.Vector2(0.5, 0.5); // onde está o cursor na tela do PC
+  private mouseAntes = new THREE.Vector2();
+  private foco = new THREE.Vector2(0.5, 0.5); // o ponto da tela que ele está olhando
+  private olhos = new THREE.Vector2(0.5, 0.5);
+  private rosto = new THREE.Vector2(0.5, 0.5); // a cabeça vai atrás dos olhos, mais devagar
+  private tFoco = 0;
+  private noPC = 0;
+  private ar = 0;
+  private fala = 0;
 
   constructor(public h: Humano) {
     // a luz do monitor vem de frente e entra na boca dele: sem a sombra do lábio dá para ver a língua na webcam
@@ -43,9 +57,33 @@ export class Pablo {
 
   definir(e: EstadoPablo): void { this.estado = e; this.tEstado = 0; }
 
+  // o peito enche e esvazia (mais depressa com medo) e o corpo balança bem devagar em cima da cadeira
+  private sentar(poses: Pose[], tempo: number): void {
+    const { h } = this, vivo = this.estado !== 'possuido', ar = vivo ? Math.sin(this.ar) : 0;
+    const lado = vivo ? 0.013 * Math.sin(tempo * 0.43) + 0.009 * Math.sin(tempo * 0.71 + 1.3) : 0;
+    const tomba = vivo ? 0.012 * Math.sin(tempo * 0.31 + 2.1) + 0.010 * Math.sin(tempo * 0.57) - 0.011 * ar : 0;
+    h.girar('clavicle.L', FRENTE, 0.022 * ar);
+    h.girar('clavicle.R', FRENTE, -0.022 * ar);
+    for (const p of poses) for (const [n, x, y, z] of p) { const c = n.startsWith('spine') ? 1 : 0; h.apontar(n, x + c * lado, y, z + c * tomba); }
+  }
+
+  // no PC os olhos seguem o mouse; com ele parado, passeiam pela tela
+  private procurar(dt: number, noPC: boolean): void {
+    this.tFoco -= dt;
+    if (this.mouse.distanceTo(this.mouseAntes) > 0.004) { this.foco.copy(this.mouse); this.tFoco = 1.1; }
+    else if (this.tFoco <= 0) { this.tFoco = 1.2 + Math.random() * 3; this.foco.fromArray(OLHADAS[Math.floor(Math.random() * OLHADAS.length)]); this.foco.x += (Math.random() - 0.5) * 0.1; }
+    this.mouseAntes.copy(this.mouse);
+    this.olhos.lerp(this.foco, 1 - Math.exp(-dt * 18));
+    this.rosto.lerp(this.foco, 1 - Math.exp(-dt * 3.2));
+    this.noPC = amortecer(this.noPC, noPC ? 1 : 0, 6, dt);
+  }
+
   atualizar(dt: number, j: Jogador, tempo: number): void {
     const h = this.h;
     this.tEstado += dt;
+    this.ar += dt * (1.5 + this.medo * 2.6);
+    this.fala = amortecer(this.fala, this.nivelVoz, 9, dt);
+    this.procurar(dt, j.modo === 'pc');
     h.resetarPose();
     const sentado = j.modo !== 'em_pe';
     if (sentado) {
@@ -59,9 +97,7 @@ export class Pablo {
       const quadril = h.posOsso('root');
       h.raiz.position.copy(this.vQuadril).sub(quadril);
       h.resetarPose();
-      if (this.estado === 'puxado') aplicarPose(h, POSE_SENTADO), aplicarPose(h, POSE_PUXADO);
-      else if (j.modo === 'pc' || this.estado === 'possuido') aplicarPose(h, POSE_SENTADO), aplicarPose(h, POSE_PC);
-      else aplicarPose(h, POSE_SENTADO);
+      this.sentar(this.estado === 'puxado' ? [POSE_SENTADO, POSE_PUXADO] : j.modo === 'pc' || this.estado === 'possuido' ? [POSE_SENTADO, POSE_PC] : [POSE_SENTADO], tempo);
     } else {
       // em pé andando
       h.raiz.rotation.y = j.yawEmPe + Math.PI;
@@ -112,7 +148,12 @@ export class Pablo {
       h.olharPara(this.vOlhar, suave(0, 0.35, this.viraNaLive) * suave(0, 0.35, 2.4 - this.viraNaLive), 1.45, 0.85);
     } else {
       j.camera.getWorldDirection(this.vOlhar).multiplyScalar(3).add(j.camera.position);
+      const { rosto, olhos, noPC, fala } = this;
+      // no PC a câmera do jogador fica parada: quem se mexe é o rosto, um pouco, e os olhos
+      this.vOlhar.x += noPC * ((rosto.x - 0.5) * 1.5 + 0.05 * Math.sin(tempo * 0.83));
+      this.vOlhar.y += noPC * ((rosto.y - 0.5) * 0.75 + 0.03 * Math.sin(tempo * 0.61 + 0.7)) + fala * 0.22 * Math.sin(tempo * 5.1);
       h.olharPara(this.vOlhar, 1, 1.3, 0.85);
+      if (noPC > 0.5) h.olhosPara(this.vOlhar.set(TELA.x + (olhos.x - 0.5) * TELA.largura, TELA.centroY + (olhos.y - 0.5) * TELA.altura, TELA.z));
     }
     // rosto
     const m = this.medo;
@@ -129,6 +170,5 @@ export class Pablo {
     });
     h.boca = this.nivelVoz;
     h.atualizarRosto(dt);
-    void tempo;
   }
 }

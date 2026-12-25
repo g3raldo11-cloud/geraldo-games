@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { texturaCanvas } from './recursos';
 import { Aleatorio } from '../util';
-import type { Cenario } from './cenario';
+import { CAMADA_FUNDO, type Cenario } from './cenario';
 import type { Circulo } from './colisao';
 import { DIR_LUA } from './fontes';
 
@@ -161,6 +161,7 @@ export function montarFora(cen: Cenario, chegou: Mata, nArvores: number): Fora {
     grupo.add(m);
   }
 
+  grupo.traverse((o) => o.layers.enable(CAMADA_FUNDO));
   return { grupo, ceuMat, estrelas, lua, neblina, troncos };
 }
 

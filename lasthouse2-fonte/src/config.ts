@@ -45,7 +45,6 @@ export interface PresetQualidade {
   bloom: boolean;
   webcamW: number;
   webcamH: number;
-  webcamFps: number;
   poeira: number;
   arvores: number;
   anisotropia: number;
@@ -54,10 +53,10 @@ export interface PresetQualidade {
 }
 
 export const PRESETS: Record<Qualidade, PresetQualidade> = {
-  baixo: { escala: 0.8, dprMax: 1, msaa: 0, bloom: false, webcamW: 400, webcamH: 225, webcamFps: 8, poeira: 90, arvores: 160, anisotropia: 2, casa: { lado: 512, luz: 768, aniso: 2, reflexo: 0 }, peleCompleta: false },
-  medio: { escala: 1, dprMax: 1, msaa: 2, bloom: true, webcamW: 512, webcamH: 288, webcamFps: 12, poeira: 220, arvores: 260, anisotropia: 4, casa: { lado: 1024, luz: 1536, aniso: 4, reflexo: 64 }, peleCompleta: false },
-  alto: { escala: 1, dprMax: 1.25, msaa: 4, bloom: true, webcamW: 640, webcamH: 360, webcamFps: 15, poeira: 450, arvores: 360, anisotropia: 8, casa: { lado: 1024, luz: 1536, aniso: 8, reflexo: 128 }, peleCompleta: true },
-  ultra: { escala: 1, dprMax: 2, msaa: 4, bloom: true, webcamW: 854, webcamH: 480, webcamFps: 24, poeira: 800, arvores: 420, anisotropia: 16, casa: { lado: 1024, luz: 1536, aniso: 16, reflexo: 256 }, peleCompleta: true },
+  baixo: { escala: 0.8, dprMax: 1, msaa: 0, bloom: false, webcamW: 400, webcamH: 225, poeira: 90, arvores: 160, anisotropia: 2, casa: { lado: 512, luz: 768, aniso: 2, reflexo: 0 }, peleCompleta: false },
+  medio: { escala: 1, dprMax: 1, msaa: 2, bloom: true, webcamW: 512, webcamH: 288, poeira: 220, arvores: 260, anisotropia: 4, casa: { lado: 1024, luz: 1536, aniso: 4, reflexo: 64 }, peleCompleta: false },
+  alto: { escala: 1, dprMax: 1.25, msaa: 4, bloom: true, webcamW: 640, webcamH: 360, poeira: 450, arvores: 360, anisotropia: 8, casa: { lado: 1024, luz: 1536, aniso: 8, reflexo: 128 }, peleCompleta: true },
+  ultra: { escala: 1, dprMax: 2, msaa: 4, bloom: true, webcamW: 854, webcamH: 480, poeira: 800, arvores: 420, anisotropia: 16, casa: { lado: 1024, luz: 1536, aniso: 16, reflexo: 256 }, peleCompleta: true },
 };
 
 // Escolhe os gráficos pela placa de vídeo (o jogo ainda ajusta a resolução sozinho enquanto roda).

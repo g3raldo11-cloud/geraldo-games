@@ -119,7 +119,7 @@ export class CenaFinal {
       // na gravação ele está atrás do Pablo. Só a webcam vê (e a sombra dele no quarto).
       bennet.mostrarNaGravacao();
       bennet.h.definirCamada(1);
-      webcam.render(rend.renderer, j.p.cena, 0, true);
+      webcam.render(rend.renderer, j.p.cena, 0, 'ja');
     });
     this.uma('gravacao', t > 12.5, () => j.falar('p_gravacao', true, 0));
     this.uma('replay', t > 14, () => {

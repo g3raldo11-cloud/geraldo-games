@@ -342,14 +342,18 @@ export class Humano {
       this.girar(n, lado, -pitch * w);
       if (inclinar) this.girar(n, frente, inclinar * w);
     }
-    if (this.olhosApontam) {
-      for (const n of ['eye.L', 'eye.R']) {
-        const o = this.ossos.get(n);
-        if (!o) continue;
-        const po = o.getWorldPosition(_vc);
-        const dd = _vb.copy(alvo).sub(po).normalize().applyQuaternion(_qd.copy(this.qRaiz).invert());
-        this.apontar(n, dd.x, dd.y, dd.z, 0.85);
-      }
+    this.olhosPara(alvo);
+  }
+
+  // só os olhos, para um ponto do mundo
+  olhosPara(alvo: THREE.Vector3): void {
+    if (!this.olhosApontam) return;
+    for (const n of ['eye.L', 'eye.R']) {
+      const o = this.ossos.get(n);
+      if (!o) continue;
+      const po = o.getWorldPosition(_vc);
+      const dd = _vb.copy(alvo).sub(po).normalize().applyQuaternion(_qd.copy(this.qRaiz).invert());
+      this.apontar(n, dd.x, dd.y, dd.z, 0.85);
     }
   }
 

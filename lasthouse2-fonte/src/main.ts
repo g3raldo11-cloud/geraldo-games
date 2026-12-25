@@ -4,7 +4,7 @@ import { carregarOpcoes, salvarOpcoes, qualidadeAutomatica, rebaixarAutomatica, 
 import { Renderizador } from './render/renderizador';
 import { NIVEL, abertura, abrirGLB, baixar, decodificar, definirAnisotropia, engrandecer, igualar, pegarGrandes, type Imagem, type TexturaGrande } from './mundo/recursos';
 import { Cenario, comodoEm } from './mundo/cenario';
-import { COMODOS } from './mundo/sondas';
+import { COMODOS, type Comodo } from './mundo/sondas';
 import { Vultos, capsulasDe, type Corpo } from './mundo/vultos';
 import { Chegadas } from './mundo/chegadas';
 import { montarQuarto } from './mundo/quarto';
@@ -32,7 +32,7 @@ import { IA } from './chat/ia';
 import { Voz } from './chat/voz';
 import { ChatHud } from './ui/chatHud';
 import { Computador } from './pc/computador';
-import { Webcam } from './pc/webcam';
+import { Webcam, type Ritmo } from './pc/webcam';
 import { Jogador } from './jogo/jogador';
 import { MotorAudio, type Som } from './audio/motor';
 import { Hud, painel, el } from './ui/hud';
@@ -225,7 +225,7 @@ async function principal(): Promise<void> {
   const cavalo = new Cavalo(), patinho = new Patinho();
   cena.add(cavalo.raiz, patinho.raiz);
   const chat = new Chat();
-  const webcam = new Webcam(preset);
+  const webcam = new Webcam(preset, cen);
   const pc = new Computador(chat, webcam.rt.texture, new THREE.Vector2(preset.webcamW, preset.webcamH));
   quarto.tela.material = pc.material;
   quarto.tela.layers.set(2); // a webcam não vê a própria tela
@@ -279,8 +279,9 @@ async function principal(): Promise<void> {
 
   const visao = new Visao(cen, casa, fora);
   visao.aoMostrarTudo = () => cen.somarSondas(COMODOS);
-  webcam.antes = () => visao.enquadrar(webcam.camera);
+  webcam.antes = (soMexe) => visao.enquadrar(webcam.camera, soMexe);
   webcam.tela = pc.uniforms;
+  pablo.mouse = pc.uniforms.cursor.value;
   let abrirPorta: () => void = () => { /* trocada na linha de baixo */ };
   const chegadas = new Chegadas(new Promise<void>((r) => { abrirPorta = r; }));
   const jogo = new Jogo({ chegadas, rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, voz, opcoes, casa, mundo, nav, neex, geraldo, stef, lanterna, visao, cavalo, celular, qte, robloxo, dollzita, clipe, explosao, vultos, patinho });
@@ -290,16 +291,28 @@ async function principal(): Promise<void> {
   // ---------- preparo: tudo que trava acontece aqui, aos pedaços, com a barra andando ----------
   const olho = new THREE.Vector3();
   let tempo = 0;
-  // um quadro: o reflexo do cômodo, a webcam (quando a tela do PC está à vista) e o olho do jogador
+  // Quanto a webcam filma neste quadro. Com a live atrasada ela não para enquanto ele está no quarto: quem volta os
+  // olhos para a tela vê o que aconteceu enquanto não olhava.
+  const ritmo = (onde: Comodo): Ritmo => {
+    if (visao.vista('quarto') && pc.camAVista && webcam.naVista(jogador.camera)) return 'vista';
+    if (onde !== 'quarto' || pc.desligado || webcam.atraso <= 0.05) return 'parada';
+    return pc.camAVista ? 'oculta' : 'meia';
+  };
+  // um quadro: o reflexo do cômodo, a webcam e o olho do jogador
   const desenhar = (dt: number, tudo = false, filmar = tudo): void => {
+    // as posições de tudo são calculadas uma vez só, e não de novo a cada imagem
+    cena.updateMatrixWorld();
+    cena.matrixWorldAutoUpdate = false;
     jogador.camera.getWorldPosition(olho);
-    cen.refletir(cena, COMODOS[comodoEm(olho.x, olho.z)], tudo);
-    webcam.render(rend.renderer, cena, dt, filmar, jogador.camera);
+    const onde = COMODOS[comodoEm(olho.x, olho.z)];
+    cen.refletir(cena, onde, tudo);
+    webcam.render(rend.renderer, cena, dt, filmar ? 'ja' : ritmo(onde));
     visao.enquadrar(jogador.camera);
     // a tela do PC não muda de brilho quando o olho se acostuma com o escuro
     if (!pc.desligado) pc.uniforms.brilho.value = BRILHO_TELA / luzes.exposicao; // explodiu: a tela apaga e fica apagada
     rend.renderer.toneMappingExposure = luzes.exposicao;
     rend.render(jogador.camera, tempo);
+    cena.matrixWorldAutoUpdate = true;
   };
   igualar(cena);
   pc.atualizar(0, 21 * 60 + 30);
@@ -457,7 +470,7 @@ async function principal(): Promise<void> {
   const teste = { congelado: false, passo: (n: number, dt: number): void => {
     for (let i = 0; i < n; i++) { tempo += dt; jogo.atualizar(dt); }
     desenhar(dt, true);
-  } };
+  }, quadro: (dt: number): void => { tempo += dt; jogo.atualizar(dt); desenhar(dt); } }; // "quadro": como no jogo, sem apressar a webcam
   let rebaixou = false;
   const quadro = (agora?: number): void => {
     requestAnimationFrame(quadro);

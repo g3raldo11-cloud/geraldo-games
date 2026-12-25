@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { ASSETS } from '../config';
+import { arquivo } from '../config';
 
 // Downloads, modelos dos personagens (GLB com meshopt + webp) e texturas soltas.
 //
@@ -10,8 +10,8 @@ import { ASSETS } from '../config';
 // ---------- fila de downloads ----------
 // O nível diz a ordem, para baixar e para entrar em cena. "abrir" é o que o jogo precisa para abrir: os outros
 // só começam depois dele e vão poucos por vez, para não roubar a internet de quem está esperando.
-// Primeiro o que se vê logo (móveis e paredes do quarto), depois quem aparece primeiro na noite.
-export const NIVEL = { abrir: 0, quarto: 1, paredes: 2, vozes: 3, bennet: 4, resto: 5, casa: 6, fora: 7, stef: 8, geraldo: 9, neex: 10 } as const;
+// Primeiro o que se vê logo (as texturas grandes do quarto, a casa, o quintal), depois quem aparece primeiro na noite.
+export const NIVEL = { abrir: 0, paredes: 1, casa: 2, vozes: 3, fora: 4, resto: 5, bennet: 6, stef: 7, geraldo: 8, neex: 9, manha: 10 } as const;
 const JUNTOS = 4;
 const SEM_RESPOSTA = 20000; // ms sem chegar nada: larga esta tentativa e pede de novo
 
@@ -39,6 +39,11 @@ function andarFila(): void {
   }
 }
 
+// as malhas e os modelos vêm em gzip (o GitHub Pages não comprime esses tipos sozinho)
+async function descomprimir(b: Uint8Array<ArrayBuffer>): Promise<ArrayBuffer> {
+  return b[0] === 0x1f && b[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b.buffer;
+}
+
 // Internet ruim: um arquivo que falha volta para a fila e é pedido de novo. O que chega depois insiste
 // até conseguir; o que o jogo precisa para abrir desiste na quinta vez (e o menu avisa).
 async function buscar(p: Pedido): Promise<void> {
@@ -48,7 +53,7 @@ async function buscar(p: Pedido): Promise<void> {
   const vivo = (): void => { window.clearTimeout(vigia); vigia = window.setTimeout(() => corte.abort(), SEM_RESPOSTA); };
   try {
     vivo();
-    const r = await fetch(`${ASSETS}${p.nome}`, { signal: corte.signal, cache: p.falhas > 1 ? 'reload' : 'default' });
+    const r = await fetch(arquivo(p.nome), { signal: corte.signal, cache: p.falhas > 1 ? 'reload' : 'default' });
     if (!r.ok || !r.body) throw Object.assign(new Error(`${p.nome}: ${r.status}`), { naoExiste: r.status === 404 || r.status === 410 });
     const partes: Uint8Array[] = [];
     for (const leitor = r.body.getReader(); ;) {
@@ -62,8 +67,9 @@ async function buscar(p: Pedido): Promise<void> {
     const tudo = new Uint8Array(chegou);
     let o = 0;
     for (const x of partes) { tudo.set(x, o); o += x.length; }
+    const pronto = await descomprimir(tudo);
     if (primeiro) abrindo--;
-    p.ok(tudo.buffer);
+    p.ok(pronto);
   } catch (e) {
     if (primeiro) abertura.bytes -= chegou;
     p.falhas++;

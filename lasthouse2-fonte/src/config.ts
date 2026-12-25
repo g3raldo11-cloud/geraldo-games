@@ -16,8 +16,11 @@ export interface Opcoes {
   chatNaTela: boolean;
 }
 
+// Endereço de um arquivo de public/assets. A marca (feita no vite.config.ts) muda quando algum deles muda: assim
+// o navegador de quem já jogou não mistura arquivos de duas versões.
+declare const __MARCA__: string;
 export const BASE = import.meta.env.BASE_URL;
-export const ASSETS = `${BASE}assets/`;
+export const arquivo = (nome: string): string => `${BASE}assets/${nome}?v=${__MARCA__}`;
 
 // Relógio: 1 hora do jogo = 2 minutos reais (2 s por minuto do jogo).
 export const SEG_POR_MIN = 2;

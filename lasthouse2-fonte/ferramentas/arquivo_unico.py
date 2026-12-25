@@ -10,7 +10,7 @@ FORA = re.compile(r'(^index\.html$|\.js$|\.css$|^assets/menu/|\.mp4$)')  # vão 
 REMENDO = '''<script>
 // Arquivo único: tudo o que o jogo pediria à internet já está nesta página, em base64.
 (function () {
-  function achar(u) { return typeof u === 'string' && u.slice(0, 2) === './' ? document.getElementById('arq:' + u.slice(2)) : null; }
+  function achar(u) { return typeof u === 'string' && u.slice(0, 2) === './' ? document.getElementById('arq:' + u.slice(2).split('?')[0]) : null; }
   function abrir(e) {
     var t = e.textContent;
     if (Uint8Array.fromBase64) return Uint8Array.fromBase64(t);
@@ -51,6 +51,7 @@ pagina = ler('index.html', 'r')
 codigo = []
 # o aviso de "página velha" é do site; aqui não há o que baixar de novo
 pagina = trocar(pagina, r'<script>\s*// Página antiga.*?</script>', lambda m: REMENDO)
+pagina = trocar(pagina, r'\s*<link rel="preload"[^>]*>', lambda m: '')
 pagina = trocar(pagina, r'<link rel="stylesheet"[^>]*href="\./([^"]+)"[^>]*>', lambda m: '<style>\n' + ler(m[1], 'r') + '</style>')
 pagina = trocar(pagina, r'\s*<script type="module"[^>]*src="\./([^"]+)"[^>]*></script>', lambda m: codigo.append(ler(m[1], 'r')) or '')
 pagina = trocar(pagina, r'src="\./(assets/menu/[^"]+\.webp)"', lambda m: f'src="data:image/webp;base64,{b64(m[1])}"')

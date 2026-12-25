@@ -1,4 +1,5 @@
 import type { MotorAudio } from '../audio/motor';
+import { arquivo } from '../config';
 
 // Tela cheia do CLIPES DA LIVE: o clipe que o ripduck_clips mandou, em loop por 1 minuto,
 // com o som estourado (distorcido, com limitador no fim da cadeia).
@@ -11,12 +12,12 @@ export class TelaClipe {
   ativo = false;
   private restante = 0;
 
-  // base: caminho sem extensão (tem .webm e .mp4; o navegador escolhe o que consegue tocar)
-  constructor(private audio: MotorAudio, base: string) {
+  // nome: sem extensão (tem .webm e .mp4; o navegador escolhe o que consegue tocar)
+  constructor(private audio: MotorAudio, nome: string) {
     this.raiz.className = 'clipe-tela escondido';
     for (const [ext, tipo] of [['webm', 'video/webm; codecs="vp9, opus"'], ['mp4', 'video/mp4']]) {
       const s = document.createElement('source');
-      s.src = `${base}.${ext}`;
+      s.src = arquivo(`${nome}.${ext}`);
       s.type = tipo;
       this.video.appendChild(s);
     }

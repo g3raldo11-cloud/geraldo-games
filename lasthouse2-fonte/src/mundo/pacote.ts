@@ -18,13 +18,10 @@ export interface FichaMalha {
 }
 export interface Malhas { malhas: FichaMalha[]; caixas?: [number, number, number, number, number, number, string][]; arvores?: number[][] }
 
-const gunzip = async (b: ArrayBuffer): Promise<ArrayBuffer> => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-
 // As posições vêm em números inteiros de 0 a 65535 dentro da caixa da malha: quem usa a geometria põe
 // "min" e "esc" na posição e na escala do objeto.
-export async function abrirMalhas(b: ArrayBuffer): Promise<{ indice: Malhas; geo: (f: FichaMalha) => THREE.BufferGeometry }> {
+export async function abrirMalhas(cru: ArrayBuffer): Promise<{ indice: Malhas; geo: (f: FichaMalha) => THREE.BufferGeometry }> {
   await MeshoptDecoder.ready;
-  const cru = await gunzip(b);
   const n = new DataView(cru).getUint32(0, true);
   const indice = JSON.parse(new TextDecoder().decode(new Uint8Array(cru, 4, n))) as Malhas;
   const base = 4 + n;

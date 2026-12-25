@@ -125,7 +125,7 @@ function ligarTelas(opcoes: Opcoes, menu: Menu, audio: MotorAudio): void {
 }
 
 // quanto pesa o que o jogo baixa antes de abrir (para a barra)
-const BYTES_ABRIR = 18_150_000;
+const BYTES_ABRIR = 3_990_000;
 
 const BRILHO_TELA = 1.35; // a tela do PC, com a exposição em 1
 
@@ -146,18 +146,21 @@ async function principal(): Promise<void> {
   const audio = new MotorAudio();
   ligarTelas(opcoes, menu, audio);
 
-  // O jogo abre com a casa inteira (texturas, malhas e a luz já calculada) e o Pablo. Os monstros, as vozes e
-  // a luz da manhã chegam depois, com o menu já valendo. A barra anda com esses arquivos (até 45%), a
-  // montagem dos shaders (até 95%) e os primeiros quadros.
+  // O jogo abre com o quarto (com as imagens e a luz em tamanho pequeno), as peças que mexem e o Pablo. As imagens
+  // grandes, o resto da casa, o quintal, as vozes e os monstros chegam depois, com o menu já valendo. A barra
+  // anda com esses primeiros arquivos (até 45%), a montagem dos shaders (até 95%) e os primeiros quadros.
   let texto = 'arrumando o quarto...', fracMontar = 0;
   const andar = (): void => menu.progresso(texto, 0.45 * Math.min(1, abertura.bytes / BYTES_ABRIR) + 0.5 * fracMontar);
   abertura.aoAndar = andar;
-  const pac = (n: string): Promise<ArrayBuffer> => baixar(`casa/${n}.bin`, NIVEL.abrir);
-  const [camQ, camC, camF, luzQ, luzC, luzF, geoQ, geoC, geoF, sondas] = ['cam_quarto', 'cam_casa', 'cam_fora', 'luz_quarto', 'luz_casa', 'luz_fora', 'geo_quarto', 'geo_casa', 'geo_fora', 'sondas'].map(pac);
+  // O Pablo vem na frente (até está no vite.config.ts): os shaders dele são os que mais demoram, e a placa os
+  // monta enquanto o quarto baixa.
   const corpoPablo = baixar('personagens/pablo.glb', NIVEL.abrir);
+  const daCasa = (n: string, nivel: number): Promise<ArrayBuffer> => baixar(`casa/${n}.bin`, nivel);
+  const [camP, geoP, sondas] = ['cam_p', 'geo_pecas', 'sondas'].map((n) => daCasa(n, NIVEL.abrir));
+  const [geoQ, luzP] = ['geo_quarto', 'luz_p'].map((n) => corpoPablo.then(() => daCasa(n, NIVEL.abrir)));
   void audio.iniciar(opcoes.volume);
   // o erro de cada um aparece no await lá embaixo
-  for (const x of [camQ, camC, camF, luzQ, luzC, luzF, geoQ, geoC, geoF, sondas, corpoPablo]) x.catch(() => { /* tratado depois */ });
+  for (const x of [camP, luzP, geoQ, geoP, sondas, corpoPablo]) x.catch(() => { /* tratado depois */ });
 
   const cena = new THREE.Scene();
   cena.background = new THREE.Color(0x020306);
@@ -165,21 +168,32 @@ async function principal(): Promise<void> {
   const jogador = new Jogador(canvas);
   jogador.sensibilidade = opcoes.sensibilidade;
   const rend = new Renderizador(canvas, qualidade, cena);
+  rend.renderer.localClippingEnabled = true; // a Stef sai de dentro da tela: o que fica atrás do vidro é cortado
   const ajustarCamera = (): void => { jogador.camera.aspect = rend.aspecto; jogador.camera.updateProjectionMatrix(); };
   ajustarCamera();
   window.addEventListener('redimensionou', ajustarCamera);
 
   // a casa: texturas, luz calculada, sondas (a luz no ar, para quem anda por ela) e malhas
-  const cen = new Cenario(rend.renderer, cena, preset.casa);
-  await Promise.all([camQ, camC, camF].map(async (p) => cen.texturas(await p)));
-  await cen.luz(await luzQ, [['quarto', 'quarto_a', 0, 3], ['quarto', 'quarto_b', 1, 3]]);
-  await cen.luz(await luzC, [['casa', 'casa_a', 0, 3], ['casa', 'casa_b', 1, 3]]);
-  await cen.luz(await luzF, [['fora', 'fora_a', 0, 3], ['fora', 'fora_b', 1, 3], ['chao', 'chao_a', 0, 3], ['chao', 'chao_b', 1, 3]]);
+  const cen = new Cenario(rend.renderer, cena, preset.casa), vultos = new Vultos(cen);
+  const preparo = new Preparo(rend, cena, jogador.camera);
+  const hPablo = new Humano({ camada: 1, leve: true }), qPablo = vultos.entrar(hPablo.raiz, capsulasDe(hPablo));
+  cena.add(hPablo.raiz);
+  const cedo = (async () => {
+    rend.adiantar();
+    await preparo.pedir(cen.amostras()); // os shaders da casa não dependem de arquivo nenhum
+    hPablo.receber(await abrirGLB(await corpoPablo));
+    vultos.pintar(qPablo);
+    igualar(hPablo.raiz);
+    await preparo.pedir([hPablo.raiz]);
+  })();
+  cedo.catch(() => { /* tratado depois */ });
+  await cen.texturas([await camP]);
+  const doQuarto: Parameters<Cenario['luz']>[1] = [['quarto', 'quarto_a', 0, 3], ['quarto', 'quarto_b', 1, 3]];
+  await cen.luz(await luzP, doQuarto);
   cen.abrirSondas(await sondas);
-  await cen.malhas(await geoQ, 'quarto');
-  await cen.malhas(await geoC, 'casa');
-  const chegouFora = await cen.malhas(await geoF, 'fora');
-  const quarto = montarQuarto(cen), fora = montarFora(cen, chegouFora, preset.arvores), mundo = jogador.mundo;
+  await cen.malhas(await geoQ);
+  const pecas = await cen.malhas(await geoP); // portas, cortinas, árvores e o chão lá fora
+  const quarto = montarQuarto(cen), fora = montarFora(cen, pecas, preset.arvores), mundo = jogador.mundo;
   mundo.chao = (x, z) => (zonaDe(x, z) === 'fora' ? Math.max(0, alturaTerreno(x, z)) : 0);
   mundo.circulos = fora.troncos;
   const casa = montarCasa(cen, quarto, mundo), nav = new Navegacao(mundo, casa.portas);
@@ -190,15 +204,12 @@ async function principal(): Promise<void> {
   lanterna.target.position.set(0.12, -0.2, -3);
   jogador.camera.add(lanterna, lanterna.target);
   cena.add(jogador.camera);
-  const luzes = new Luzes(cena, cen, casa, lanterna), vultos = new Vultos(cen);
+  const luzes = new Luzes(cena, cen, casa, lanterna);
 
-  // os personagens já existem, sem corpo: o do Pablo entra antes de abrir e o dos monstros, quando chegar
-  const hPablo = new Humano({ camada: 1, leve: true });
+  // os monstros já existem, sem corpo: ele entra quando chegar
   const hBennet = new Humano({ camada: 0 }), hNeex = new Humano({ camada: 0 }), hGeraldo = new Humano({ camada: 0 });
   const hStef = new Humano({ camada: 0, tinge: new THREE.Color(0.93, 0.93, 0.96) });
-  cena.add(hPablo.raiz, hBennet.raiz, hNeex.raiz, hGeraldo.raiz, hStef.raiz);
-  // a Stef sai de dentro da tela: o que fica atrás do vidro é cortado
-  rend.renderer.localClippingEnabled = true;
+  cena.add(hBennet.raiz, hNeex.raiz, hGeraldo.raiz, hStef.raiz);
 
   const pablo = new Pablo(hPablo);
   const bennet = new Bennet(hBennet, audio);
@@ -226,13 +237,12 @@ async function principal(): Promise<void> {
   const dollzita = new DollzitaCabeca();
   cena.add(dollzita.raiz);
   // todos recebem a luz da casa e fazem sombra nela (o Pablo é sempre o primeiro)
-  const qPablo = vultos.entrar(hPablo.raiz, capsulasDe(hPablo));
   const qBennet = vultos.entrar(hBennet.raiz, capsulasDe(hBennet, 0.11, 0.9)), qNeex = vultos.entrar(hNeex.raiz, capsulasDe(hNeex));
   const qGeraldo = vultos.entrar(hGeraldo.raiz, capsulasDe(hGeraldo, 0.22, 1.1)), qStef = vultos.entrar(hStef.raiz, capsulasDe(hStef));
   const qCavalo = vultos.entrar(cavalo.raiz), qDollzita = vultos.entrar(dollzita.raiz), qPato = vultos.entrar(patinho.raiz);
   vultos.pintar(vultos.entrar(quarto.guardaRoupa.interior));
   quarto.guardaRoupa.interior.userData.esperar = true;
-  const clipe = new TelaClipe(audio, `${import.meta.env.BASE_URL}assets/clipe_ripduck`);
+  const clipe = new TelaClipe(audio, 'clipe_ripduck');
   const explosao = new ExplosaoPC();
   cena.add(explosao.raiz);
   chatHud.ligado = opcoes.chatNaTela;
@@ -278,7 +288,6 @@ async function principal(): Promise<void> {
   voz.aoMudar = () => { if (voz.estado === 'ouvindo') querMic = true; atualizarMic(); };
   let jogando = false;
   // ---------- preparo: tudo que trava acontece aqui, aos pedaços, com a barra andando ----------
-  const preparo = new Preparo(rend, cena, jogador.camera);
   const olho = new THREE.Vector3();
   let tempo = 0;
   // um quadro: o reflexo do cômodo, a webcam (quando a tela do PC está à vista) e o olho do jogador
@@ -297,10 +306,7 @@ async function principal(): Promise<void> {
   jogo.atualizar(0);
   texto = 'chamando o Pablo...';
   andar();
-  await preparo.adiantar(); // a placa já vai montando os shaders da casa enquanto o Pablo chega
-  hPablo.receber(await abrirGLB(await corpoPablo));
-  vultos.pintar(qPablo);
-  igualar(hPablo.raiz);
+  await cedo;
   jogo.atualizar(0);
   texto = 'acendendo as luzes...';
   await preparo.essencial((f) => { fracMontar = f; andar(); });
@@ -337,9 +343,28 @@ async function principal(): Promise<void> {
       }, (ds) => Promise.all(ds.map((d) => d && decodificar(d))));
     }
   };
+  // as imagens grandes do quarto e as da casa: tudo o que vem depois delas na casa já entra no tamanho cheio
+  const paredes = Promise.all([daCasa('cam_quarto', NIVEL.paredes), daCasa('cam_casa', NIVEL.paredes)]);
+  chegadas.esperar('paredes', NIVEL.paredes, paredes, (b) => cen.texturas(b, descansar));
+  if (preset.casa.luz > 768) chegadas.esperar('paredes', NIVEL.paredes, daCasa('luz_quarto', NIVEL.paredes), (b) => cen.luz(b, doQuarto, descansar)); // no gráfico baixo a pequena já basta
   grandes(() => NIVEL.paredes);
+  const entrar = async (malhas: ArrayBuffer, mais: THREE.Object3D[] = []): Promise<void> => {
+    const { fixas } = await cen.malhas(malhas);
+    preparo.guardar(fixas);
+    await preparo.lote([...fixas, ...mais], folga);
+  };
+  // corredor, banheiro e sala (a porta do quarto emperra até eles chegarem)
+  chegadas.esperar('casa', NIVEL.casa, Promise.all([daCasa('geo_casa', NIVEL.casa), daCasa('luz_casa', NIVEL.casa), paredes]), async ([geo, luz]) => {
+    await cen.luz(luz, [['casa', 'casa_a', 0, 3], ['casa', 'casa_b', 1, 3]], descansar);
+    await entrar(geo);
+  });
+  chegadas.esperar('fora', NIVEL.fora, Promise.all([daCasa('geo_fora', NIVEL.fora), daCasa('luz_fora', NIVEL.fora), daCasa('cam_fora', NIVEL.fora), paredes]), async ([geo, luz, cam]) => {
+    await cen.texturas([cam], descansar);
+    await cen.luz(luz, [['fora', 'fora_a', 0, 3], ['fora', 'fora_b', 1, 3], ['chao', 'chao_a', 0, 3], ['chao', 'chao_b', 1, 3]], descansar);
+    await entrar(geo, preparo.quintal());
+  });
   // o sol só entra na última cena: a luz da manhã chega sem pressa
-  chegadas.esperar('manha', NIVEL.casa, baixar('casa/luz_manha.bin', NIVEL.casa), (b) => cen.luz(b, [['quarto', 'quarto_c', 2, 2], ['casa', 'casa_c', 2, 2]]));
+  chegadas.esperar('manha', NIVEL.manha, daCasa('luz_manha', NIVEL.manha), (b) => cen.luz(b, [['quarto', 'quarto_c', 2, 2], ['casa', 'casa_c', 2, 2]], descansar));
   for (const v of audio.outrasVozes()) chegadas.esperar('vozes', NIVEL.vozes, v, () => { /* já está guardada */ });
   const corpo = (quem: string, nivel: number, q: Corpo, dono: { receber(g: GLTF): void }): void => {
     chegadas.esperar(quem, nivel, baixar(`personagens/${quem}.glb`, nivel), async (g) => {

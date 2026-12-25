@@ -59,11 +59,12 @@ export async function placaLivre(r: THREE.WebGLRenderer, limite = 20000): Promis
 const desenhavel = (o: THREE.Object3D): boolean =>
   !o.layers.isEnabled(CAMADA_ALVO) && ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Line).isLine);
 const NADA = (): void => { /* sem barra */ };
-// o que ninguém nota que falta no primeiro instante: as árvores e o chão lá fora, o interior da boca do Pablo e
-// as roupas dentro do guarda-roupa fechado (marcadas com userData.esperar)
+// as árvores e o chão lá fora só aparecem quando as imagens deles chegarem
+const doQuintal = (o: THREE.Object3D): boolean => { const d = ((o as THREE.Mesh).material as THREE.ShaderMaterial).defines; return !!d && ('INSTANCIA' in d || 'CHAO' in d); };
+// o que ninguém nota que falta no primeiro instante: o quintal, o interior da boca do Pablo e as roupas dentro do
+// guarda-roupa fechado (marcadas com userData.esperar)
 const podeEsperar = (o: THREE.Object3D): boolean => {
-  const d = ((o as THREE.Mesh).material as THREE.ShaderMaterial).defines;
-  if (o.name === 'boca' || (d && ('INSTANCIA' in d || 'CHAO' in d))) return true;
+  if (o.name === 'boca' || doQuintal(o)) return true;
   for (let q: THREE.Object3D | null = o; q; q = q.parent) if (q.userData.esperar) return true;
   return false;
 };
@@ -97,14 +98,18 @@ export class Preparo {
       if ((o as THREE.Light).isLight && o.visible) o.layers.enable(CAMADA_PREPARO);
       if (!desenhavel(o)) return;
       // cada shader a menos aqui é o jogo abrindo mais cedo; estas peças são as primeiras da fila de depois
-      if (!this.guardadas.has(o) && aparece(o) && podeEsperar(o)) { this.guardadas.set(o, o.layers.mask); o.layers.mask = 0; }
+      if (!this.guardadas.has(o) && aparece(o) && podeEsperar(o)) this.guardar([o]);
       (aparece(o) ? agora : this.depois).push(o);
     });
     return agora;
   }
 
-  // assim que o quarto existe, os shaders já entram na fila da placa: ela trabalha enquanto o resto baixa
-  async adiantar(): Promise<void> { await this.pedirShaders(this.separar(), NADA, () => 0); }
+  // some com as peças até o lote delas ficar pronto
+  guardar(objs: THREE.Object3D[]): void { for (const o of objs) if (!this.guardadas.has(o)) { this.guardadas.set(o, o.layers.mask); o.layers.mask = 0; } }
+  quintal(): THREE.Object3D[] { return [...this.guardadas.keys()].filter(doQuintal); }
+
+  // os shaders entram na fila da placa e ela trabalha enquanto o resto baixa
+  async pedir(raizes: THREE.Object3D[]): Promise<void> { await this.pedirShaders(this.pecasDe(raizes), NADA, () => 0); }
 
   // o que o começo da noite precisa; devolve quando dá para jogar sem engasgo
   async essencial(aoAndar: (f: number) => void): Promise<void> {
@@ -115,8 +120,8 @@ export class Preparo {
 
   // o resto do que já está na casa, em lotes: entre um e outro pode entrar uma coisa mais urgente
   lotes(): THREE.Object3D[][] {
-    const l: THREE.Object3D[][] = [], resto = this.depois.filter((o) => !this.guardadas.has(o));
-    if (this.guardadas.size) l.push([...this.guardadas.keys()]);
+    const l: THREE.Object3D[][] = [], resto = this.depois.filter((o) => !this.guardadas.has(o)), perto = [...this.guardadas.keys()].filter((o) => !doQuintal(o));
+    if (perto.length) l.push(perto);
     for (let i = 0; i < resto.length; i += 40) l.push(resto.slice(i, i + 40));
     this.depois = [];
     return l;
@@ -134,9 +139,12 @@ export class Preparo {
 
   // peças que acabaram de chegar (ainda escondidas)
   async pecas(raizes: THREE.Object3D[], folga: () => number): Promise<void> {
+    await this.montar(this.pecasDe(raizes), NADA, folga);
+  }
+  private pecasDe(raizes: THREE.Object3D[]): THREE.Object3D[] {
     const objs: THREE.Object3D[] = [];
     for (const r of raizes) r.traverse((o) => { if (desenhavel(o)) objs.push(o); });
-    await this.montar(objs, NADA, folga);
+    return objs;
   }
 
   // o brilho em volta das luzes são oito shaders: eles são montados com o jogo já aberto

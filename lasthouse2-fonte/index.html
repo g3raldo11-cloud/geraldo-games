@@ -10,7 +10,7 @@
 // Em vez de ficar parado em "carregando...", pega a página nova (até 2 vezes) e, se não der, avisa.
 addEventListener('error', function (e) {
   var t = e.target, n = 9;
-  if (!t || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
+  if (!t || (t.tagName !== 'SCRIPT' && t.rel !== 'stylesheet')) return; // os outros arquivos o jogo mesmo pede de novo
   try { n = +(sessionStorage.lho2_recarregou || 0); sessionStorage.lho2_recarregou = n + 1; } catch (_) { /* sem memória: só avisa */ }
   if (n === 0) location.reload();
   else if (n === 1 && /^http/.test(location.protocol)) { var u = new URL(location.href); u.searchParams.set('v', Date.now()); location.replace(u.href); }
@@ -51,10 +51,10 @@ addEventListener('error', function (e) {
 
 <div id="menu">
   <div class="menu-monstro" id="menu-monstro" aria-hidden="true">
-    <img src="/assets/menu/bennet_1.webp" alt="">
-    <img src="/assets/menu/bennet_2.webp" alt="">
-    <img src="/assets/menu/bennet_3.webp" alt="">
-    <img src="/assets/menu/bennet_4.webp" alt="">
+    <img src="/assets/menu/monstro_1.webp" alt="">
+    <img src="/assets/menu/monstro_2.webp" alt="">
+    <img src="/assets/menu/monstro_3.webp" alt="">
+    <img src="/assets/menu/monstro_4.webp" alt="">
   </div>
   <canvas id="menu-chiado" width="320" height="200" aria-hidden="true"></canvas>
   <div class="menu-faixa" aria-hidden="true"></div>

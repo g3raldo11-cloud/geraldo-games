@@ -189,6 +189,9 @@ export class Renderizador {
     this.lento = this.tLento >= 5;
   }
 
+  // o shader da imagem final, montado enquanto os arquivos baixam
+  adiantar(): void { this.renderer.compile(new THREE.Mesh(new THREE.PlaneGeometry().deleteAttribute('normal'), this.final), new THREE.Camera()); }
+
   // prepara os shaders do jeito que o jogo usa (alvo em alta faixa, sem curva de cor)
   comAlvo<T>(f: () => T): T {
     const antes = this.renderer.getRenderTarget();

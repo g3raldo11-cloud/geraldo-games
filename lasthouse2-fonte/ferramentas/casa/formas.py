@@ -124,7 +124,7 @@ def ondas(o, larg, alt, tex, ry=0., amp=.03, n=5., div=(48, 10), seed=0, junta=0
 def bate(x0, z0, x1, z1, h=2.65, vista=False, zona=None): CAIXAS.append(dict(x0=min(x0, x1), z0=min(z0, z1), x1=max(x0, x1), z1=max(z0, z1), h=h, vista=vista, zona=zona or ZONA[0]))
 
 # ---------- móveis prontos (Poly Haven, CC0), já leves ----------
-MOV = os.environ.get('MOV', '/tmp/claude-0/s/794498892558/scratchpad/r2/casa/mov'); DL = os.environ.get('DL', '/tmp/claude-0/s/794498892558/scratchpad/dl')
+MOV = os.environ.get('MOV', '/tmp/lho2/r2/casa/mov'); DL = os.environ.get('DL', '/tmp/lho2/dl')
 SEM = {('alarm_clock_01', 1), ('Camera_01', 2), ('hanging_picture_frame_01', 0), ('hanging_picture_frame_02', 2), ('hanging_picture_frame_03', 2), ('standing_picture_frame_01', 0), ('security_light', 2)} # vidros
 USADOS = {} # (id, material) -> lado da textura pedido
 _cache = {}

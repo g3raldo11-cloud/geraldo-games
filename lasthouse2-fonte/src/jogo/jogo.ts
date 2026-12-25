@@ -257,6 +257,13 @@ export class Jogo {
         else audio.tocar('porta_fecha', { pos: porta.centro, volume: 0.7, atraso: 0.42 });
       };
     }
+    // internet devagar: enquanto o corredor não chega, a porta do quarto emperra
+    casa.portas.quarto.aoUsar = () => {
+      if (p.chegadas.chegou('casa')) return false;
+      p.hud.aviso('A porta emperrou: o resto da casa ainda está chegando pela internet.', 2.5);
+      audio.tocar('interruptor', { pos: casa.portas.quarto.centro, volume: 0.5, taxa: 0.6 });
+      return true;
+    };
     window.addEventListener('interruptor', () => audio.tocar('interruptor', { pos: jogador.camera.position.clone(), volume: 0.6 }));
     // interações extras: PC e cadeira
     quarto.interacoes.adicionar({
@@ -533,7 +540,7 @@ export class Jogo {
     const shift = jogador.tecla('shift');
     const porTecla: Record<string, string> = { '2': 'neex', '3': 'geraldo', '4': 'stef', '5': 'cavalo', '6': 'dollzita', '7': 'ripduck' };
     const quem = k === '1' ? 'bennet' : porTecla[k];
-    if (quem && !this.p.chegadas.chegou(quem)) hud.aviso(`Modo teste: ${quem} ainda está chegando`, 1.5);
+    if (quem && !this.chegou(quem)) hud.aviso(`Modo teste: ${quem} ainda está chegando`, 1.5);
     else if (k === '1') this.chamarBennet();
     else if (porTecla[k]) {
       const ev = this.eventos.find((e) => e.nome === porTecla[k]);
@@ -635,8 +642,13 @@ export class Jogo {
   }
 
   // ---------- diretor geral ----------
+  // já baixou? Quem anda pela casa espera por ela também
+  chegou(quem: string): boolean {
+    const c = this.p.chegadas;
+    return c.chegou(quem) && (!['neex', 'geraldo', 'stef', 'cavalo'].includes(quem) || (c.chegou('casa') && c.chegou('fora')));
+  }
   podeAtacar(quem: string): boolean {
-    return this.fim === 'nao' && this.p.chegadas.chegou(quem) && (this.ataqueAtivo === null || this.ataqueAtivo === quem) && (this.ataqueAtivo === quem || this.t >= this.respiroAte);
+    return this.fim === 'nao' && this.chegou(quem) && (this.ataqueAtivo === null || this.ataqueAtivo === quem) && (this.ataqueAtivo === quem || this.t >= this.respiroAte);
   }
   travarAtaque(quem: string): void { this.ataqueAtivo = quem; }
   soltarAtaque(quem: string, respiro = 22): void {

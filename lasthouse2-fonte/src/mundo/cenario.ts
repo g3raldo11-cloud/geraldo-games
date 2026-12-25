@@ -41,13 +41,15 @@ class Pilha {
     if (ext) gl.texParameterf(gl.TEXTURE_2D_ARRAY, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(aniso, r.capabilities.getMaxAnisotropy()));
     this.tex = new THREE.ExternalTexture(this.crua);
   }
-  por(camada: number, img: ImageBitmap | HTMLImageElement): void {
+  // "nivel": 0 é o tamanho cheio; cada nível acima é a metade
+  por(camada: number, img: ImageBitmap | HTMLImageElement, nivel = 0): void {
     const gl = this.r.getContext() as WebGL2RenderingContext, st = this.r.state as unknown as { pixelStorei(n: number, v: unknown): void; bindTexture(t: number, x: WebGLTexture): void };
     st.bindTexture(gl.TEXTURE_2D_ARRAY, this.crua);
     st.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); st.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); st.pixelStorei(gl.UNPACK_ALIGNMENT, 4); st.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
-    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, camada, this.lado, this.lado, 1, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, nivel, 0, 0, camada, this.lado >> nivel, this.lado >> nivel, 1, gl.RGBA, gl.UNSIGNED_BYTE, img);
   }
-  fechar(): void { const gl = this.r.getContext() as WebGL2RenderingContext; this.r.state.bindTexture(gl.TEXTURE_2D_ARRAY, this.crua); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
+  // faz os tamanhos menores a partir do mais nítido que chegou, e a placa só usa daí para baixo
+  fechar(nivel = 0): void { const gl = this.r.getContext() as WebGL2RenderingContext; this.r.state.bindTexture(gl.TEXTURE_2D_ARRAY, this.crua); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_BASE_LEVEL, nivel); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
 }
 
 const preta = (): THREE.DataTexture => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; };
@@ -65,13 +67,14 @@ class Revelador {
   });
   private quad = new FullScreenQuad(this.mat);
   constructor(private r: THREE.WebGLRenderer) {}
-  async abrir(p: ReturnType<typeof abrirPacote<{ k: number; max: Record<string, number> }>>, nome: string, canais: number, lado: number): Promise<THREE.Texture> {
+  async abrir(p: ReturnType<typeof abrirPacote<{ k: number; max: Record<string, number> }>>, nome: string, canais: number, lado: number, descansar?: () => Promise<void>): Promise<THREE.WebGLRenderTarget> {
     const imgs = await Promise.all([0, 1, 2].map(async (c) => { const b = c < canais ? p.pega(`${nome}_${c}`) : null; return b ? pinta(b) : null; }));
     const L = p.indice.max[nome] ?? 1024, alvoL = Math.min(L, lado);
     const texs = imgs.map((i) => {
       if (!i) return preta();
       const t = new THREE.Texture(i); t.flipY = false; t.generateMipmaps = alvoL < L; t.minFilter = alvoL < L ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.needsUpdate = true; return t;
     });
+    if (descansar) for (const t of texs) { this.r.initTexture(t); await descansar(); } // jogando: uma imagem por vez
     // a imagem começa em cima e o v da casa cresce para baixo: nada precisa virar
     const u = this.mat.uniforms;
     texs.forEach((t, i) => { u[`t${i}`].value = t; });
@@ -80,7 +83,7 @@ class Revelador {
     const antes = this.r.getRenderTarget();
     this.r.setRenderTarget(alvo); this.quad.render(this.r); this.r.setRenderTarget(antes);
     texs.forEach((t) => t.dispose()); imgs.forEach((i) => i && 'close' in i && i.close());
-    return alvo.texture;
+    return alvo;
   }
 }
 
@@ -93,7 +96,7 @@ export class Cenario {
   readonly moveis = new Map<string, THREE.Group>();
   readonly sondas = new Sondas();
   readonly raiz = new THREE.Group();
-  indice: { quarto?: Malhas; casa?: Malhas; fora?: Malhas } = {};
+  readonly indice: Pick<Malhas, 'caixas' | 'arvores'> = {}; // onde se bate no quarto e onde ficam as árvores
   // cor × força de cada fonte de luz, agora (o módulo das luzes escreve aqui)
   readonly fontes: Record<Fonte, THREE.Color>;
   // quem faz sombra: cápsulas em posição do mundo
@@ -103,6 +106,7 @@ export class Cenario {
   readonly comuns: Record<string, THREE.IUniform>;
   private cor: Pilha; private rel: Pilha; private revelador: Revelador;
   private luzes: Record<ZonaLuz, THREE.IUniform[]>;
+  private reveladas = new Map<THREE.IUniform, THREE.WebGLRenderTarget>();
   private porComodo: Record<Comodo, Record<string, THREE.IUniform>>;
   // o que brilha sozinho (lâmpada acesa, fita de led, cúpula), por zona: 10 grupos em rgb
   readonly emite: Record<ZonaLuz, Float32Array> = { quarto: new Float32Array(30), casa: new Float32Array(30), fora: new Float32Array(30), chao: new Float32Array(30) };
@@ -163,6 +167,9 @@ export class Cenario {
     return m;
   }
   private doComodo(c: Comodo): Quarteto { return this.mats[c] ??= { fixo: this.material(this.porComodo[c], { LUZ_PRONTA: '' }, false), alfa: this.material(this.porComodo[c], { LUZ_PRONTA: '' }, true) }; }
+  // peças de mentira, só para a placa montar os shaders da casa antes de as de verdade chegarem (o three.js só
+  // reaproveita o shader se a malha tiver os mesmos dados: posição e normal)
+  amostras(): THREE.Mesh[] { const q = this.doComodo('quarto'), g = new THREE.PlaneGeometry(); return [q.fixo, q.alfa, this.movel.fixo].map((m) => new THREE.Mesh(g, m)); }
   // portas, cadeira, cortinas: sem luz pronta, usam as sondas
   get movel(): Quarteto {
     const base = { ...this.uMovel, ...this.focosTodos, uEmite: { value: new Float32Array(30) } };
@@ -175,25 +182,45 @@ export class Cenario {
   }
 
   // ---------- chegada dos pacotes ----------
-  async texturas(b: ArrayBuffer): Promise<void> {
-    const p = abrirPacote<{ total: number }>(b), nomes = Object.keys(p.indice.arquivos);
-    const imgs = await Promise.all(nomes.map(async (n) => ({ n, i: await pinta(p.pega(n)!, this.cor.lado < 1024 ? this.cor.lado : 0) })));
-    for (const { n, i } of imgs) { (n[0] === 'a' ? this.cor : this.rel).por(+n.slice(1), i); if ('close' in i) i.close(); }
-    this.cor.fechar(); this.rel.fechar();
+  // Primeiro vem um pacote pequeno só do quarto ("lado" no índice), para o jogo abrir depressa: ele entra num dos
+  // tamanhos menores da pilha. O grande vem depois, por cima. Com a pessoa jogando, "descansar" dá uma folga
+  // entre uma imagem e outra; nada muda na tela até a última entrar.
+  async texturas(pacotes: ArrayBuffer[], descansar?: () => Promise<void>): Promise<void> {
+    const L = this.cor.lado, lista = pacotes.map((b) => abrirPacote<{ total: number; lado?: number }>(b)), tem = lista[0].indice.lado ?? L;
+    const nivel = Math.max(0, Math.log2(L / tem)), lado = L >> nivel, corta = lado === (lista[0].indice.lado ?? 1024) ? 0 : lado;
+    const nomes = lista.flatMap((p) => Object.keys(p.indice.arquivos).map((n) => ({ n, p })));
+    const abre = ({ n, p }: (typeof nomes)[number]): Promise<ImageBitmap | HTMLImageElement> => { const i = pinta(p.pega(n)!, corta); i.catch(() => { /* aparece na vez dela */ }); return i; };
+    const vem: Promise<ImageBitmap | HTMLImageElement>[] = [], JUNTAS = descansar ? 4 : nomes.length;
+    for (let k = 0; k < nomes.length; k++) {
+      while (vem.length < Math.min(nomes.length, k + JUNTAS)) vem.push(abre(nomes[vem.length]));
+      const { n } = nomes[k], i = await vem[k];
+      (n[0] === 'a' ? this.cor : this.rel).por(+n.slice(1), i, nivel);
+      if ('close' in i) i.close();
+      if (descansar) await descansar();
+    }
+    this.cor.fechar(nivel); if (descansar) await descansar();
+    this.rel.fechar(nivel);
   }
-  async luz(b: ArrayBuffer, lista: [ZonaLuz, string, number, number][]): Promise<void> { // zona, nome, textura, canais
+  async luz(b: ArrayBuffer, lista: [ZonaLuz, string, number, number][], descansar?: () => Promise<void>): Promise<void> { // zona, nome, textura, canais
     const p = abrirPacote<{ k: number; max: Record<string, number> }>(b);
-    for (const [z, nome, onde, canais] of lista) if (p.indice.arquivos[`${nome}_0`]) this.luzes[z][onde].value = await this.revelador.abrir(p, nome, canais, this.q.luz);
+    for (const [z, nome, onde, canais] of lista) {
+      if (p.indice.arquivos[`${nome}_0`]) {
+        const u = this.luzes[z][onde], nova = await this.revelador.abrir(p, nome, canais, this.q.luz, descansar);
+        this.reveladas.get(u)?.dispose(); // a versão pequena, que abriu o jogo
+        this.reveladas.set(u, nova); u.value = nova.texture;
+      }
+      if (descansar) await descansar();
+    }
   }
   abrirSondas(b: ArrayBuffer): void { this.sondas.abrir(b, Object.fromEntries(COMODOS.map((c) => [c, diretos(c)])) as Record<Comodo, ReturnType<typeof diretos>>); }
 
-  async malhas(b: ArrayBuffer, qual: 'quarto' | 'casa' | 'fora'): Promise<{ mata: Map<string, { ficha: FichaMalha; geo: THREE.BufferGeometry }[]>; chao: THREE.Mesh | null }> {
+  async malhas(b: ArrayBuffer): Promise<{ fixas: THREE.Mesh[]; mata: Map<string, { ficha: FichaMalha; geo: THREE.BufferGeometry }[]>; chao: THREE.Mesh | null }> {
     const { indice, geo } = await abrirMalhas(b);
-    this.indice[qual] = indice;
-    const mata = new Map<string, { ficha: FichaMalha; geo: THREE.BufferGeometry }[]>(); let chao: THREE.Mesh | null = null;
+    this.indice.caixas ??= indice.caixas; this.indice.arvores ??= indice.arvores;
+    const mata = new Map<string, { ficha: FichaMalha; geo: THREE.BufferGeometry }[]>(), fixas: THREE.Mesh[] = []; let chao: THREE.Mesh | null = null;
     for (const f of indice.malhas) {
       const g = geo(f);
-      if (f.tipo === 'fixo') { const m = this.malha(f, g, this.doComodo(f.nome as Comodo)[f.alfa ? 'alfa' : 'fixo']); m.matrixAutoUpdate = false; m.updateMatrix(); this.grupos[f.nome as Comodo].add(m); }
+      if (f.tipo === 'fixo') { const m = this.malha(f, g, this.doComodo(f.nome as Comodo)[f.alfa ? 'alfa' : 'fixo']); m.matrixAutoUpdate = false; m.updateMatrix(); this.grupos[f.nome as Comodo].add(m); fixas.push(m); }
       else if (f.tipo === 'movel') {
         let p = this.moveis.get(f.nome);
         if (!p) { p = new THREE.Group(); p.name = f.nome; p.position.fromArray(f.pivo!); p.rotation.y = f.ry ?? 0; this.moveis.set(f.nome, p); }
@@ -201,7 +228,7 @@ export class Cenario {
       } else if (f.tipo === 'mata') (mata.get(f.nome) ?? mata.set(f.nome, []).get(f.nome)!).push({ ficha: f, geo: g });
       else { const z = this.luzes.chao; chao = this.malha(f, g, this.material({ ...this.porComodo.frente, tLuzA: z[0], tLuzB: z[1], tLuzC: z[2], uEstrada: { value: new Float32Array(18) } }, { LUZ_PRONTA: '', CHAO: '' }, false)); }
     }
-    return { mata, chao };
+    return { fixas, mata, chao };
   }
 
   // árvores e capim: a mesma malha repetida em muitos lugares

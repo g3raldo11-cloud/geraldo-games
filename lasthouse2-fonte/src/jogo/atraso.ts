@@ -92,7 +92,7 @@ export class AtrasoLive {
     // ---------- quem está para chegar ----------
     if (this.valor < -0.6 && calmo) for (const [quem, em] of this.chegando()) {
       const chave = `${quem}${Math.round(em / 5)}`, falta = em - j.t;
-      if (this.previa || falta > -this.valor || falta < 0.4 || this.vistos.has(chave) || !j.p.chegadas.chegou(quem)) continue;
+      if (this.previa || falta > -this.valor || falta < 0.4 || this.vistos.has(chave) || !j.chegou(quem)) continue;
       this.vistos.add(chave);
       this.previa = { quem, t: 0 };
       this.nPrevias++;

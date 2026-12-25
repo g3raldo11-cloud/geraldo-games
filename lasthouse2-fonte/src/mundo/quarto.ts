@@ -45,7 +45,7 @@ export function montarQuarto(cen: Cenario): Quarto {
   const interacoes = new Interacoes(), bloqueadores: THREE.Object3D[] = [], colisores: THREE.Box3[] = [];
   const peca = (n: string): THREE.Group => cen.moveis.get(n) ?? new THREE.Group();
   // móveis: só os altos tampam a vista de quem procura
-  for (const [x0, z0, x1, z1, h, alto] of cen.indice.quarto?.caixas ?? []) colisores.push(new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, alto ? h : Math.min(h, 1.4), z1)));
+  for (const [x0, z0, x1, z1, h, alto] of cen.indice.caixas ?? []) colisores.push(new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x1, alto ? h : Math.min(h, 1.4), z1)));
 
   const tela = new THREE.Mesh(new THREE.PlaneGeometry(TELA.largura, TELA.altura), new THREE.MeshBasicMaterial({ color: 0 }));
   tela.position.set(TELA.x, TELA.centroY, TELA.z);

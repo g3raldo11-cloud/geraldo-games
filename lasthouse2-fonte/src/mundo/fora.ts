@@ -46,7 +46,7 @@ export function montarFora(cen: Cenario, chegou: Mata, nArvores: number): Fora {
       for (const { ficha, geo } of chegou.mata.get(nome) ?? []) cen.grupos[lado].add(cen.repetir(ficha, geo, lado, lugar, giro));
     }
   };
-  const arvores = (cen.indice.fora?.arvores ?? []).slice(0, nArvores);
+  const arvores = (cen.indice.arvores ?? []).slice(0, nArvores);
   for (const v of [0, 1, 2]) plantar(`euc${v}`, arvores.filter((a) => a[4] === v).map(([x, z, s, g]) => ({ x, z, s, g })), 0.0011, 0.1);
   for (const [x, z, , , , raio] of arvores) troncos.push({ x, z, r: raio });
   // o resto fica longe da casa, da estrada e dos troncos

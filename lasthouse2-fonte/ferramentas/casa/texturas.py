@@ -2,7 +2,7 @@
 import os, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from scipy import ndimage as nd
-TEX = os.environ.get('TEX', '/tmp/claude-0/s/794498892558/scratchpad/r2/casa/tex'); ACG = '/tmp/claude-0/s/794498892558/scratchpad/acgdl'; N = 1024
+TEX = os.environ.get('TEX', '/tmp/lho2/r2/casa/tex'); ACG = '/tmp/lho2/acgdl'; N = 1024
 lin = lambda s: np.where(s <= .04045, s / 12.92, ((s + .055) / 1.055) ** 2.4); srgb = lambda l: np.where(l <= .0031308, l * 12.92, 1.055 * np.clip(l, 0, None) ** (1 / 2.4) - .055)
 
 def ruido(n, esc, seed, oit=4):

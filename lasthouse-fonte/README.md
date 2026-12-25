@@ -15,7 +15,7 @@ mundo no chat fala a verdade.
 
 ## Onde jogar
 
-- Site: <https://g3raldo11-cloud.github.io/geraldo-games/lasthouse/>
+- Site: agora tem o jogo refeito, que está em `lasthouse2-fonte`. Esta é a versão anterior; o `npm run build` daqui coloca ela de volta no lugar.
 - No Claude: o artefato "LAST HOUSE ONLINE" (o chat com IA funciona sem configurar nada).
 
 ## Menu

@@ -11,7 +11,9 @@ O chat vê tudo pela webcam e avisa, mas nem todo mundo no chat fala a verdade.
 >
 > Se você estiver passando por um momento difícil, converse com alguém: **CVV, ligue 188** (grátis, 24 horas) ou **cvv.org.br**.
 
-Esta versão **não está no site**: ela vira um arquivo HTML só, que abre com dois cliques e sem internet.
+Joga no navegador, num computador com teclado e mouse: **https://g3raldo11-cloud.github.io/geraldo-games/lasthouse/**
+
+Ela também vira um arquivo HTML só, que abre com dois cliques e sem internet. A versão anterior do jogo está em `lasthouse-fonte`.
 
 ## Controles
 
@@ -57,7 +59,7 @@ Marque **Modo teste** em **Configuração**:
 
 Uma hora do jogo dura 2 minutos de verdade.
 
-## Como rodar e gerar o arquivo
+## Como rodar, publicar e gerar o arquivo
 
 Precisa do Node 20 ou mais novo e do Python 3.
 
@@ -66,6 +68,14 @@ cd lasthouse2-fonte
 npm install
 npm run dev
 ```
+
+A versão do site é a pasta `lasthouse`, na raiz do repositório:
+
+```bash
+SAIDA=../lasthouse npm run build
+```
+
+O arquivo que abre sem internet:
 
 ```bash
 SAIDA=/tmp/lho2 npm run build
@@ -77,6 +87,9 @@ python3 ferramentas/arquivo_unico.py /tmp/lho2 "LAST HOUSE ONLINE.html"
 - **Casa** (`ferramentas/casa`): modelada no Blender. A luz de cada lâmpada, da tela, da lua e do sol é calculada antes
   e guardada em canais separados (`public/assets/casa/luz_*.bin`); o jogo só soma os canais. Por isso não há luz nem
   sombra calculada na hora, e o jogo fica leve. `src/mundo/fontes.ts` diz o que é cada canal.
+- **Abrir depressa**: pela internet o jogo abre com uns 4 MB (o quarto, com imagens pequenas, e o Pablo). As imagens
+  grandes, o resto da casa, o quintal, as vozes e os monstros chegam com o jogo já aberto (`NIVEL` em
+  `src/mundo/recursos.ts`). Quem mexer na casa roda `ferramentas/casa/reparte.py` depois do `empacota.py`.
 - **Monstros** (`ferramentas/escultura`): esculpidos por programa (formas, detalhe, pintura e esqueleto) e montados em GLB.
 - **Imagem**: tudo é visto por uma câmera. Sentado, a tela é a da live; de pé, é a CAM 2, na cabeça do Pablo.
 - **Eventos** em `src/eventos`, noite e finais em `src/jogo`, chat em `src/chat`.

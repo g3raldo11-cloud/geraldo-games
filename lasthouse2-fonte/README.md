@@ -1,4 +1,4 @@
-# LAST HOUSE ONLINE 2
+# LAST HOUSE ONLINE
 
 O LAST HOUSE ONLINE refeito do zero: casa nova, monstros novos, luz nova. Uma live. Uma noite. Das 21:30 às 6:00.
 
@@ -69,7 +69,7 @@ npm run dev
 
 ```bash
 SAIDA=/tmp/lho2 npm run build
-python3 ferramentas/arquivo_unico.py /tmp/lho2 "LAST HOUSE ONLINE 2.html"
+python3 ferramentas/arquivo_unico.py /tmp/lho2 "LAST HOUSE ONLINE.html"
 ```
 
 ## Como foi feito

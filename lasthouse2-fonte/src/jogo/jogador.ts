@@ -10,6 +10,9 @@ export type Modo = 'sentado' | 'pc' | 'em_pe' | 'cinematica';
 const LIMITE_CABECA = 1.25; // quanto a cabeça gira antes de a cadeira girar junto
 const ALTURA_OLHO_EM_PE = 1.6;
 
+// com o Shift apertado o teclado manda "&" no lugar do 7: para os números vale a tecla, não o sinal
+const nomeDaTecla = (e: KeyboardEvent): string => /^Digit\d$/.test(e.code) ? e.code[5] : e.key.toLowerCase();
+
 export class Jogador {
   camera: THREE.PerspectiveCamera;
   modo: Modo = 'sentado';
@@ -59,12 +62,12 @@ export class Jogador {
     document.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-      const k = e.key.toLowerCase();
+      const k = nomeDaTecla(e);
       this.teclas.add(k);
       if (!e.repeat) this.aoTecla?.(k);
       if (['w', 'a', 's', 'd', ' ', 'shift', 'e', 'q', 'f'].includes(k)) e.preventDefault();
     });
-    document.addEventListener('keyup', (e) => this.teclas.delete(e.key.toLowerCase()));
+    document.addEventListener('keyup', (e) => this.teclas.delete(nomeDaTecla(e)));
     window.addEventListener('blur', () => this.teclas.clear());
   }
 

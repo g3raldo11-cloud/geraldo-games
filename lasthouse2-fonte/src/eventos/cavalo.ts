@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import type { Evento, Guardado } from './evento';
 import type { Jogo } from '../jogo/jogo';
+import { MODOS } from '../config';
 import { zonaDe } from '../mundo/casa';
-import { formatarHora } from '../util';
+import { formatarHora, lerp } from '../util';
 import type { Lado } from '../ui/celular';
 
 // CAVALO (uma vez por noite, em hora sorteada). Ele não tem explicação.
 // O Pablo avisa o chat que precisa ir ao banheiro. Ao abrir a tampa da privada, sai a cabeça de um cavalo.
-// Defesa: empurrar de volta, apertando as teclas que aparecem, do ritmo médio ao rápido. Errar é derrota.
+// Defesa: empurrar de volta, apertando as teclas que aparecem. Quantas são e quanto tempo há para cada uma depende
+// do modo do jogo (MODOS, em config.ts). Errar é derrota.
 // Depois o celular não para de tocar até as 6:00 ("CAVALO chamando"), nos piores momentos,
 // e os botões de atender e recusar trocam de lugar. Atender é derrota.
 
 type Fase = 'espera' | 'vontade' | 'indo' | 'tampa' | 'qte' | 'voltando' | 'ligacoes' | 'fim';
 
 const TECLAS = 'asdfghjklzxcvbnmrtyuiop'.split('');
-const TOTAL_QTE = 11;
 const TEMPO_IDA = 70; // segundos até o Pablo ir sozinho (não aguenta mais)
 const TOQUE = 11; // segundos tocando até cair na caixa postal
 
@@ -27,6 +28,7 @@ export class EventoCavalo implements Evento {
   private agenda: { t: number; f: () => void }[] = [];
   private noite = 0;
   // QTE
+  private total = 5;
   private seq: string[] = [];
   private iQte = 0;
   private tTecla = 0;
@@ -61,6 +63,9 @@ export class EventoCavalo implements Evento {
       dica: () => 'Abrir a tampa (clique)', acao: () => this.abrirTampa(),
     });
   }
+
+  // segundos que ainda há para ele ir andando até o banheiro (0 = não está indo)
+  get aCaminho(): number { return this.fase === 'vontade' ? TEMPO_IDA - this.tFase : 0; }
 
   private depois(seg: number, f: () => void): void {
     const n = this.noite;
@@ -139,9 +144,10 @@ export class EventoCavalo implements Evento {
   private comecarQte(): void {
     this.fase = 'qte';
     this.tFase = 0;
+    this.total = MODOS[this.jogo.modo].teclas;
     this.seq = [];
     let ult = '';
-    for (let i = 0; i < TOTAL_QTE; i++) {
+    for (let i = 0; i < this.total; i++) {
       let k = this.jogo.rnd.um(TECLAS);
       while (k === ult) k = this.jogo.rnd.um(TECLAS);
       this.seq.push(k);
@@ -153,9 +159,9 @@ export class EventoCavalo implements Evento {
   }
 
   private novaTecla(): void {
-    // do médio ao rápido
-    const f = this.iQte / (TOTAL_QTE - 1);
-    this.janela = 1.55 - f * 0.95;
+    // o tempo de cada tecla vai do primeiro valor ao último
+    const [de, ate] = MODOS[this.jogo.modo].tempo;
+    this.janela = lerp(de, ate, this.iQte / (this.total - 1));
     this.tTecla = this.janela;
   }
 
@@ -166,7 +172,7 @@ export class EventoCavalo implements Evento {
     cavalo.empurrao = 1;
     audio.tocar('agua', { pos: casa.vaso.boca, volume: 0.6, taxa: 1.1 + Math.random() * 0.3 });
     if (this.iQte % 3 === 0) audio.tocar('relincho', { pos: casa.vaso.boca.clone().setY(0.8), volume: 0.6, taxa: 1.05 + Math.random() * 0.2, filtro: 2400 });
-    if (this.iQte >= TOTAL_QTE) { this.venceu(); return; }
+    if (this.iQte >= this.total) { this.venceu(); return; }
     this.novaTecla();
   }
 
@@ -181,7 +187,7 @@ export class EventoCavalo implements Evento {
       this.jogo.derrotaMonstro({
         titulo: 'CAVALO', alvo: cavalo, taxaGrito: 0.75, somExtra: 'relincho',
         texto: motivo === 'tempo' ? 'Você demorou para apertar a tecla, e ele saiu da privada.' : 'Você apertou a tecla errada, e ele saiu da privada.',
-        dica: 'Aperte exatamente a tecla que aparece, antes do anel fechar. O ritmo acelera no fim.',
+        dica: 'Aperte exatamente a tecla que aparece, antes do anel fechar.' + (this.jogo.modo === 'dificil' ? ` O ritmo acelera no fim. No modo Médio são só ${MODOS.medio.teclas} teclas, com mais tempo.` : ''),
       });
     });
   }
@@ -306,7 +312,8 @@ export class EventoCavalo implements Evento {
       return;
     }
     if (jogador.modo === 'cinematica' || j.minuto >= 6 * 60 + 24 * 60 - 3) return;
-    // o pior momento: logo depois de outro susto começar
+    // o pior momento: logo depois de outro perigo começar (um susto à toa não conta, e o telefone espera ele passar)
+    if (j.ataqueAtivo === 'sustos') return;
     const at = j.ataqueAtivo;
     if (at !== this.ultimoAtaque) {
       this.ultimoAtaque = at;
@@ -362,11 +369,11 @@ export class EventoCavalo implements Evento {
       }
       case 'qte': {
         this.tTecla -= dt;
-        qte.mostrar(this.seq[this.iQte], this.tTecla / this.janela, this.iQte, TOTAL_QTE);
+        qte.mostrar(this.seq[this.iQte], this.tTecla / this.janela, this.iQte, this.total);
         // ele força para subir de novo; cada acerto afunda um pouco
         cavalo.empurrao = Math.max(0, cavalo.empurrao - dt * 3);
-        cavalo.subida = Math.max(0.15, 1 - this.iQte / TOTAL_QTE * 0.8) + Math.sin(this.relogio * 7) * 0.02;
-        cavalo.agitacao = 0.7 + this.iQte / TOTAL_QTE;
+        cavalo.subida = Math.max(0.15, 1 - this.iQte / this.total * 0.8) + Math.sin(this.relogio * 7) * 0.02;
+        cavalo.agitacao = 0.7 + this.iQte / this.total;
         cavalo.encarar(jogador.camera.position);
         const b = casa.vaso.boca;
         jogador.camera.position.set(b.x + Math.sin(this.relogio * 40) * 0.004, 1.42, b.z + 0.55);
@@ -436,7 +443,7 @@ export class EventoCavalo implements Evento {
   estado(): string {
     const nomes: Record<Fase, string> = {
       espera: `vem às ${formatarHora(this.hora)}`, vontade: `banheiro ${Math.round(this.tFase)}/${TEMPO_IDA}s`, indo: 'indo sozinho', tampa: 'abrindo a tampa',
-      qte: `QTE ${this.iQte}/${TOTAL_QTE} (${this.seq[this.iQte] ?? ''})`, voltando: 'voltou para o vaso',
+      qte: `QTE ${this.iQte}/${this.total} (${this.seq[this.iQte] ?? ''}, ${this.janela.toFixed(2)}s)`, voltando: 'voltou para o vaso',
       ligacoes: this.tocando ? `TOCANDO ${this.tToque.toFixed(0)}s (atender: ${this.jogo.p.celular.ladoAtender})` : `ligações ${this.ligacoes}, próxima em ${Math.max(0, this.proxLigacao - this.jogo.t).toFixed(0)}s`,
       fim: 'fim',
     };

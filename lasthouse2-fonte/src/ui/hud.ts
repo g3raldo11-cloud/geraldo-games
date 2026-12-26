@@ -30,6 +30,9 @@ export class Hud {
   // sentado, no PC ou de pé: cada um põe os textos num canto que não tampa nada
   modo(m: string): void { this.raiz.dataset.modo = m; }
 
+  // na hora do susto somem os textos todos: só fica o que está na frente dos olhos
+  limparTela(v: boolean): void { this.raiz.classList.toggle('so-susto', v); }
+
   esconderMira(v: boolean): void { this.mira.classList.toggle('oculta', v); }
 
   legenda(quem: string, texto: string, duracao: number, classe = ''): void {

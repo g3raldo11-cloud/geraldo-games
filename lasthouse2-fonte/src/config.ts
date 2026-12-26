@@ -14,7 +14,18 @@ export interface Opcoes {
   sensibilidade: number;
   modoTeste: boolean;
   chatNaTela: boolean;
+  modo: ModoJogo;
 }
+
+// Modo do jogo, escolhido depois de "Novo jogo". No susto do banheiro muda quantas teclas são e quantos segundos há
+// para cada uma (da primeira à última). No fácil o Bennet também demora mais entre as visitas e puxa mais fraco.
+export type ModoJogo = 'facil' | 'medio' | 'dificil';
+export const MODOS: Record<ModoJogo, { nome: string; teclas: number; tempo: [number, number]; folga: number; puxao: number }> = {
+  facil: { nome: 'Fácil', teclas: 3, tempo: [3.4, 3.0], folga: 1.25, puxao: 0.75 },
+  medio: { nome: 'Médio', teclas: 5, tempo: [2.4, 1.8], folga: 1, puxao: 1 },
+  dificil: { nome: 'Difícil', teclas: 11, tempo: [1.55, 0.6], folga: 1, puxao: 1 },
+};
+export const modoValido = (m: unknown): ModoJogo => (m === 'facil' || m === 'dificil' ? m : 'medio');
 
 // Endereço de um arquivo de public/assets. A marca (feita no vite.config.ts) muda quando algum deles muda: assim
 // o navegador de quem já jogou não mistura arquivos de duas versões.
@@ -92,10 +103,10 @@ export function rebaixarAutomatica(atual: Qualidade): void {
 const CHAVE = 'lho2_opcoes';
 
 export function carregarOpcoes(): Opcoes {
-  const padrao: Opcoes = { qualidade: 'auto', reduzirFlashes: false, legendas: true, volume: 0.8, sensibilidade: 1, modoTeste: false, chatNaTela: true };
+  const padrao: Opcoes = { qualidade: 'auto', reduzirFlashes: false, legendas: true, volume: 0.8, sensibilidade: 1, modoTeste: false, chatNaTela: true, modo: 'medio' };
   try {
-    const s = localStorage.getItem(CHAVE);
-    if (s) return { ...padrao, ...JSON.parse(s) };
+    const s = JSON.parse(localStorage.getItem(CHAVE) ?? 'null') as Partial<Opcoes> | null;
+    if (s) return { ...padrao, ...s, modo: modoValido(s.modo) };
   } catch { /* sem localStorage */ }
   return padrao;
 }

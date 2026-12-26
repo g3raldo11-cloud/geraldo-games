@@ -26,6 +26,9 @@ export class Luzes {
   led = 0.34; // força da fita de led
   perigo = 0; // 0..1: a fita puxa para o vermelho e treme
   exposicao = 1.6;
+  // queda de luz (sustos): 1 = normal, 0 = tudo apagado. As lâmpadas, a TV e a câmera dele de um lado, a tela do PC do outro
+  apagao = 1;
+  apagaoTela = 1;
   private soltas: Solta[] = [];
   private donos: (Solta | null)[] = [null, null];
   private fator = [0, 0];
@@ -60,7 +63,7 @@ export class Luzes {
   atualizar(dt: number, tempo: number, reduzirFlashes: boolean): void {
     const F = this.cen.fontes, a = this.amanhecer, casa = this.casa;
     this.cen.comuns.uTempo.value = tempo;
-    const lum = Math.max(0.05, this.brilhoMonitor) * (1 - a * 0.6);
+    const lum = Math.max(0.05, this.brilhoMonitor) * (1 - a * 0.6) * this.apagaoTela;
     F.monitor.copy(this.corMonitor).multiplyScalar(3 * lum);
     // abajur (com tremida quando algo está errado)
     let ab = this.abajurLigado ? 1 : 0;
@@ -69,13 +72,13 @@ export class Luzes {
       const n = Math.sin(tempo * 47) * Math.sin(tempo * 13.3) * Math.sin(tempo * 5.1);
       ab *= reduzirFlashes ? 0.75 + 0.15 * n : n > 0.1 ? 1 : 0.15;
     }
-    F.abajur.copy(COR.abajur).multiplyScalar(0.8 * ab);
+    F.abajur.copy(COR.abajur).multiplyScalar(0.8 * ab * this.apagao);
     const treme = this.perigo > 0.02 ? 1 - this.perigo * (reduzirFlashes ? 0.15 : 0.55) * Math.max(0, Math.sin(tempo * 31) * Math.sin(tempo * 7.7)) : 1;
-    const led = this.led * treme * (1 - a * 0.75);
+    const led = this.led * treme * (1 - a * 0.75) * this.apagao;
     F.ledA.copy(COR.ledA).lerp(COR.perigo, this.perigo).multiplyScalar(led);
     F.ledB.copy(COR.ledB).lerp(COR.perigo, this.perigo * 0.8).multiplyScalar(led);
-    for (const l of casa.luzes) F[l.nome].copy(COR[l.nome]).multiplyScalar(0.8 * l.f);
-    F.tv.copy(casa.tv.cor).multiplyScalar(casa.tv.f);
+    for (const l of casa.luzes) F[l.nome].copy(COR[l.nome]).multiplyScalar(0.8 * l.f * this.apagao);
+    F.tv.copy(casa.tv.cor).multiplyScalar(casa.tv.f * this.apagao);
     F.varanda.copy(COR.varanda).multiplyScalar(casa.varandaForca);
     // a lua se apaga e o sol nasce
     F.lua.copy(COR.lua).multiplyScalar(Math.max(0, 1 - a / 0.4));

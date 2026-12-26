@@ -1,3 +1,4 @@
+import type { ModoJogo } from '../config';
 import type { Guardado } from '../eventos/evento';
 import type { Historia } from './jogo';
 
@@ -5,6 +6,7 @@ import type { Historia } from './jogo';
 
 export interface Salvo {
   semente: number;
+  modo?: ModoJogo; // as noites guardadas antes de existir modo não têm
   minuto: number;
   t: number;
   doses: number;

@@ -47,6 +47,9 @@ export class AtrasoLive {
 
   private uma(id: string, sim: boolean, f: () => void): void { if (sim && !this.feitos.has(id)) { this.feitos.add(id); f(); } }
 
+  // a imagem da live está mostrando o que ainda vai acontecer, ou a cadeira vazia?
+  get mostrando(): boolean { return this.previa !== null || this.vazia >= 0; }
+
   // no começo do quadro: quem só existe na imagem da live sai do quarto antes de o jogo mexer nele
   esconder(): void {
     if (!this.corpo) return;

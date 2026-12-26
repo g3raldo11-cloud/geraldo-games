@@ -134,7 +134,7 @@ let menuAberto: Menu | null = null;
 async function principal(): Promise<void> {
   const opcoes = carregarOpcoes();
   if (el<HTMLInputElement>('op-flash').checked) opcoes.reduzirFlashes = true; // marcou antes de o jogo chegar
-  const menu = new Menu(opcoes.reduzirFlashes);
+  const menu = new Menu(opcoes.reduzirFlashes, opcoes.modo);
   menuAberto = menu;
   preencherFormulario(opcoes);
   const auto = opcoes.qualidade === 'auto';
@@ -285,6 +285,7 @@ async function principal(): Promise<void> {
   let abrirPorta: () => void = () => { /* trocada na linha de baixo */ };
   const chegadas = new Chegadas(new Promise<void>((r) => { abrirPorta = r; }));
   const jogo = new Jogo({ chegadas, rend, cena, quarto, luzes, fora, poeira, jogador, pablo, bennet, chat, pc, webcam, audio, hud, chatHud, voz, opcoes, casa, mundo, nav, neex, geraldo, stef, lanterna, visao, cavalo, celular, qte, robloxo, dollzita, clipe, explosao, vultos, patinho });
+  jogo.modo = opcoes.modo;
   voz.aoFinal = (t) => { if (jogo.rodando && jogo.fim === 'nao') chat.jogadorEscreveu(t, true); };
   voz.aoMudar = () => { if (voz.estado === 'ouvindo') querMic = true; atualizarMic(); };
   let jogando = false;
@@ -309,7 +310,7 @@ async function principal(): Promise<void> {
     webcam.render(rend.renderer, cena, dt, filmar ? 'ja' : ritmo(onde));
     visao.enquadrar(jogador.camera);
     // a tela do PC não muda de brilho quando o olho se acostuma com o escuro
-    if (!pc.desligado) pc.uniforms.brilho.value = BRILHO_TELA / luzes.exposicao; // explodiu: a tela apaga e fica apagada
+    if (!pc.desligado) pc.uniforms.brilho.value = (BRILHO_TELA * luzes.apagaoTela) / luzes.exposicao; // explodiu: a tela apaga e fica apagada
     rend.renderer.toneMappingExposure = luzes.exposicao;
     rend.render(jogador.camera, tempo);
     cena.matrixWorldAutoUpdate = true;
@@ -432,7 +433,8 @@ async function principal(): Promise<void> {
     if (querMic && voz.estado === 'parado') voz.ligar();
     if (continuar) jogo.continuarNoite(); else jogo.iniciarNoite();
   };
-  menu.aoJogar = (continuar) => void comecar(continuar);
+  // "Recomeçar" e "Jogar de novo" ficam no modo da noite que acabou
+  menu.aoJogar = (continuar, modo) => { if (modo) jogo.modo = opcoes.modo = modo; void comecar(continuar); };
   el('btn-recomecar').addEventListener('click', () => void comecar(false));
   el('btn-de-novo').addEventListener('click', () => void comecar(false));
   el('btn-reiniciar').addEventListener('click', () => void comecar(false));

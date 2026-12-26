@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { INICIO_MIN, FIM_MIN, BENNET_INICIO_MIN, SEG_POR_MIN, TELA, JANELA, SALA, MESA_X, CADEIRA_POS, type Opcoes } from '../config';
+import { INICIO_MIN, FIM_MIN, BENNET_INICIO_MIN, SEG_POR_MIN, TELA, JANELA, SALA, MESA_X, CADEIRA_POS, MODOS, modoValido, type ModoJogo, type Opcoes } from '../config';
 import type { Renderizador } from '../render/renderizador';
 import type { Quarto } from '../mundo/quarto';
 import { animarQuarto } from '../mundo/quarto';
@@ -43,6 +43,7 @@ import type { ExplosaoPC } from '../mundo/explosao';
 import type { Robloxo } from '../pc/robloxo';
 import type { DollzitaCabeca } from '../monstros/dollzita';
 import { EventoStef } from '../eventos/stef';
+import { EventoSustos } from '../eventos/sustos';
 import { painel, el } from '../ui/hud';
 import { alvo } from '../mundo/alvos';
 import { CenaFinal } from './finais';
@@ -170,8 +171,9 @@ export class Jogo {
   velocidade = 1;
   rodando = false;
   fim: 'nao' | 'derrota' | 'amanheceu' | 'secreto' = 'nao';
+  modo: ModoJogo = 'medio';
   private r = new Aleatorio(1);
-  private semente = 1;
+  semente = 1;
   private esperaFim = 0; // segundos parado em 5:59 esperando arquivos
   private salvarHora = 0; // hora cheia esperando um momento calmo para ser guardada
   // remédio
@@ -203,7 +205,7 @@ export class Jogo {
   private dirSusto = new THREE.Vector3();
   private camQuat = new THREE.Quaternion();
   // luz do bote: vem de baixo, perto da câmera, para o rosto e a boca do monstro aparecerem no escuro
-  private luzSusto = new THREE.PointLight(0xe8ecff, 0, 1.8, 2);
+  readonly luzSusto = new THREE.PointLight(0xe8ecff, 0, 1.8, 2);
   // falas
   private falando: Som | null = null;
   private filaFalas: { id: string; prio: boolean }[] = [];
@@ -235,6 +237,8 @@ export class Jogo {
   // casa, floresta e os outros monstros
   historia: Historia = historiaNova();
   eventos: Evento[] = [];
+  readonly cavalo: EventoCavalo;
+  readonly sustos: EventoSustos;
   // cena em andamento que não deixa entrar no PC (a Stef saindo da tela)
   pcBloqueado = false;
   neblinaAlvo = 0.05;
@@ -302,7 +306,9 @@ export class Jogo {
     // o Cavalo vem primeiro: no QTE e com o celular tocando, as teclas são dele
     this.final = new CenaFinal(this);
     this.live = new AtrasoLive(this);
-    this.eventos = [new EventoCavalo(this), new EventoDollzita(this), new EventoRipDuck(this), new EventoNeex(this), new EventoGeraldo(this), new EventoStef(this)];
+    this.cavalo = new EventoCavalo(this);
+    this.sustos = new EventoSustos(this);
+    this.eventos = [this.cavalo, new EventoDollzita(this), new EventoRipDuck(this), new EventoNeex(this), new EventoGeraldo(this), new EventoStef(this), this.sustos];
     pc.aoAbrir = (oque) => this.abriuNoPC(oque);
     p.chat.contexto = () => ({ hora: formatarHora(this.minuto), evento: this.descreverEvento(), stef: p.chat.stefAtiva, aliado: p.chat.aliadoRipDuck });
     p.chat.aoCair = () => this.liveCaiu();
@@ -457,6 +463,7 @@ export class Jogo {
     this.visitas = s.visitas;
     this.aguentou = s.aguentou;
     this.historia = { ...historiaNova(), ...s.historia };
+    this.modo = modoValido(s.modo);
     this.proxVisita = Math.max(s.proxVisita, s.t + 12);
     this.avisouRemedio = true;
     this.avisouDefesa = true;
@@ -477,7 +484,7 @@ export class Jogo {
       if (!g) return;
       eventos[ev.nome] = g;
     }
-    guardarSalvo({ semente: this.semente, minuto: this.salvarHora * 60, t: this.t, doses: this.doses, visitas: this.visitas, aguentou: this.aguentou, historia: this.historia, proxVisita: this.proxVisita, eventos });
+    guardarSalvo({ semente: this.semente, modo: this.modo, minuto: this.salvarHora * 60, t: this.t, doses: this.doses, visitas: this.visitas, aguentou: this.aguentou, historia: this.historia, proxVisita: this.proxVisita, eventos });
     this.salvarHora = 0;
     this.p.hud.salvou();
   }
@@ -538,7 +545,7 @@ export class Jogo {
     }
     if (!opcoes.modoTeste || this.fim !== 'nao') return;
     const shift = jogador.tecla('shift');
-    const porTecla: Record<string, string> = { '2': 'neex', '3': 'geraldo', '4': 'stef', '5': 'cavalo', '6': 'dollzita', '7': 'ripduck' };
+    const porTecla: Record<string, string> = { '2': 'neex', '3': 'geraldo', '4': 'stef', '5': 'cavalo', '6': 'dollzita', '7': 'ripduck', '9': 'sustos' };
     const quem = k === '1' ? 'bennet' : porTecla[k];
     if (quem && !this.chegou(quem)) hud.aviso(`Modo teste: ${quem} ainda está chegando`, 1.5);
     else if (k === '1') this.chamarBennet();
@@ -714,7 +721,7 @@ export class Jogo {
 
   private agendarProxima(minimo = 25): void {
     const pr = this.progresso();
-    let intervalo = lerp(100, 46, pr) * this.r.entre(0.8, 1.2);
+    let intervalo = lerp(100, 46, pr) * this.r.entre(0.8, 1.2) * MODOS[this.modo].folga;
     if (this.medicado()) intervalo *= 1.25; // o remédio deixa ele mais fraco
     this.proxVisita = this.t + Math.max(minimo, intervalo);
   }
@@ -865,12 +872,12 @@ export class Jogo {
     this.agendarProxima(28);
   }
 
-  private comecarCoracao(): void {
+  comecarCoracao(): void {
     if (this.coracao) return;
     this.coracao = this.p.audio.tocar('coracao', { loop: true, volume: 0.5, bus: 'efeitos', taxa: 1.15 });
   }
 
-  private pararCoracao(): void { this.coracao?.parar(1.5); this.coracao = null; }
+  pararCoracao(): void { this.coracao?.parar(1.5); this.coracao = null; }
 
   private atualizarBennet(dt: number): void {
     const { bennet, jogador, chat, hud, pc, luzes, rend, opcoes } = this.p;
@@ -943,7 +950,7 @@ export class Jogo {
         jogador.cadeiraYaw = Math.PI;
       } else {
         // ele puxa de volta
-        const forca = lerp(0.22, 0.42, this.progresso());
+        const forca = lerp(0.22, 0.42, this.progresso()) * MODOS[this.modo].puxao;
         const d = anguloDif(jogador.cadeiraYaw, Math.PI);
         if (Math.abs(d) > 0.02) jogador.cadeiraYaw += Math.sign(d) * Math.min(Math.abs(d), forca * dt);
         if (Math.abs(anguloDif(jogador.cadeiraYaw, 0)) < 0.3) { this.comecarAtras(); return; }
@@ -1144,7 +1151,7 @@ export class Jogo {
   }
 
   estatisticas(): string {
-    return `Chegou até: <b>${formatarHora(this.minuto)}</b><br>Visitas do Bennet que você aguentou: <b>${this.aguentou}</b> de ${this.visitas}<br>Remédio tomado: <b>${this.doses}</b> ${this.doses === 1 ? 'vez' : 'vezes'}`;
+    return `Modo: <b>${MODOS[this.modo].nome}</b><br>Chegou até: <b>${formatarHora(this.minuto)}</b><br>Visitas do Bennet que você aguentou: <b>${this.aguentou}</b> de ${this.visitas}<br>Sustos à toa: <b>${this.sustos.levados}</b><br>Remédio tomado: <b>${this.doses}</b> ${this.doses === 1 ? 'vez' : 'vezes'}`;
   }
 
   // ---------- final secreto: o PC explodiu e a live caiu ----------
@@ -1308,7 +1315,7 @@ export class Jogo {
       this.modoAntes = jogador.modo;
       hud.modo(jogador.modo);
     }
-    P.lanterna.intensity = amortecer(P.lanterna.intensity, this.fim !== 'nao' ? 0 : jogador.lanterna ? 14 : jogador.modo === 'em_pe' ? 0.45 : 0, 18, dt);
+    P.lanterna.intensity = amortecer(P.lanterna.intensity, this.fim !== 'nao' ? 0 : (jogador.lanterna ? 14 : jogador.modo === 'em_pe' ? 0.45 : 0) * luzes.apagao, luzes.apagao < 1 ? 40 : 18, dt);
     P.neex.atualizar(dt, this.tempoTotal);
     P.geraldo.atualizar(dt, this.tempoTotal);
     P.stef.atualizar(dt, this.tempoTotal, jogador.camera);
@@ -1350,7 +1357,7 @@ export class Jogo {
     hud.atualizar(dt);
     P.chatHud.atualizar(dt, this.rodando && this.fim === 'nao' && jogador.modo !== 'pc', chat.espectadores, pc.aoVivo);
     if (opcoes.modoTeste) {
-      hud.teste(`${formatarHora(this.minuto)}  relógio ${this.velocidade}×  ataque: ${this.ataqueAtivo ?? '-'}\nBennet: ${bennet.fase}${bennet.fase === 'ausente' ? `  próxima em ${Math.max(0, Math.round(this.proxVisita - this.t))} s` : ''}\n${this.eventos.map((e) => e.estado()).join('\n')}\nremédio: ${this.medicado() ? 'ativo' : 'não'}  modo: ${jogador.modo}  lugar: ${zonaJog}\n1 Bennet · 2-7 outros (shift = perigo) · 8 fim (shift = verdadeiro) · T +30min · 0 rápido`);
+      hud.teste(`${formatarHora(this.minuto)}  modo ${MODOS[this.modo].nome}  relógio ${this.velocidade}×  ataque: ${this.ataqueAtivo ?? '-'}\nBennet: ${bennet.fase}${bennet.fase === 'ausente' ? `  próxima em ${Math.max(0, Math.round(this.proxVisita - this.t))} s` : ''}\n${this.eventos.map((e) => e.estado()).join('\n')}\nremédio: ${this.medicado() ? 'ativo' : 'não'}  modo: ${jogador.modo}  lugar: ${zonaJog}\n1 Bennet · 2-7 outros (shift = perigo) · 9 susto (shift = na cara) · 8 fim (shift = verdadeiro) · T +30min · 0 rápido`);
     } else hud.teste(null);
     void CADEIRA_POS;
   }

@@ -8,7 +8,7 @@ import { formatarHora } from '../util';
 // RIP DUCK (secreto): mora no CLIPES DA LIVE, a rede social do PC. Quem manda mensagem para o
 // ripduck_clips recebe "quer um clipe seu, b3nny?". SIM: "vou mandar a qualquer hora", e uma
 // hora de jogo depois chega a notificação. O clipe toca em tela cheia por 1 minuto, com o som
-// estourado (distorção com limitador, nunca volume alto). No fim ele pergunta "gostou?":
+// estourado e no volume máximo (sem limitador). No fim ele pergunta "gostou?":
 // SIM, vira aliado e avisa os perigos no chat. NÃO: 😡, o Pablo se afasta da mesa e o PC explode.
 
 type Fase = 'nada' | 'perguntou' | 'esperando' | 'notificou' | 'video' | 'gostou' | 'aliado' | 'explodindo' | 'fim';

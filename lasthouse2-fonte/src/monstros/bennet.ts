@@ -45,6 +45,16 @@ const POSE_CANTO: Pose = [
   ...curvas([[1, 0.04], [1, 0.1], [1, 0.18], [1, 0.3], [1, 0.42], [1, 0.75], [1, 0.9], [1, 1]]),
 ];
 
+// agachado e curvado, os braços soltos: quem está sentado dá de cara com o rosto dele, e não com o peito
+const POSE_AGACHADO: Pose = [
+  ...espelhar([
+    ['upperleg01.L', 0.3, -0.66, 0.7], ['upperleg02.L', 0.3, -0.66, 0.7], ['lowerleg01.L', 0.06, -0.78, -0.6], ['lowerleg02.L', 0.06, -0.78, -0.6],
+    ['foot.L', 0.12, -0.4, 1],
+  ]),
+  ...BRACOS_CAIDOS,
+  ...curvas([[1, 0.45], [1, 0.55], [1, 0.7], [1, 0.85], [1, 0.95], [0.5, 1], [0.3, 1], [0.2, 1]]),
+];
+
 const POSE_JANELA: Pose = [
   ...espelhar([
     ['upperleg01.L', 0.1, -1, 0.18], ['upperleg02.L', 0.1, -1, 0.18], ['lowerleg01.L', 0.04, -1, -0.12], ['lowerleg02.L', 0.04, -1, -0.12],
@@ -123,6 +133,8 @@ export class Bennet {
   ancora: THREE.Vector3 | null = null;
   pesoAncora = 1;
   agito = 0; // tremedeira violenta da cabeça (jumpscare)
+  // susto com o jogador ainda no controle: a cara fica colada na câmera, a tantos metros, para onde ela for
+  colado: { camera: THREE.Camera; dist: number } | null = null;
   // luz fraca e fria na frente dele (o reflexo do monitor no quarto): deixa ver a silhueta e o sorriso
   luz = new THREE.PointLight(0x9aa8c8, 0, 2.4, 2);
   private luzAlvo = 0;
@@ -142,10 +154,12 @@ export class Bennet {
     return alvo;
   }
 
+  // some da vista, sem mexer no resto (as aparições que piscam)
+  apagar(): void { this.h.raiz.visible = false; this.luz.intensity = 0; this.colado = null; }
+
   sumir(): void {
-    this.h.raiz.visible = false;
+    this.apagar();
     this.luzAlvo = 0;
-    this.luz.intensity = 0;
     this.fase = 'ausente';
     this.tFase = 0;
     this.respiracao?.parar(0.8);
@@ -163,8 +177,19 @@ export class Bennet {
     this.ancora = null;
     this.pesoAncora = 1;
     this.agito = 0;
+    this.colado = null;
     this.h.raiz.visible = true;
   }
+
+  // de pé em qualquer lugar da casa, virado para "para" (e agachado, se for alguém sentado)
+  mostrarEm(x: number, z: number, para: THREE.Vector3): void {
+    this.base.set(x, 0, z);
+    this.rumo = Math.atan2(para.x - x, para.z - z);
+    this.mostrar(para.y < 1.3 ? POSE_AGACHADO : POSE_CANTO, 0.5, 0.9);
+  }
+
+  // a luz do rosto já no ponto (ela costuma subir devagar)
+  acender(): void { this.luz.intensity = this.luzAlvo; }
 
   mostrarJanela(): void {
     this.tipo = 'janela';
@@ -243,6 +268,8 @@ export class Bennet {
 
   // ---------- pose a cada quadro ----------
   atualizar(dt: number, tempo: number): void {
+    const cola = this.colado;
+    if (cola) { this.mostrarSusto(cola.camera, cola.dist); this.olharPara(cola.camera.position); this.colado = cola; }
     if (!this.h.raiz.visible) return;
     this.tFase += dt;
     const h = this.h;

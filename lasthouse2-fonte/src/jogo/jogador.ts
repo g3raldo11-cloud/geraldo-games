@@ -35,6 +35,7 @@ export class Jogador {
   bloqueado = false; // pausa/telas
   respiracao = 0;
   tremor = 0;
+  abalo = 0; // o corpo inteiro treme do susto, em qualquer modo
   inclinarPC = 0;
   aoClicar: (() => void) | null = null;
   aoBotaoDireito: (() => void) | null = null;
@@ -265,6 +266,12 @@ export class Jogador {
     } else {
       cam.position.copy(alvoPos);
       cam.quaternion.copy(alvoQuat);
+    }
+    if (this.abalo > 0.001) {
+      const a = 0.012 * this.abalo;
+      cam.position.x += (Math.random() - 0.5) * a;
+      cam.position.y += (Math.random() - 0.5) * a;
+      cam.rotateZ((Math.random() - 0.5) * 0.02 * this.abalo);
     }
     void tempo;
   }

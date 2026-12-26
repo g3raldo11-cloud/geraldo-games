@@ -16,9 +16,11 @@ addEventListener('error', function (e) {
   else if (n === 1 && /^http/.test(location.protocol)) { var u = new URL(location.href); u.searchParams.set('v', Date.now()); location.replace(u.href); }
   else addEventListener('load', function () { document.getElementById('carregando-texto').textContent = 'Não deu para baixar o jogo. Confira a internet e aperte F5.'; });
 }, true);
+// "Novo jogo" troca a lista do menu pelos modos do jogo, mesmo antes de o jogo chegar
+function verModos(v) { document.getElementById('menu-itens').classList.toggle('escondido', v); document.getElementById('menu-modos').classList.toggle('escondido', !v); }
 </script>
-  <script type="module" crossorigin src="./assets/index-CVKj4RKS.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-XVTHwOgL.css">
+  <script type="module" crossorigin src="./assets/index-CtfYlu6t.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-97HFIsCB.css">
   <link rel="preload" as="fetch" crossorigin="anonymous" fetchpriority="low" href="./assets/personagens/pablo.glb?v=7b199f55">
 </head>
 <body>
@@ -63,15 +65,22 @@ addEventListener('error', function (e) {
   <div class="menu-lado">
     <h1 class="menu-titulo">Last<br>House<br>Online</h1>
     <nav class="menu-itens" id="menu-itens">
-      <button type="button" id="mi-novo" class="aqui" onclick="this.dataset.quero='1'">Novo jogo <small id="mi-novo-carga"></small></button>
+      <button type="button" id="mi-novo" class="aqui" onclick="verModos(true)">Novo jogo</button>
       <button type="button" id="mi-continuar" disabled>Continuar <small id="mi-hora"></small></button>
       <button type="button" id="mi-config">Configuração</button>
       <button type="button" id="mi-manual">Manual</button>
     </nav>
+    <nav class="menu-itens escondido" id="menu-modos" aria-labelledby="mm-titulo">
+      <p class="mm-titulo" id="mm-titulo">Modo do jogo</p>
+      <button type="button" data-modo="facil" onclick="this.dataset.quero='1'">Fácil <small></small></button>
+      <button type="button" data-modo="medio" onclick="this.dataset.quero='1'">Médio <small></small></button>
+      <button type="button" data-modo="dificil" onclick="this.dataset.quero='1'">Difícil <small></small></button>
+      <button type="button" id="mm-voltar" onclick="verModos(false)">Voltar</button>
+    </nav>
     <div class="menu-carga" id="menu-carga" role="status"><span id="carregando-texto">carregando...</span><i><b id="carregando-barra"></b></i></div>
   </div>
   <button type="button" id="menu-comecar" class="menu-comecar escondido">Pronto!<b>Clique para começar</b></button>
-  <div class="menu-versao">v 1.4</div>
+  <div class="menu-versao">v 1.5</div>
   <div class="menu-canto">©2026 geraldo-games · <a href="#" id="link-creditos">créditos</a></div>
 </div>
 
@@ -80,7 +89,7 @@ addEventListener('error', function (e) {
     <h2>AVISO</h2>
     <p>Este jogo tem <b>sustos repentinos</b>, <b>luzes piscando</b> e <b>sons altos e distorcidos</b>, e fala de <b>saúde mental</b> (alucinações, tratamento com psicóloga e remédio).</p>
     <p>No jogo, o tratamento <b>ajuda</b> o Pablo. Se você estiver passando por um momento difícil, converse com alguém: <b>CVV, ligue 188</b> (grátis, 24 horas) ou <b>cvv.org.br</b>.</p>
-    <p>Use fone de ouvido. O som tem limitador para não machucar o ouvido.</p>
+    <p>Use fone de ouvido, mas comece com o volume do computador <b>baixo</b>: uma parte da noite tem música <b>muito alta</b>, sem limitador.</p>
     <label class="ai-flash"><input type="checkbox" id="op-flash" autocomplete="off"> Reduzir flashes e luzes piscando</label>
     <button type="button" id="btn-entendi" onclick="document.getElementById('aviso-inicial').classList.add('escondido')">Entendi</button>
   </div>
@@ -110,7 +119,7 @@ addEventListener('error', function (e) {
     </div>
     <div id="teste-ajuda" class="mf-nota escondido">
       Teclas do modo teste: <b>1</b> Bennet, <b>2</b> Neex, <b>3</b> Geraldo, <b>4</b> Stef, <b>5</b> Cavalo, <b>6</b> Dollzita, <b>7</b> Rip Duck
-      (<b>Shift</b> + número pula para o perigo). <b>8</b> vai para as 6:00 (<b>Shift+8</b>: final verdadeiro). <b>T</b> adianta 30 min. <b>0</b> relógio 10 vezes mais rápido.
+      (<b>Shift</b> + número pula para o perigo), <b>9</b> aparição que só assusta (<b>Shift+9</b>: na cara). <b>8</b> vai para as 6:00 (<b>Shift+8</b>: final verdadeiro). <b>T</b> adianta 30 min. <b>0</b> relógio 10 vezes mais rápido.
     </div>
     <button type="button" class="mf-voltar" id="btn-fechar-config">Voltar</button>
   </div>
@@ -142,7 +151,10 @@ addEventListener('error', function (e) {
       <li><b>Se baterem na porta:</b> ouça o jeito da batida antes de abrir.</li>
       <li><b>Se ouvir alguém respirando pela casa:</b> siga o som e ache a pessoa antes do tempo acabar.</li>
       <li><b>Se o celular tocar:</b> recuse. Olhe a cor do botão, porque eles trocam de lugar.</li>
+      <li><b>Nem todo susto mata.</b> Às vezes ele só aparece piscando, grita na sua cara e some. O perigo de verdade é quando ele puxa a cadeira.</li>
     </ul>
+    <h3>Modo do jogo</h3>
+    <p>Depois de <b>Novo jogo</b> você escolhe o modo. Ele muda o susto do banheiro, em que aparecem teclas para apertar: no <b>Fácil</b> são 3, com bastante tempo; no <b>Médio</b> são 5, com tempo médio; no <b>Difícil</b> são 11, cada vez mais rápido. No Fácil o Bennet também demora mais para voltar e puxa a cadeira mais devagar.</p>
     <h3>Salvar e continuar</h3>
     <p>O jogo salva sozinho a cada hora cheia (22:00, 23:00, 0:00...), assim que nada estiver acontecendo. <b>Continuar</b> volta para a última hora salva. <b>Novo jogo</b> começa outra noite e apaga o save quando ela começa.</p>
     <button type="button" class="mf-voltar" id="btn-fechar-manual">Voltar</button>

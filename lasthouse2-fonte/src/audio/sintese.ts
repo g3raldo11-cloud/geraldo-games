@@ -680,6 +680,23 @@ const caixinha: Gerador = (sr) => {
   return mono(normalizar(a, 0.5));
 };
 
+// aparição: pancada grave e um coro desafinado que morre junto
+const aparicao: Gerador = (sr) => {
+  const n = Math.floor(sr * 1.5);
+  const a = new Float32Array(n);
+  const r = passaBaixa(ruidoBranco(n, 733), 900, sr);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const boom = Math.sin(2 * Math.PI * (36 * t + 3.2 * (1 - Math.exp(-t / 0.05)))) * Math.exp(-t / 0.42);
+    let coro = 0;
+    for (const f of [311, 329.6, 349.2, 466.2, 493.9]) coro += Math.sin(2 * Math.PI * f * t + 2.2 * Math.sin(2 * Math.PI * 5.3 * t + f));
+    a[i] = Math.tanh((boom * 1.9 + r[i] * 1.4 * Math.exp(-t / 0.12)) * 1.6) * 0.8 + coro * 0.08 * Math.min(1, t / 0.012) * Math.exp(-t / 0.35);
+  }
+  const m = Math.floor(sr * 0.1);
+  for (let i = 0; i < m; i++) a[n - 1 - i] *= i / m;
+  return mono(normalizar(passaAlta(a, 28, sr), 0.75));
+};
+
 // zumbido de capacitor subindo (o PC vai estourar): agudo abafado + estalos + 60 Hz
 const zumbidoPc: Gerador = (sr) => {
   const n = Math.floor(sr * 2.6);
@@ -704,5 +721,5 @@ export const GERADORES: Record<string, Gerador> = {
   grilos, vento, ventoinha, chiado, drone, susto, musica,
   porta_fecha: portaFecha, arrombar, interruptor, passo_mato: passoMato, perseguicao,
   telefone, vibrar, bip, erro, relincho, estatica, explosao, agua, quack, cantarola,
-  robloxo_musica: robloxoMusica, robloxo_pulo: robloxoPulo, robloxo_queda: robloxoQueda, caixinha, zumbido_pc: zumbidoPc,
+  robloxo_musica: robloxoMusica, robloxo_pulo: robloxoPulo, robloxo_queda: robloxoQueda, caixinha, zumbido_pc: zumbidoPc, aparicao,
 };

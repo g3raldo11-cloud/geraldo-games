@@ -1,10 +1,11 @@
 import { el } from './hud';
+import { MODOS, modoValido, type ModoJogo } from '../config';
 import { formatarHora } from '../util';
 import { lerSalvo } from '../jogo/salvo';
 
 // Menu principal: chiado de TV, título de máquina de escrever e alguém meio escondido no escuro.
-// Aparece logo que a página abre, com "Novo jogo" já valendo: se clicarem antes de o jogo carregar,
-// o pedido fica guardado e ele começa assim que ficar pronto.
+// Aparece logo que a página abre, com "Novo jogo" já valendo: ele troca a lista pelos modos do jogo. Se escolherem
+// um antes de o jogo carregar, o pedido fica guardado e a noite começa assim que ficar pronto.
 
 const LARG = 320, ALT = 200;
 
@@ -27,68 +28,108 @@ function quadroDeChiado(): HTMLCanvasElement {
   return cv;
 }
 
+type Pedido = 'continuar' | ModoJogo;
+const DOIS_CLIQUES = 350; // ms: o segundo clique de quem clica duas vezes em "Novo jogo" não escolhe o modo
+
 export class Menu {
   private raiz = el('menu');
   private c = el<HTMLCanvasElement>('menu-chiado').getContext('2d')!;
   private quadros = Array.from({ length: 5 }, quadroDeChiado);
   private fotos = [...document.querySelectorAll<HTMLImageElement>('#menu-monstro img')];
   private itens = [...document.querySelectorAll<HTMLButtonElement>('#menu-itens button')];
+  private modos = [...document.querySelectorAll<HTMLButtonElement>('#menu-modos button')];
+  private nosModos = false;
+  private trocouEm = -DOIS_CLIQUES;
   private texto = el('carregando-texto');
   private barra = el('carregando-barra');
   private frac = 0;
   private visivel = true;
   private pronto = false;
   private falhou = false;
-  private quer: 'novo' | 'continuar' | null = null; // o que clicaram enquanto carregava
-  aoJogar: (continuar: boolean) => void = () => { /* o jogo liga quando fica pronto */ };
+  private quer: Pedido | null = null; // o que clicaram enquanto carregava
+  aoJogar: (continuar: boolean, modo?: ModoJogo) => void = () => { /* o jogo liga quando fica pronto */ };
   private proxTique = 0; // quando o monstro mexe
   private voltar = 0;
   calmo = false; // "reduzir flashes": chiado fraco e lento, sem piscadas
 
-  constructor(calmo: boolean) {
+  // "ultimo": o modo da última noite, que já vem apontado
+  constructor(calmo: boolean, private ultimo: ModoJogo) {
     this.definirCalmo(calmo);
     this.foto(0);
-    this.itens.forEach((b) => {
-      b.addEventListener('mouseenter', () => this.apontar(b));
+    for (const b of [...this.itens, ...this.modos]) {
+      b.addEventListener('mouseenter', () => { this.apontar(b); b.focus({ preventScroll: true }); }); // o Enter faz sempre o que está apontado
       b.addEventListener('focus', () => this.apontar(b));
-    });
+    }
     this.apontar(this.itens[0]);
     window.addEventListener('keydown', (e) => {
       if (!this.visivel || this.temFolha()) return;
+      if (e.key === 'Escape' && this.nosModos) { this.verModos(false); return; }
       const passo = e.key === 'ArrowDown' || e.key === 's' ? 1 : e.key === 'ArrowUp' || e.key === 'w' ? -1 : 0;
       if (passo) { e.preventDefault(); this.andar(passo); }
     });
-    const novo = el<HTMLButtonElement>('mi-novo');
-    novo.addEventListener('click', () => this.escolher('novo'));
+    // estes cliques já funcionavam no próprio HTML; daqui em diante quem responde é o menu
+    el('mi-novo').onclick = () => { if (this.falhou) location.reload(); else this.verModos(true); };
+    el('mm-voltar').onclick = () => this.verModos(false);
+    const escolhas = this.modos.filter((b) => b.dataset.modo);
+    for (const b of escolhas) {
+      b.onclick = () => { if (performance.now() - this.trocouEm > DOIS_CLIQUES) this.escolher(modoValido(b.dataset.modo)); };
+    }
     el('mi-continuar').addEventListener('click', () => this.escolher('continuar'));
     this.atualizarSalvo();
-    if (novo.dataset.quero) this.escolher('novo'); // clicaram antes mesmo de este código chegar
+    // clicaram antes mesmo de este código chegar
+    if (!el('menu-modos').classList.contains('escondido')) { this.verModos(true); this.trocouEm = -DOIS_CLIQUES; }
+    const quero = escolhas.find((b) => b.dataset.quero);
+    if (quero) this.escolher(modoValido(quero.dataset.modo));
     this.tique();
   }
 
-  private escolher(o: 'novo' | 'continuar'): void {
+  // a lista principal ou, no lugar dela, os modos do jogo
+  private verModos(v: boolean): void {
+    if (!v && this.quer && this.quer !== 'continuar') { this.quer = null; this.mostrarEspera(); } // voltou: desistiu do que pediu
+    this.nosModos = v;
+    this.trocouEm = performance.now();
+    el('menu-itens').classList.toggle('escondido', v);
+    el('menu-modos').classList.toggle('escondido', !v);
+    const b = v ? this.botao(this.ultimo) : this.itens[0];
+    this.apontar(b);
+    if (!this.temFolha()) b.focus({ preventScroll: true });
+  }
+
+  private botao(o: Pedido): HTMLButtonElement { return o === 'continuar' ? el<HTMLButtonElement>('mi-continuar') : this.modos.find((b) => b.dataset.modo === o)!; }
+
+  private escolher(o: Pedido): void {
     if (this.falhou) { location.reload(); return; }
-    if (this.pronto) { this.aoJogar(o === 'continuar'); return; }
+    if (this.pronto) { this.jogar(o); return; }
     this.quer = o;
-    this.apontar(el<HTMLButtonElement>(o === 'novo' ? 'mi-novo' : 'mi-continuar'));
+    this.apontar(this.botao(o));
     this.mostrarEspera();
+  }
+
+  private jogar(o: Pedido): void {
+    if (o === 'continuar') { this.aoJogar(true); return; }
+    this.ultimo = o;
+    this.aoJogar(false, o);
   }
 
   // ao lado do que foi clicado: quanto falta
   private mostrarEspera(): void {
     const falta = `carregando ${Math.round(this.frac * 100)}%`;
-    el('mi-novo-carga').textContent = this.quer === 'novo' ? falta : '';
+    for (const b of this.modos) if (b.dataset.modo) b.querySelector('small')!.textContent = b.dataset.modo === this.quer ? falta : '';
+    el('mi-hora').textContent = [this.rotuloSalvo(), this.quer === 'continuar' ? falta : ''].filter(Boolean).join(' · ');
+  }
+
+  // a hora e o modo da noite guardada
+  private rotuloSalvo(): string {
     const s = lerSalvo();
-    const hora = s ? formatarHora(s.minuto) : '';
-    el('mi-hora').textContent = this.quer === 'continuar' ? `${hora} · ${falta}` : hora;
+    return s ? `${formatarHora(s.minuto)} · ${MODOS[modoValido(s.modo)].nome}` : '';
   }
 
   private temFolha(): boolean { return ['aviso-inicial', 'config', 'manual', 'creditos'].some((id) => !el(id).classList.contains('escondido')); }
 
-  private apontar(b: HTMLButtonElement): void { for (const i of this.itens) i.classList.toggle('aqui', i === b); }
+  private apontar(b: HTMLButtonElement): void { for (const i of [...this.itens, ...this.modos]) i.classList.toggle('aqui', i === b); }
 
   private andar(passo: number): void {
-    const livres = this.itens.filter((b) => !b.disabled);
+    const livres = (this.nosModos ? this.modos : this.itens).filter((b) => !b.disabled);
     if (!livres.length) return;
     const i = livres.findIndex((b) => b.classList.contains('aqui'));
     livres[(i + passo + livres.length) % livres.length].focus();
@@ -139,9 +180,9 @@ export class Menu {
     this.atualizarSalvo();
     if (!quer) return;
     // o navegador só prende o mouse logo depois de um clique; se já passou, pede outro
-    if (navigator.userActivation?.isActive && !this.temFolha()) { this.aoJogar(quer === 'continuar'); return; }
+    if (navigator.userActivation?.isActive && !this.temFolha()) { this.jogar(quer); return; }
     const b = el<HTMLButtonElement>('menu-comecar');
-    b.onclick = () => { b.classList.add('escondido'); this.aoJogar(quer === 'continuar'); };
+    b.onclick = () => { b.classList.add('escondido'); this.jogar(quer); };
     b.classList.remove('escondido');
     if (!this.temFolha()) b.focus();
   }
@@ -161,6 +202,7 @@ export class Menu {
     this.falhou = true;
     this.quer = null;
     this.mostrarEspera();
+    if (this.nosModos) this.verModos(false);
     this.aviso(texto);
     el('menu-carga').classList.add('erro');
     el('menu-carga').style.visibility = 'visible';
@@ -168,15 +210,14 @@ export class Menu {
 
   // "Continuar" só funciona quando existe uma noite salva
   atualizarSalvo(): void {
-    const s = lerSalvo();
-    el<HTMLButtonElement>('mi-continuar').disabled = !s;
-    el('mi-hora').textContent = s ? formatarHora(s.minuto) : '';
+    el<HTMLButtonElement>('mi-continuar').disabled = !lerSalvo();
+    el('mi-hora').textContent = this.rotuloSalvo();
   }
 
   mostrar(v: boolean): void {
     if (v === this.visivel) return;
     this.visivel = v;
     this.raiz.classList.toggle('escondido', !v);
-    if (v) { this.atualizarSalvo(); this.apontar(this.itens[0]); this.tique(); }
+    if (v) { this.atualizarSalvo(); this.verModos(false); this.tique(); }
   }
 }

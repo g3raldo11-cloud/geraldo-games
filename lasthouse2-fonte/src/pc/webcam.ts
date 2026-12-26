@@ -194,6 +194,9 @@ export class Webcam {
     return rolo;
   }
 
+  // há quantos segundos foi filmada a imagem que está na tela
+  get atrasoNaTela(): number { return this.rolo && this.vista >= 0 ? this.agora - this.horas[this.vista % this.horas.length] : 0; }
+
   private mostrar(): void {
     const u = this.tela;
     if (!u) return;

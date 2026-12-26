@@ -2,7 +2,7 @@ import type { MotorAudio } from '../audio/motor';
 import { arquivo } from '../config';
 
 // Tela cheia do CLIPES DA LIVE: o clipe que o ripduck_clips mandou, em loop por 1 minuto,
-// com o som estourado (distorcido, com limitador no fim da cadeia).
+// com o som estourado (distorcido) e no volume máximo, sem limitador: é para ser muito alto mesmo.
 
 export class TelaClipe {
   private raiz = document.createElement('div');
@@ -46,8 +46,8 @@ export class TelaClipe {
     this.restante = segundos;
     this.raiz.classList.remove('escondido');
     this.video.currentTime = 0;
-    this.ligacao = this.audio.conectarMidia(this.video, { distorcao: 1, volume: 0.32, bus: 'efeitos' });
-    this.video.muted = !this.ligacao; // sem o motor de áudio, fica mudo (nunca alto demais)
+    this.ligacao = this.audio.conectarMidia(this.video, { distorcao: 1, volume: 2, semLimite: true });
+    this.video.muted = !this.ligacao; // sem o motor de áudio o volume da Configuração não valeria: fica mudo
     void this.video.play().catch(() => { /* sem permissão para tocar: a imagem fica parada */ });
     this.atualizarTempo();
   }

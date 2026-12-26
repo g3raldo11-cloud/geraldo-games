@@ -5,6 +5,8 @@ import { NIVEL, baixar } from '../mundo/recursos';
 
 // Motor de áudio: barramentos -> volume geral -> compressor limitador -> corte suave -> saída.
 // O limitador garante que nenhum som (nem o susto "estourado") passe do teto seguro.
+// A única exceção é o clipe do Rip Duck: a pedido do dono do jogo ele sai direto, sem limitador e no
+// volume máximo. O volume da Configuração continua valendo para ele, e a tela de aviso conta isso.
 
 export type Barramento = 'efeitos' | 'ambiente' | 'vozes' | 'musica';
 
@@ -45,9 +47,13 @@ export const VOZES = ['p_abertura', 'p_remedio_hoje', 'p_fala_comigo', 'p_ta_vin
 // o que o Pablo pode falar logo no começo da noite vem antes de o jogo abrir; as outras vozes, depois
 const PRIMEIRAS: string[] = ['p_abertura', 'p_quem_chegou', 'p_remedio_hoje', 'p_ja_tomei', 'p_tomei', 'p_fala_comigo'];
 
+// quem não mexeu no volume (80%) já ouve a saída direta no máximo; abaixo disso ela desce junto, até o mudo
+const volumeDireto = (v: number): number => Math.min(1, v / 0.8);
+
 export class MotorAudio {
   ctx!: AudioContext;
   mestre!: GainNode;
+  private direto!: GainNode; // saída sem o limitador
   private bus = {} as Record<Barramento, GainNode>;
   private buffers = new Map<string, AudioBuffer>();
   private analisador!: AnalyserNode;
@@ -79,6 +85,9 @@ export class MotorAudio {
     this.mestre = c.createGain();
     this.mestre.gain.value = volume;
     this.mestre.connect(comp).connect(corte).connect(c.destination);
+    this.direto = c.createGain();
+    this.direto.gain.value = volumeDireto(volume);
+    this.direto.connect(c.destination);
     const vols: Record<Barramento, number> = { efeitos: 0.9, ambiente: 0.55, vozes: 1.0, musica: 0.22 };
     for (const b of Object.keys(vols) as Barramento[]) {
       const g = c.createGain();
@@ -127,7 +136,11 @@ export class MotorAudio {
     });
   }
 
-  set volume(v: number) { if (this.mestre) this.mestre.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
+  set volume(v: number) {
+    if (!this.mestre) return;
+    this.mestre.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
+    this.direto.gain.setTargetAtTime(volumeDireto(v), this.ctx.currentTime, 0.05);
+  }
 
   duracao(nome: string): number { return this.buffers.get(nome)?.duration ?? 0; }
 
@@ -219,10 +232,10 @@ export class MotorAudio {
   }
 
   // som de um <video>/<audio> passando pelo motor (com distorção opcional).
-  // "Estourado" aqui é saturação, não volume: o ganho depois da distorção é baixo e o
-  // limitador do mestre segura o pico.
+  // semLimite: vai direto para a caixa de som, sem o limitador do mestre. O corte reto em 0,98 é só o
+  // máximo que uma placa de som toca (passando dele, o próprio Windows abaixa tudo).
   private midias = new Map<HTMLMediaElement, MediaElementAudioSourceNode>();
-  conectarMidia(el: HTMLMediaElement, op: { distorcao?: number; volume?: number; bus?: Barramento } = {}): { desligar(): void } | null {
+  conectarMidia(el: HTMLMediaElement, op: { distorcao?: number; volume?: number; bus?: Barramento; semLimite?: boolean } = {}): { desligar(): void } | null {
     if (!this.iniciado) return null;
     const c = this.ctx;
     let fonte = this.midias.get(el);
@@ -253,8 +266,16 @@ export class MotorAudio {
       no = hp;
     }
     const g = c.createGain();
-    g.gain.value = op.volume ?? 1;
-    no.connect(g).connect(this.bus[op.bus ?? 'efeitos']);
+    const volume = op.volume ?? 1;
+    // meio segundo para subir: sem isso a caixa de som estala
+    g.gain.setValueAtTime(0, c.currentTime);
+    g.gain.linearRampToValueAtTime(volume, c.currentTime + 0.5);
+    no.connect(g);
+    if (op.semLimite) {
+      const teto = c.createWaveShaper();
+      teto.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.max(-0.98, Math.min(0.98, i / 1024 - 1)));
+      g.connect(teto).connect(this.direto);
+    } else g.connect(this.bus[op.bus ?? 'efeitos']);
     return {
       desligar: () => { try { fonte!.disconnect(); g.disconnect(); } catch { /* já desligado */ } },
     };

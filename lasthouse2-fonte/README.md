@@ -7,7 +7,8 @@ O chat vê tudo pela webcam e avisa, mas nem todo mundo no chat fala a verdade.
 
 > **Aviso:** o jogo tem sustos repentinos, luzes piscando, sons altos e distorcidos e fala de saúde
 > mental (alucinações, tratamento com psicóloga e remédio). No jogo, o tratamento ajuda o Pablo.
-> A primeira tela avisa sobre isso e já deixa **reduzir os flashes**. O som passa por um limitador para não machucar o ouvido.
+> A primeira tela avisa sobre isso e já deixa **reduzir os flashes**. O som passa por um limitador,
+> menos num trecho: a música do clipe do Rip Duck toca **no volume máximo, sem limitador**. Comece com o volume do computador baixo.
 >
 > Se você estiver passando por um momento difícil, converse com alguém: **CVV, ligue 188** (grátis, 24 horas) ou **cvv.org.br**.
 
@@ -42,9 +43,14 @@ Toda live tem um atraso. Esta começa com 3 segundos. Durante a madrugada ele di
 - **Neex**: o entregador de pizza que bate na porta. Dá para acalmar ou fugir pela mata.
 - **Geraldo**: esconde-esconde pela casa. Se o tempo acaba, quem acha é ele.
 - **Stef**: conversa no chat, faz perguntas e depois vem jogar minijogos no PC.
-- **Cavalo**: a cabeça sai da privada; empurre de volta apertando as teclas certas, e não atenda a ligação dele.
+- **Cavalo**: a cabeça sai da privada; empurre de volta apertando as teclas certas (3 no Fácil, 5 no Médio, 11 no Difícil), e não atenda a ligação dele.
 - **Dollzita** (semissecreta): só aparece para quem abre o **ROBLOXO** no PC. São 15 segundos para sair do labirinto.
 - **Rip Duck** (secreto): mora no **CLIPES DA LIVE**. Converse com ele. O patinho da mesa é dele.
+
+Entre uma visita e outra tem os **sustos à toa**: a luz pisca e o Bennet aparece, a cara dele vem do nada, ou a casa mexe
+sozinha. No caminho do banheiro ele sempre aparece. Nenhum deles mata.
+
+**Novo jogo** pergunta o modo: **Fácil**, **Médio** ou **Difícil**. Muda a quantidade e o tempo das teclas do cavalo e a pressa do Bennet.
 
 São três finais: **normal**, **verdadeiro** e **secreto**.
 
@@ -52,7 +58,7 @@ São três finais: **normal**, **verdadeiro** e **secreto**.
 
 Marque **Modo teste** em **Configuração**:
 
-- **1** Bennet · **2** Neex · **3** Geraldo · **4** Stef · **5** Cavalo · **6** Dollzita · **7** Rip Duck
+- **1** Bennet · **2** Neex · **3** Geraldo · **4** Stef · **5** Cavalo · **6** Dollzita · **7** Rip Duck · **9** sustos à toa
 - **Shift + número** pula direto para a parte perigosa
 - **8** vai para as 6:00 (**Shift+8**: final verdadeiro)
 - **T** adianta 30 minutos · **0** relógio 10× mais rápido

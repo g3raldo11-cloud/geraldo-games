@@ -1,0 +1,314 @@
+// Um personagem vivo: carrega o arquivo, troca os materiais, anima corpo, rosto e olhar.
+import * as THREE from 'three/webgpu';
+import { uniform, attribute } from 'three/tsl';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { MaterialPele, MaterialCabelo, MaterialOlho, MaterialCornea, MaterialTecido, MaterialBoca, escalaUV } from './materiais.js';
+import { CAMADA, RAIZ } from './comum.js';
+import { equipa } from './equipa.js';
+export { CAMADA, RAIZ };
+
+const leitor = new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ), imagens = new THREE.TextureLoader();
+const suave = ( a, b, k, dt ) => a + ( b - a ) * ( 1 - Math.exp( - k * dt ) );
+const lim = ( x, a, b ) => Math.min( b, Math.max( a, x ) );
+
+let comuns = null;
+function tecidosComuns() {
+
+	if ( comuns ) return comuns;
+	const T = n => { const t = imagens.load( `${RAIZ}assets/elenco/tecido/${n}.webp` ); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+	comuns = Object.fromEntries( [ 'micropele', 'suor', 'la', 'sarja', 'popeline', 'jeans', 'poliester', 'malha' ].map( n => [ n, T( n ) ] ) );
+	return comuns;
+
+}
+
+// Expressão de descanso de cada um, por cima do rosto esculpido
+const CARA = {
+	neex: { sorriso: .22, piscar: .02 },
+	b3nny: { surpresa: .10, sorriso: .06 },
+	bennet: { bravo: .85, forca: .16 },
+	geraldo: { sorriso: .16, bravo: .16 },
+	stef: { bravo: .10, sorriso: .10, piscar: .02 },
+	ripduck: { sorriso: .14, surpresa: .06 },
+	nexus: { sorriso: .14, piscar: .04 },
+	dollzita: { sorriso: .16 },
+	souza: { bravo: .22 },
+	joseph: { sorriso: .08, bravo: .14, piscar: .03 },
+	cavalo: { sorriso: .24 },
+	daviangel: { sorriso: .22 },
+	omnimark: { bravo: .16, sorriso: .06 }
+};
+const CARA_POSE = {
+	neex: { sorriso: .55 }, b3nny: { sorriso: .8, surpresa: .2 }, bennet: { bravo: 1, forca: .8, boca: .55 }, geraldo: { sorriso: .5, bravo: .3 },
+	stef: { sorriso: .45, bravo: .15 }, ripduck: { sorriso: .7, surpresa: .15 }, nexus: { sorriso: .75 }, dollzita: { sorriso: .7, surpresa: .2 }, souza: { bravo: .75, forca: .25, boca: .45 },
+	joseph: { sorriso: .3, bravo: .25 }, cavalo: { sorriso: .9, boca: .2 }, daviangel: { sorriso: .65 }, omnimark: { sorriso: .25, bravo: .35 }
+};
+
+// Cor dos fios: cabelo, pontas [cor, onde começa, onde termina], mechas marcadas e pelos do rosto
+const FIO = {
+	stef: { cor: [ .040, .0185, .0100 ], tinta: .60, brilho: .9, pelo: [ .017, .0088, .0056 ] },
+	ripduck: { cor: [ .078, .0330, .0120 ], tinta: .72, brilho: .55, pelo: [ .026, .0135, .0072 ] },
+	nexus: { cor: [ .0105, .0072, .0056 ], brilho: .8, ponta: [ [ .62, .165, .018 ], .60, .80 ], pelo: [ .0070, .0048, .0038 ], fosco: .6 },
+	dollzita: { cor: [ .86, .075, .270 ], fosco: 1.25, ponta: [ [ .42, .150, .80 ], .34, .92 ], pelo: [ .075, .034, .036 ] },
+	souza: { cor: [ .038, .0165, .0088 ], pelo: [ .034, .0145, .0078 ] },
+	joseph: { cor: [ .0098, .0078, .0074 ], brilho: 1.0, mecha: [ .46, .45, .47 ], pelo: [ .0085, .0062, .0056 ] },
+	cavalo: { cor: [ .092, .0370, .0135 ], ponta: [ [ .42, .185, .058 ], .40, .98 ], tinta: .70, brilho: .6, pelo: [ .026, .0135, .0078 ] },
+	daviangel: { cor: [ 1.0, .80, .46 ], fosco: 2.5, pelo: [ .115, .078, .048 ] },
+	omnimark: { cor: [ .024, .0135, .0088 ], tinta: .56, brilho: .9, pelo: [ .0125, .0074, .0052 ] }
+};
+
+// Jeito de cada pano: trama de perto, relevo dela, quanto o fio aparece na cor, penugem e brilho
+const PANO = {
+	jeans: { trama: 'jeans', forca: .70, fio: .55, lanugem: .08, corLanugem: [ .6, .65, .8 ], brilho: .5 },
+	sarja: { trama: 'sarja', forca: .50, fio: .45, lanugem: .10, corLanugem: [ .8, .8, .7 ], brilho: .5 },
+	la: { trama: 'la', forca: .45, fio: .45, lanugem: .24, corLanugem: [ .42, .38, .55 ], brilho: .45 },
+	malha: { trama: 'malha', forca: .40, fio: .30, lanugem: .14, corLanugem: [ .7, .7, .7 ], brilho: .45 },
+	moletom: { trama: 'malha', tile: .30, forca: .42, fio: .30, lanugem: .38, corLanugem: [ .85, .80, .72 ], brilho: .38 },
+	nylon: { trama: 'poliester', forca: .45, fio: .20, lanugem: .10, corLanugem: [ .6, .9, .7 ], brilho: .42 },
+	cordura: { trama: 'sarja', tile: .20, forca: .75, fio: .45, lanugem: .06, brilho: .55 },
+	popeline: { trama: 'popeline', forca: .40, fio: .22, brilho: .5 },
+	flanela: { trama: 'la', tile: .22, forca: .40, fio: .30, lanugem: .32, corLanugem: [ .75, .62, .55 ], brilho: .4 },
+	viscose: { trama: 'popeline', forca: .28, fio: .16, lanugem: .10, brilho: .7 },
+	brocado: { trama: 'popeline', tile: .18, forca: .30, fio: .20, lanugem: .26, corLanugem: [ .62, .45, .85 ], brilho: .85 },
+	seda: { trama: 'popeline', tile: .14, forca: .22, fio: .12, lanugem: .16, corLanugem: [ .8, .7, .9 ], brilho: 1 },
+	meia: { trama: 'malha', tile: .18, forca: .60, fio: .40, lanugem: .16, brilho: .4 },
+	lycra: { trama: 'poliester', tile: .15, forca: .55, fio: .30, brilho: .95, luz: 5 }
+};
+// Sol virado (graus) só para quem tem a arma entre a luz e o rosto
+const SOL = { stef: { sol: 66, noite: 79 } };
+// Folga entre a sola e o chão no arquivo de cada um (metros): aqui todo mundo pisa de verdade
+const PISO = { neex: .0055, geraldo: .0056, ripduck: .0050, nexus: .0056, souza: .0052, joseph: .0054, cavalo: .0061, daviangel: .0051, b3nny: .0056, bennet: .0068 };
+const SAPATO = { stef: .16, nexus: .12, souza: .16, ripduck: .45, daviangel: .14, dollzita: .12, joseph: .02, cavalo: .35, omnimark: .12 };
+
+// Letras do português → forma da boca
+const BOCA = { a: 'fala_a', á: 'fala_a', ã: 'fala_a', â: 'fala_a', à: 'fala_a', e: 'fala_e', é: 'fala_e', ê: 'fala_e', i: 'fala_i', í: 'fala_i', y: 'fala_i', o: 'fala_o', ó: 'fala_o', õ: 'fala_o', ô: 'fala_o', u: 'fala_u', ú: 'fala_u', w: 'fala_u', m: 'fala_m', p: 'fala_m', b: 'fala_m', f: 'fala_f', v: 'fala_f', l: 'fala_l', n: 'fala_l', t: 'fala_l', d: 'fala_l', s: 'fala_s', z: 'fala_s', c: 'fala_s', ç: 'fala_s', x: 'fala_s', j: 'fala_s', g: 'fala_s', q: 'fala_e', k: 'fala_e', r: 'fala_r' };
+
+export class Personagem {
+
+	constructor( nome, dados, gltf ) {
+
+		this.nome = nome; this.dados = dados; this.grupo = new THREE.Group(); this.grupo.name = nome;
+		const cena = gltf.scene.children[ 0 ] ?? gltf.scene; this.modelo = cena;
+		const x = cena.userData; this.escala = dados.escala ?? 1; this.altura = ( x.altura + ( x.flutua ?? 0 ) ) * this.escala; this.velocidade = x.velocidade * this.escala;
+		cena.scale.setScalar( this.escala ); cena.position.y -= ( PISO[ nome ] ?? 0 ) * this.escala; this.grupo.add( cena );
+		this.osso = {}; this.malha = {}; this.texturas = new Set();
+		cena.traverse( o => { if ( o.isBone ) this.osso[ o.name ] = o; if ( o.isMesh ) this.malha[ o.name ] = o; } );
+		this.grupo.updateMatrixWorld( true ); this.repouso = {}; for ( const n in this.osso ) this.repouso[ n ] = this.osso[ n ].getWorldPosition( new THREE.Vector3() ).divideScalar( this.escala );
+		this.boca = uniform( 0 ); this.racha = nome === 'b3nny' ? uniform( 0 ) : null; this.fator = 1; this.luz = {}; this.sol = SOL[ nome ] ?? {};
+		this.material(); this.carga = equipa( this );
+		this.rostos = Object.values( this.malha ).filter( m => m.morphTargetDictionary && Object.keys( m.morphTargetDictionary ).length );
+		this.peso = {}; for ( const k in this.rostos[ 0 ].morphTargetDictionary ) this.peso[ k ] = 0;
+		this.mixer = new THREE.AnimationMixer( cena ); this.clipes = {};
+		for ( const c of gltf.animations ) { this.clipes[ c.name ] = [ this.mixer.clipAction( c ), this.mixer.clipAction( c.clone() ) ]; }
+		this.frente = this.medeFrente(); this.giroMov = this.frente.parado;
+		this.olhar = { x: 0, y: 0, ax: 0, ay: 0, prox: 0, cab: new THREE.Vector2() };
+		this.pisca = { em: 1.2, t: - 1 }; this.t = 0; this.fala = null; this.modo = null; this.giro = 0; this.rumo = 0; this.depois = null; this.tremor = 0;
+		this.age( 'parado', 0 );
+
+	}
+
+	static async carrega( nome, dados, aviso ) {
+
+		tecidosComuns();
+		const g = await new Promise( ( ok, erro ) => leitor.load( `${RAIZ}assets/elenco/${nome}.glb`, ok, e => aviso?.( e.total ? e.loaded / e.total : 0 ), erro ) );
+		return new Personagem( nome, dados, g );
+
+	}
+
+	/** Mesmo que carrega, mas com o arquivo já baixado */
+	static async deArquivo( nome, dados, dadosBrutos ) {
+
+		tecidosComuns(); return new Personagem( nome, dados, await leitor.parseAsync( dadosBrutos, '' ) );
+
+	}
+
+	/** Tamanho extra por cima do natural (nascer, dobrar de tamanho) */
+	cresce( f ) { this.fator = f; this.grupo.scale.setScalar( f ); }
+
+	material() {
+
+		const T = tecidosComuns(), nome = this.nome, M = this.malha, fio = FIO[ nome ] ?? {};
+		const mapas = m => { const a = m.material; for ( const k of [ 'map', 'normalMap', 'roughnessMap', 'emissiveMap' ] ) if ( a[ k ] ) { a[ k ].anisotropy = 8; this.texturas.add( a[ k ] ); } return { cor: a.map, normal: a.normalMap, orm: a.roughnessMap, luz: a.emissiveMap }; };
+		// rosto: a altura do nariz e do peito vem do próprio esqueleto
+		const cab = this.osso.head.getWorldPosition( new THREE.Vector3() ).divideScalar( this.escala );
+		const olhoY = M.olho_e.getWorldPosition( new THREE.Vector3() ).divideScalar( this.escala ).y;
+		const voo = this.modelo.userData.flutua ?? 0; this.alturaOlho = ( olhoY + voo ) * this.escala; this.alturaCabeca = ( cab.y + voo ) * this.escala;
+
+		for ( const [ n, m ] of Object.entries( M ) ) {
+
+			m.layers.set( CAMADA ); m.castShadow = ! /cornea|olho|dentes|lingua$/.test( n ); m.receiveShadow = true; m.frustumCulled = false;
+			const t = mapas( m ), esc = m.geometry.attributes.uv ? escalaUV( m.geometry ) : null; let novo;
+
+			if ( n === 'cabeca' || n === 'corpo' ) { this.luz[ n ] = t.luz; novo = new MaterialPele( { ...t, poros: T.micropele, suor: T.suor }, { escala: esc, parte: n, rosto: olhoY - .032, peito: cab.y - .32, poros: n === 'cabeca' ? .75 : .9, racha: this.racha } ); }
+			else if ( n.startsWith( 'olho_' ) || n.startsWith( 'cornea_' ) ) {
+
+				m.geometry.computeBoundingSphere(); const l = n.slice( - 1 ), g = ( this.giroOlho ??= {} )[ l ] ??= uniform( new THREE.Matrix3() );
+				const R = M[ 'olho_' + l ].geometry.boundingSphere ?? ( M[ 'olho_' + l ].geometry.computeBoundingSphere(), M[ 'olho_' + l ].geometry.boundingSphere );
+				novo = n.startsWith( 'olho' ) ? new MaterialOlho( t, { giro: g, R: R.radius } ) : new MaterialCornea( { giro: g, R: R.radius } );
+				m.renderOrder = n.startsWith( 'cornea' ) ? 3 : 0;
+
+			} else if ( n === 'cabelo' ) novo = new MaterialCabelo( { fios: t.cor }, { ...fio, balanco: .010, cheio: 1.0, corte: .46, solto: m.isSkinnedMesh } );
+			else if ( n === 'pelinhos' ) { novo = new MaterialCabelo( { fios: t.cor }, { cor: fio.pelo ?? [ .0095, .0058, .0040 ], rug: .6, suave: true, engrossa: .06, cheio: 1.2, fosco: .35, brilho: .45, tinta: .56 } ); m.renderOrder = 1; m.castShadow = false; }
+			else if ( n === 'cilios' ) { novo = new MaterialCabelo( { fios: t.cor }, { cor: [ .005, .004, .0035 ], rug: .6, suave: true, engrossa: .08, cheio: 1.3, fosco: .3 } ); m.renderOrder = 4; }
+			else if ( n === 'dentes' || n === 'lingua' ) { m.geometry.computeBoundingBox(); novo = new MaterialBoca( t.cor, { frente: m.geometry.boundingBox.max.z, aberta: this.boca, tom: n === 'lingua' ? [ .72, .46, .44 ] : undefined, rug: n === 'lingua' ? .35 : .2 } ); }
+			else if ( n.includes( '__' ) ) {
+
+				const pano = PANO[ n.split( '__' )[ 1 ] ], a = m.material;
+				if ( pano && t.cor ) novo = new MaterialTecido( { ...t, trama: T[ pano.trama ] }, { ...pano, escala: esc } );
+				else { novo = new THREE.MeshPhysicalNodeMaterial( { color: a.color, roughness: a.roughness, metalness: a.metalness, side: THREE.DoubleSide } ); novo.aoNode = attribute( 'color', 'vec4' ).r.clamp( 0, 1 ); }
+
+			} else if ( n === 'blazer' ) novo = new MaterialTecido( { ...t, trama: T.la }, { escala: esc, forca: .55, fio: .55, lanugem: .30, corLanugem: [ .30, .36, .55 ], brilho: .45 } );
+			else if ( n === 'calca' ) novo = new MaterialTecido( { ...t, trama: T.sarja }, { escala: esc, forca: .5, fio: .45, lanugem: .12, corLanugem: [ .9, .8, .62 ], brilho: .5 } );
+			else if ( n === 'camisa' ) novo = new MaterialTecido( { ...t, trama: T.popeline }, { escala: esc, forca: .4, fio: .25, brilho: .5, corte: .5 } );
+			else if ( n === 'jeans' ) novo = new MaterialTecido( { ...t, trama: T.jeans }, { escala: esc, forca: .7, fio: .55, lanugem: .08, corLanugem: [ .6, .65, .8 ], brilho: .5 } );
+			else if ( n === 'short' ) novo = new MaterialTecido( { ...t, trama: T.poliester }, { escala: esc, forca: .45, fio: .35, lanugem: .10, corLanugem: [ .7, .7, .8 ], brilho: .8, corte: nome === 'bennet' ? .5 : 0 } );
+			else if ( n === 'tenis_cabedal' ) novo = new MaterialTecido( { ...t, trama: T.malha }, { escala: esc, tile: .14, forca: nome === 'neex' ? .55 : SAPATO[ nome ] ?? .12, fio: nome === 'neex' ? .5 : .1, brilho: .7 } );
+			else if ( n === 'tenis_sola' ) novo = new MaterialTecido( t, { escala: esc, brilho: 1 } );
+			else if ( n.startsWith( 'tenis_' ) ) novo = new MaterialTecido( { trama: T.malha }, { escala: new THREE.Vector2( .3, .3 ), cor: FIO[ nome ] ? m.material.color.toArray() : [ .018, .018, .020 ], rug: .85, forca: .3 } );
+			else if ( n === 'botao' ) { novo = new THREE.MeshPhysicalNodeMaterial( { color: 0x0b0c10, roughness: .32, clearcoat: .5 } ); }
+			else if ( n === 'anel' ) { novo = new THREE.MeshPhysicalNodeMaterial( { color: 0xd9d9dd, roughness: .16, metalness: 1 } ); }
+			else novo = m.material;
+
+			novo.name = `${nome}_${n}`; m.material.dispose(); m.material = novo;
+
+			if ( n === 'cabelo' ) { // segunda demão, transparente: pontas e bordas macias
+
+				const ms = new MaterialCabelo( { fios: t.cor }, { ...fio, balanco: .010, cheio: .8, suave: true, engrossa: .10, solto: m.isSkinnedMesh } ), s = this.malha.cabelo_suave = m.isSkinnedMesh ? new THREE.SkinnedMesh( m.geometry, ms ) : new THREE.Mesh( m.geometry, ms );
+				if ( m.isSkinnedMesh ) s.bind( m.skeleton, m.bindMatrix );
+				s.name = 'cabelo_suave'; s.layers.set( CAMADA ); s.renderOrder = 2; s.receiveShadow = true; s.frustumCulled = false; m.add( s );
+
+			}
+
+		}
+
+	}
+
+	/** Cada movimento gravado olha para um lado: mede o rumo médio do peito para virar o corpo de frente */
+	medeFrente() {
+
+		const r = { andar: 0 }, f = new THREE.Vector3(), q = new THREE.Quaternion(), inv = this.grupo.getWorldQuaternion( new THREE.Quaternion() ).invert();
+		for ( const m of [ 'parado', 'pose' ] ) {
+
+			const a = this.clipes[ m ][ 0 ], d = a.getClip().duration; let x = 0, z = 0; a.reset().play();
+			for ( let i = 0; i < 12; i ++ ) { a.time = d * ( i + .5 ) / 12; this.mixer.update( 0 ); this.osso.spine_03.updateWorldMatrix( true, false ); f.set( 0, 0, 1 ).applyQuaternion( this.osso.spine_03.getWorldQuaternion( q ).premultiply( inv ) ); x += f.x; z += f.z; }
+			a.stop(); r[ m ] = Math.atan2( x, z ) * .9;
+
+		}
+		return r;
+
+	}
+
+	/** Empresta a pintura de luz do BENNET para a pele do B3NNY rachar */
+	rachaCom( outro ) {
+
+		for ( const n of [ 'cabeca', 'corpo' ] ) if ( outro.luz[ n ] ) this.malha[ n ].material.luzNode.value = outro.luz[ n ];
+
+	}
+
+	/** Reflexos do lugar onde ele está (capturados do próprio cenário) */
+	ambiente( tex, forca = 1 ) {
+
+		for ( const m of Object.values( this.malha ) ) { m.material.envMap = tex; m.material.envMapIntensity = forca; }
+		for ( const m of this.carga?.mats ?? [] ) if ( m.isMeshStandardNodeMaterial ) { m.envMap = tex; m.envMapIntensity = forca; }
+
+	}
+
+	age( modo, tempo = .45 ) {
+
+		if ( this.modo === modo && modo !== 'pose' ) return;
+		const antes = this.acao, [ a, b ] = this.clipes[ modo ], nova = antes === a ? b : a;
+		nova.reset(); nova.setLoop( modo === 'andar' ? THREE.LoopRepeat : THREE.LoopOnce, Infinity ); nova.clampWhenFinished = true; nova.setEffectiveWeight( 1 ).play();
+		if ( antes ) { if ( tempo > 0 ) nova.crossFadeFrom( antes, tempo, false ); else antes.stop(); }
+		this.acao = nova; this.modo = modo;
+
+	}
+
+	/** Mexe a boca enquanto a frase aparece. dur em segundos */
+	diz( frase, dur ) {
+
+		const l = [ ...frase.toLowerCase() ], q = dur / l.length, s = []; let ant = null;
+		l.forEach( ( c, i ) => { const b = BOCA[ c ] ?? ( c === ' ' || c === 'h' ? null : 'fala_m' ); if ( b && b !== ant ) s.push( [ i * q, b ] ); if ( ! b && c !== 'h' ) s.push( [ i * q, null ] ); ant = b; } );
+		this.fala = { t: 0, s, dur, i: 0 };
+
+	}
+
+	atualiza( dt, camera ) {
+
+		this.t += dt; const clip = this.acao.getClip();
+		// emenda: antes de acabar, começa a outra cópia do mesmo movimento
+		if ( this.modo !== 'andar' && this.acao.time > clip.duration - .7 ) this.age( this.modo === 'pose' ? 'parado' : 'parado', .65 ), this.modo = 'parado';
+		if ( this.modo === 'parado' && this.acao.time > clip.duration - .7 ) { this.modo = null; this.age( 'parado', .65 ); }
+		this.mixer.update( dt );
+		const manter = this.modo === 'andar' ? .55 : .32; for ( const n of [ 'neck_01', 'head' ] ) { const b = this.osso[ n ]; if ( b ) { const e = new THREE.Euler().setFromQuaternion( b.quaternion, 'YXZ' ); e.y *= manter; b.quaternion.setFromEuler( e ); } }
+
+		this.passeia( dt ); this.giroMov = suave( this.giroMov, this.frente[ this.modo ] ?? 0, 6, dt ); this.grupo.rotation.y = this.rumo + this.giro - this.giroMov;
+
+		this.rosto( dt, camera ); this.carga?.passo( this.t );
+
+	}
+
+	/** Pede um movimento. Se ele está andando, primeiro vira para a frente e só então para */
+	pede( modo ) {
+
+		if ( this.modo === 'andar' && modo !== 'andar' ) this.depois = modo; else { this.depois = null; this.age( modo ); }
+
+	}
+
+	/** Andar de verdade: o corpo avança na velocidade dos pés, dando a volta na praça */
+	passeia( dt ) {
+
+		const P = this.grupo.position; this.rumo = Math.atan2( Math.sin( this.rumo ), Math.cos( this.rumo ) );
+		if ( this.modo !== 'andar' ) { this.rumo = suave( this.rumo, 0, 5, dt ); return; }
+		const k = this.escala * this.fator, R = 1.55 * Math.sqrt( k ), cz = - .2, w = lim( this.acao.getEffectiveWeight(), 0, 1 ), a = Math.atan2( P.x, P.z - cz ) + .75;
+		const alvo = this.depois ? 0 : Math.atan2( Math.sin( a ) * R - P.x, Math.cos( a ) * R + cz - P.z ), d = Math.atan2( Math.sin( alvo - this.rumo ), Math.cos( alvo - this.rumo ) );
+		this.rumo += lim( d * 3, - 1, 1 ) * ( this.depois ? 3 : 1.5 ) / Math.sqrt( k ) * w * dt;
+		const v = this.velocidade * this.fator * w * dt; P.x += Math.sin( this.rumo ) * v; P.z += Math.cos( this.rumo ) * v;
+		if ( this.depois && Math.abs( this.rumo ) < .4 ) { const m = this.depois; this.depois = null; this.age( m, .5 ); }
+
+	}
+
+	rosto( dt, camera ) {
+
+		const O = this.olhar, cab = this.osso.head; cab.updateWorldMatrix( true, false );
+		// para onde a câmera está, vista da cabeça
+		const p = camera.getWorldPosition( new THREE.Vector3() ), olho = this.malha.olho_e.getWorldPosition( new THREE.Vector3() ).add( this.malha.olho_d.getWorldPosition( new THREE.Vector3() ) ).multiplyScalar( .5 );
+		const d = p.clone().sub( olho ), pai = cab.parent.getWorldQuaternion( new THREE.Quaternion() ).invert(), dp = d.clone().applyQuaternion( pai ).normalize();
+		const yaw = Math.atan2( dp.x, dp.z ), pit = Math.asin( lim( dp.y, - 1, 1 ) ), ve = Math.abs( yaw ) < 1.35 ? 1 : 0;
+		// a cabeça acompanha um pouco
+		const kx = lim( yaw, - .55, .55 ) * .78 * ve, ky = lim( pit, - .35, .35 ) * .80 * ve; O.cab.x = suave( O.cab.x, kx, 3.2, dt ); O.cab.y = suave( O.cab.y, ky, 3.2, dt );
+		const q = new THREE.Quaternion().setFromEuler( new THREE.Euler( - O.cab.y, O.cab.x, 0, 'YXZ' ) ); cab.quaternion.premultiply( q ); cab.updateWorldMatrix( false, true );
+		// olhos: pulos rápidos entre pontos, quase sempre na câmera
+		if ( ( O.prox -= dt ) < 0 ) { const foge = Math.random() < .22; O.sx = foge ? ( Math.random() - .5 ) * .34 : ( Math.random() - .5 ) * .045; O.sy = foge ? ( Math.random() - .5 ) * .16 : ( Math.random() - .5 ) * .03; O.prox = foge ? .4 + Math.random() * .7 : .7 + Math.random() * 2.2; }
+		const dc = d.applyQuaternion( cab.getWorldQuaternion( new THREE.Quaternion() ).invert() ).normalize();
+		const ax = lim( Math.atan2( dc.x, dc.z ) * ve + ( O.sx ?? 0 ), - .55, .55 ), ay = lim( Math.asin( lim( dc.y, - 1, 1 ) ) * ve + ( O.sy ?? 0 ), - .32, .30 );
+		O.ax = suave( O.ax, ax, 34, dt ); O.ay = suave( O.ay, ay, 34, dt );
+		for ( const l of [ 'e', 'd' ] ) { const conv = l === 'e' ? - .02 : .02; const g = new THREE.Quaternion().setFromEuler( new THREE.Euler( - O.ay, O.ax + conv, 0, 'YXZ' ) ); this.malha[ 'olho_' + l ].quaternion.copy( g ); this.malha[ 'cornea_' + l ].quaternion.copy( g ); this.giroOlho[ l ].value.setFromMatrix4( new THREE.Matrix4().makeRotationFromQuaternion( g ) ); }
+
+		// piscar
+		const P = this.pisca; if ( ( P.em -= dt ) < 0 ) { P.t = 0; P.em = Math.random() < .16 ? .28 : 1.8 + Math.random() * 3.6; }
+		let fecha = 0; if ( P.t >= 0 ) { P.t += dt; const a = P.t; fecha = a < .07 ? a / .07 : a < .10 ? 1 : a < .24 ? 1 - ( a - .10 ) / .14 : 0; if ( a > .24 ) P.t = - 1; }
+		const alvo = { ...CARA[ this.nome ] }; if ( this.modo === 'pose' ) Object.assign( alvo, CARA_POSE[ this.nome ] ); if ( this.cara ) Object.assign( alvo, this.cara );
+		const F = this.fala; if ( F ) { F.t += dt; while ( F.i < F.s.length - 1 && F.s[ F.i + 1 ][ 0 ] <= F.t ) F.i ++; const b = F.s[ F.i ]?.[ 1 ]; if ( b ) alvo[ b ] = .82; if ( F.t > F.dur + .15 ) this.fala = null; }
+		for ( const k in this.peso ) {
+
+			if ( k.startsWith( 'piscar' ) ) { const b = lim( ( alvo.piscar ?? 0 ) - .10 - O.ay * .60, - .30, .6 ); this.peso[ k ] = b + ( 1 - b ) * fecha; } // a pálpebra acompanha o olhar
+			else this.peso[ k ] = suave( this.peso[ k ], alvo[ k ] ?? 0, k.startsWith( 'fala' ) ? 22 : 7, dt );
+
+		}
+
+		for ( const m of this.rostos ) for ( const k in this.peso ) { const i = m.morphTargetDictionary[ k ]; if ( i !== undefined ) m.morphTargetInfluences[ i ] = this.peso[ k ]; }
+		const s = this.peso; this.boca.value = lim( s.boca + s.forca * .6 + s.fala_a * .7 + s.fala_e * .4 + s.fala_o * .5 + s.sorriso * .1, 0, 1 );
+
+	}
+
+	descarta() {
+
+		// devolve a memória da placa de vídeo: malhas, materiais e imagens deste personagem
+		this.mixer.stopAllAction(); this.mixer.uncacheRoot( this.modelo ); this.grupo.removeFromParent(); this.carga?.descarta();
+		for ( const m of Object.values( this.malha ) ) { m.geometry.dispose(); m.material.dispose(); m.skeleton?.dispose?.(); }
+		for ( const t of this.texturas ) { t.dispose(); t.source?.data?.close?.(); }
+		this.texturas.clear();
+
+	}
+
+}

@@ -33,3 +33,7 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Jogo no navegador
+node_modules/
+dist/

@@ -92,7 +92,7 @@ export const ELENCO = {
 	},
 
 	joseph: {
-		nome: 'JOSEPH', tipo: 'Parar o tempo', classe: 'Dano explosivo. Luta com um guardião de engrenagens e ponteiros.', tinta: [ '#ffe500', '#ffc24a', '#b48cff' ], escala: 1, quadro: [ 2.36, .3 ],
+		nome: 'JOSEPH', tipo: 'Parar o tempo', classe: 'Dano explosivo. Luta com um guardião dourado que para o tempo.', tinta: [ '#ffe500', '#ffc24a', '#b48cff' ], escala: 1, quadro: [ 2.44, .07 ],
 		status: [ 6, 8, 5, 6, 5, 6 ],
 		poderes: [
 			[ 'Rajada de Socos', 12, 'O guardião acerta 2 socos por batida enquanto o botão estiver apertado, por até 8 batidas.' ],

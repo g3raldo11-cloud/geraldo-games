@@ -1,9 +1,10 @@
 // O que cada um carrega: arma presa na mão, acessórios presos no corpo e o que fica em volta.
 import * as THREE from 'three/webgpu';
 import { vec3, vec4, uv, smoothstep, positionViewDirection, normalView, dot } from 'three/tsl';
-import { FAZ, G, metal, plastico, couro, aceso, cil, cx, torno, chapa, tubo, poe, engrenagem, ponteiro, microfone, chaveDeRoda, cor3 } from './armas.js';
+import { FAZ, G, metal, plastico, couro, aceso, cil, cx, torno, chapa, tubo, poe, microfone, chaveDeRoda, cor3 } from './armas.js';
 import { CAMADA } from './comum.js';
 import { ritmo } from './ritmo.js';
+import { guarda } from './guarda.js';
 
 const P3 = ( a, i = 0 ) => new THREE.Vector3( a[ i ], a[ i + 1 ], a[ i + 2 ] );
 const grupo = ( pai, x = 0, y = 0, z = 0 ) => { const g = new THREE.Group(); g.position.set( x, y, z ); pai?.add( g ); return g; };
@@ -69,46 +70,6 @@ function concha( pai, r, casca, espuma, luz ) {
 	poe( pai, torno( [ [ 0, .004 ], [ r * .55, .004 ], [ r * .62, .001 ], [ r * .92, - .002 ], [ r, - .012 ], [ r, - .022 ], [ r * .9, - .030 ], [ 0, - .030 ] ], .002 ).rotateX( Math.PI / 2 ), casca );
 	const e = new THREE.TorusGeometry( r * .72, r * .30, 20, 60 ); e.scale( 1, 1, .9 ); poe( pai, e, espuma, 0, 0, - .036 );
 	if ( luz ) poe( pai, new THREE.TorusGeometry( r * .58, .0018, 10, 60 ), luz, 0, 0, .004 );
-
-}
-
-/** Guardião de JOSEPH: peito de relógio, coroa de ponteiros, braços de engrenagem e um pêndulo no lugar das pernas */
-function guardiao( pai ) {
-
-	const ouro = metal( '#d9a441', .20 ), cobre = metal( '#b5653a', .28 ), aco = metal( '#aeb6c2', .22 ), negro = metal( '#2c2f38', .35 ), luz = aceso( '#ffd98a', 3, G.mul( 5 ).add( 1.6 ) ), V = grupo( pai );
-	// peito: o relógio que já existia
-	const peito = grupo( V, 0, 1.62, 0 ), rel = FAZ.joseph( peito ), h = peito.children[ 0 ]; h.position.set( 0, 0, 0 ); h.rotation.set( 0, 0, 0 ); h.scale.setScalar( .56 );
-	// coluna de discos, bacia e pêndulo
-	const col = grupo( V, 0, 1.18, - .02 ); for ( let i = 0; i < 6; i ++ ) poe( col, torno( [ [ 0, - .020 ], [ .050 - i * .004, - .020 ], [ .062 - i * .005, 0 ], [ .050 - i * .004, .020 ], [ 0, .020 ] ], .004 ), i % 2 ? cobre : ouro, 0, - i * .050, 0 );
-	const bacia = grupo( V, 0, .87, - .02 ); engrenagem( bacia, 22, .150, .050, negro, .30, 5 ); poe( bacia, new THREE.TorusGeometry( .105, .010, 14, 80 ), ouro, 0, 0, .030 );
-	const pend = grupo( V, 0, .84, - .02 ); poe( pend, cil( .008, .008, .60 ), aco, 0, - .30, 0 ); poe( pend, torno( [ [ 0, - .016 ], [ .098, - .016 ], [ .112, 0 ], [ .098, .016 ], [ 0, .016 ] ], .005 ).rotateX( Math.PI / 2 ), ouro, 0, - .62, 0 ); poe( pend, new THREE.TorusGeometry( .062, .006, 12, 60 ), luz, 0, - .62, .017 ); poe( pend, torno( [ [ 0, - .10 ], [ .012, - .06 ], [ .016, 0 ], [ 0, 0 ] ], .002 ), aco, 0, - .73, 0 );
-	// cabeça: sino com uma fenda acesa e coroa de ponteiros
-	const cab = grupo( V, 0, 2.13, .03 ); poe( cab, torno( [ [ 0, .165 ], [ .040, .160 ], [ .082, .130 ], [ .102, .080 ], [ .106, .020 ], [ .100, - .050 ], [ .084, - .105 ], [ .052, - .145 ], [ .030, - .150 ], [ 0, - .150 ] ], .010 ), negro );
-	poe( cab, new THREE.TorusGeometry( .1055, .007, 12, 90 ).rotateX( Math.PI / 2 ), ouro, 0, .030, 0 ); poe( cab, new THREE.TorusGeometry( .089, .005, 12, 90 ).rotateX( Math.PI / 2 ), ouro, 0, - .092, 0 ); poe( cab, cx( .010, .150, .016, .004 ), luz, 0, - .010, .100, - .04 ); for ( const s of [ - 1, 1 ] ) poe( cab, cx( .046, .010, .014, .004 ), luz, s * .036, .010, .094, 0, s * .36, s * .22 );
-	const coroa = grupo( cab, 0, .02, - .060 ); engrenagem( coroa, 28, .150, .018, ouro, .9, 0 ); for ( let i = 0; i < 9; i ++ ) { const a = ( i - 4 ) * .33, b = grupo( coroa ); b.rotation.z = - a; const q = ponteiro( b, .20 + ( i % 2 ? 0 : .085 ), .024, i % 2 ? aco : ouro ); q.position.y = .115; }
-	poe( V, cil( .024, .032, .12 ), aco, 0, 1.955, 0 );
-	// braços
-	const ombro = [], cot = [], mao = [];
-	for ( const s of [ - 1, 1 ] ) {
-
-		const o = grupo( V, s * .47, 1.80, 0 ); ombro.push( o ); const g1 = grupo( o ); g1.rotation.y = s * .35; engrenagem( g1, 18, .150, .060, ouro, .30, 5 ); engrenagem( g1, 12, .085, .100, negro, .4, 0 ); const b = grupo( o ); poe( b, cil( .017, .017, .40 ), aco, - .030, - .21, 0 ); poe( b, cil( .017, .017, .40 ), aco, .030, - .21, 0 );
-		const mola = []; for ( let i = 0; i <= 150; i ++ ) { const a = i / 150 * 2 * Math.PI * 9; mola.push( [ Math.cos( a ) * .021, - .07 - i / 150 * .27, Math.sin( a ) * .021 + .0 ] ); } poe( b, tubo( mola, .0055, 420, 8 ), cobre );
-		const c = grupo( o, 0, - .43, 0 ); cot.push( c ); const g2 = grupo( c ); g2.rotation.y = Math.PI / 2; engrenagem( g2, 14, .078, .062, cobre, .34, 0 ); poe( c, torno( [ [ .0, 0 ], [ .040, 0 ], [ .056, - .10 ], [ .050, - .25 ], [ .034, - .33 ], [ 0, - .33 ] ], .006 ), negro ); for ( const y of [ - .06, - .28 ] ) poe( c, new THREE.TorusGeometry( y < - .1 ? .044 : .052, .007, 12, 60 ).rotateX( Math.PI / 2 ), ouro, 0, y, 0 );
-		const lam = grupo( c, s * .050, - .16, 0 ); lam.rotation.set( 0, s * Math.PI / 2, Math.PI ); ponteiro( lam, .34, .030, luz );
-		const m = grupo( c, 0, - .36, 0 ); mao.push( m ); poe( m, cx( .100, .085, .045, .016 ), negro, 0, - .030, 0 ); engrenagem( grupo( m, 0, - .030, .024 ), 12, .036, .014, ouro, .5, 0 );
-		for ( let i = 0; i < 4; i ++ ) { const f = grupo( m, ( i - 1.5 ) * .026, - .070, 0 ); f.rotation.x = - .30; poe( f, cx( .020, .062, .020, .006 ), aco, 0, - .028, 0 ); const f2 = grupo( f, 0, - .060, 0 ); f2.rotation.x = - .55; poe( f2, cx( .017, .050, .017, .006 ), aco, 0, - .022, 0 ); const f3 = grupo( f2, 0, - .046, 0 ); f3.rotation.x = - .45; poe( f3, new THREE.ConeGeometry( .0085, .046, 14 ).rotateX( Math.PI ), ouro, 0, - .020, 0 ); }
-		const d = grupo( m, - s * .050, - .025, .008 ); d.rotation.set( - .35, 0, - s * .75 ); poe( d, cx( .020, .050, .020, .006 ), aco, 0, - .022, 0 ); poe( d, new THREE.ConeGeometry( .0095, .050, 14 ).rotateX( Math.PI ), ouro, 0, - .070, 0 );
-
-	}
-
-	const S = [ - 1, 1 ];
-	return t => {
-
-		rel.passo?.(); const g = ritmo.golpe, b = ( ritmo.n + ritmo.fase ) * Math.PI; V.position.y = .06 * Math.sin( t * 1.3 );
-		pend.rotation.z = .30 * Math.cos( b ); cab.rotation.set( .05 + .05 * g, .16 * Math.sin( t * .6 ), .05 * Math.sin( t * .9 ) ); coroa.rotation.z = .04 * Math.sin( b );
-		S.forEach( ( s, i ) => { const k = i ? 1 : 0; ombro[ i ].rotation.set( - .25 - .30 * k - .08 * g + .05 * Math.sin( t * 1.1 + i ), 0, s * ( .34 + .03 * Math.sin( t * .9 + i * 2 ) ) ); cot[ i ].rotation.set( - 1.05 - .55 * k - .10 * g, s * - .25, 0 ); mao[ i ].rotation.x = .25 + .06 * Math.sin( t * 1.7 + i ); } );
-
-	};
 
 }
 
@@ -180,7 +141,7 @@ const MONTA = {
 
 	joseph( p ) {
 
-		const g = grupo( p.grupo, .62, 0, - .92 ); g.rotation.y = - .22; g.userData.solto = true; return guardiao( g );
+		const g = grupo( p.grupo ); g.userData.solto = true; return guarda( p, g );
 
 	},
 

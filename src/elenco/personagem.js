@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { uniform, attribute } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { MaterialPele, MaterialCabelo, MaterialOlho, MaterialCornea, MaterialTecido, MaterialBoca, escalaUV } from './materiais.js';
+import { MaterialPele, MaterialCabelo, MaterialOlho, MaterialCornea, MaterialTecido, MaterialArmadura, MaterialJoia, MaterialBoca, escalaUV } from './materiais.js';
 import { CAMADA, RAIZ } from './comum.js';
 import { equipa } from './equipa.js';
 export { CAMADA, RAIZ };
@@ -17,7 +17,7 @@ function tecidosComuns() {
 
 	if ( comuns ) return comuns;
 	const T = n => { const t = imagens.load( `${RAIZ}assets/elenco/tecido/${n}.webp` ); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
-	comuns = Object.fromEntries( [ 'micropele', 'suor', 'la', 'sarja', 'popeline', 'jeans', 'poliester', 'malha' ].map( n => [ n, T( n ) ] ) );
+	comuns = Object.fromEntries( [ 'micropele', 'suor', 'la', 'sarja', 'popeline', 'jeans', 'poliester', 'malha', 'couro' ].map( n => [ n, T( n ) ] ) );
 	return comuns;
 
 }
@@ -33,7 +33,7 @@ const CARA = {
 	nexus: { sorriso: .14, piscar: .04 },
 	dollzita: { sorriso: .16 },
 	souza: { bravo: .22 },
-	joseph: { sorriso: .08, bravo: .14, piscar: .03 },
+	joseph: { sorriso: .42, bravo: .40 },
 	cavalo: { sorriso: .24 },
 	daviangel: { sorriso: .22 },
 	omnimark: { bravo: .16, sorriso: .06 }
@@ -41,8 +41,11 @@ const CARA = {
 const CARA_POSE = {
 	neex: { sorriso: .55 }, b3nny: { sorriso: .8, surpresa: .2 }, bennet: { bravo: 1, forca: .8, boca: .55 }, geraldo: { sorriso: .5, bravo: .3 },
 	stef: { sorriso: .45, bravo: .15 }, ripduck: { sorriso: .7, surpresa: .15 }, nexus: { sorriso: .75 }, dollzita: { sorriso: .7, surpresa: .2 }, souza: { bravo: .75, forca: .25, boca: .45 },
-	joseph: { sorriso: .3, bravo: .25 }, cavalo: { sorriso: .9, boca: .2 }, daviangel: { sorriso: .65 }, omnimark: { sorriso: .25, bravo: .35 }
+	joseph: { sorriso: .30, bravo: .85 }, cavalo: { sorriso: .9, boca: .2 }, daviangel: { sorriso: .65 }, omnimark: { sorriso: .25, bravo: .35 }
 };
+
+// Gargalhada que faz parte do movimento parado: de quando a quando (s), a cara e quantas vezes por segundo o queixo bate
+const RISO = { joseph: { de: .28, ate: 3.1, cara: { riso: .95, sorriso: .10, bravo: .30 }, ritmo: 4.6 } };
 
 // Cor dos fios: cabelo, pontas [cor, onde começa, onde termina], mechas marcadas e pelos do rosto
 const FIO = {
@@ -51,7 +54,7 @@ const FIO = {
 	nexus: { cor: [ .0105, .0072, .0056 ], brilho: .8, ponta: [ [ .62, .165, .018 ], .60, .80 ], pelo: [ .0070, .0048, .0038 ], fosco: .6 },
 	dollzita: { cor: [ .86, .075, .270 ], fosco: 1.25, ponta: [ [ .42, .150, .80 ], .34, .92 ], pelo: [ .075, .034, .036 ] },
 	souza: { cor: [ .038, .0165, .0088 ], pelo: [ .034, .0145, .0078 ] },
-	joseph: { cor: [ .0098, .0078, .0074 ], brilho: 1.0, mecha: [ .46, .45, .47 ], pelo: [ .0085, .0062, .0056 ] },
+	joseph: { cor: [ 1, .63, .150 ], tinta: .86, fosco: 2.5, brilho: .8, pelo: [ .020, .0105, .0062 ] },
 	cavalo: { cor: [ .092, .0370, .0135 ], ponta: [ [ .42, .185, .058 ], .40, .98 ], tinta: .70, brilho: .6, pelo: [ .026, .0135, .0078 ] },
 	daviangel: { cor: [ 1.0, .80, .46 ], fosco: 2.5, pelo: [ .115, .078, .048 ] },
 	omnimark: { cor: [ .024, .0135, .0088 ], tinta: .56, brilho: .9, pelo: [ .0125, .0074, .0052 ] }
@@ -72,12 +75,14 @@ const PANO = {
 	brocado: { trama: 'popeline', tile: .18, forca: .30, fio: .20, lanugem: .26, corLanugem: [ .62, .45, .85 ], brilho: .85 },
 	seda: { trama: 'popeline', tile: .14, forca: .22, fio: .12, lanugem: .16, corLanugem: [ .8, .7, .9 ], brilho: 1 },
 	meia: { trama: 'malha', tile: .18, forca: .60, fio: .40, lanugem: .16, brilho: .4 },
-	lycra: { trama: 'poliester', tile: .15, forca: .55, fio: .30, brilho: .95, luz: 5 }
+	lycra: { trama: 'poliester', tile: .15, forca: .55, fio: .30, brilho: .95, luz: 5 },
+	couro: { trama: 'couro', tile: .12, forca: .85, fio: .45, brilho: 1 },
+	brim: { trama: 'sarja', forca: .50, fio: .45, lanugem: .05, corLanugem: [ .9, .75, .3 ], brilho: .5, viva: 1.32, avesso: [ .006, .006, .007 ] }
 };
 // Sol virado (graus) só para quem tem a arma entre a luz e o rosto
 const SOL = { stef: { sol: 66, noite: 79 } };
 // Folga entre a sola e o chão no arquivo de cada um (metros): aqui todo mundo pisa de verdade
-const PISO = { neex: .0055, geraldo: .0056, ripduck: .0050, nexus: .0056, souza: .0052, joseph: .0054, cavalo: .0061, daviangel: .0051, b3nny: .0056, bennet: .0068 };
+const PISO = { neex: .0055, geraldo: .0056, ripduck: .0050, nexus: .0056, souza: .0052, cavalo: .0061, daviangel: .0051, b3nny: .0056, bennet: .0068 };
 const SAPATO = { stef: .16, nexus: .12, souza: .16, ripduck: .45, daviangel: .14, dollzita: .12, joseph: .02, cavalo: .35, omnimark: .12 };
 
 // Letras do português → forma da boca
@@ -88,18 +93,18 @@ export class Personagem {
 	constructor( nome, dados, gltf ) {
 
 		this.nome = nome; this.dados = dados; this.grupo = new THREE.Group(); this.grupo.name = nome;
-		const cena = gltf.scene.children[ 0 ] ?? gltf.scene; this.modelo = cena;
-		const x = cena.userData; this.escala = dados.escala ?? 1; this.altura = ( x.altura + ( x.flutua ?? 0 ) ) * this.escala; this.velocidade = x.velocidade * this.escala;
+		const [ cena = gltf.scene, companheiro = null ] = gltf.scene.children; this.modelo = cena; this.companheiro = companheiro; // quem luta ao lado dele vem no mesmo arquivo
+		const x = cena.userData; this.escala = dados.escala ?? 1; this.altura = ( x.altura + ( x.flutua ?? 0 ) ) * this.escala; this.velocidade = x.velocidade * this.escala; this.postura = x.postura === 1; this.manter = .32; this.entrada = this.postura ? 'parado' : 'pose'; // movimento de quando ele é escolhido
 		cena.scale.setScalar( this.escala ); cena.position.y -= ( PISO[ nome ] ?? 0 ) * this.escala; this.grupo.add( cena );
 		this.osso = {}; this.malha = {}; this.texturas = new Set();
 		cena.traverse( o => { if ( o.isBone ) this.osso[ o.name ] = o; if ( o.isMesh ) this.malha[ o.name ] = o; } );
 		this.grupo.updateMatrixWorld( true ); this.repouso = {}; for ( const n in this.osso ) this.repouso[ n ] = this.osso[ n ].getWorldPosition( new THREE.Vector3() ).divideScalar( this.escala );
 		this.boca = uniform( 0 ); this.racha = nome === 'b3nny' ? uniform( 0 ) : null; this.fator = 1; this.luz = {}; this.sol = SOL[ nome ] ?? {};
-		this.material(); this.carga = equipa( this );
+		this.movimentos = Object.fromEntries( gltf.animations.map( c => [ c.name, c ] ) ); this.material(); this.carga = equipa( this );
 		this.rostos = Object.values( this.malha ).filter( m => m.morphTargetDictionary && Object.keys( m.morphTargetDictionary ).length );
 		this.peso = {}; for ( const k in this.rostos[ 0 ].morphTargetDictionary ) this.peso[ k ] = 0;
 		this.mixer = new THREE.AnimationMixer( cena ); this.clipes = {};
-		for ( const c of gltf.animations ) { this.clipes[ c.name ] = [ this.mixer.clipAction( c ), this.mixer.clipAction( c.clone() ) ]; }
+		for ( const c of gltf.animations ) { if ( c.name.startsWith( 'g_' ) ) continue; this.clipes[ c.name ] = [ this.mixer.clipAction( c ), this.mixer.clipAction( c.clone() ) ]; }
 		this.frente = this.medeFrente(); this.giroMov = this.frente.parado;
 		this.olhar = { x: 0, y: 0, ax: 0, ay: 0, prox: 0, cab: new THREE.Vector2() };
 		this.pisca = { em: 1.2, t: - 1 }; this.t = 0; this.fala = null; this.modo = null; this.giro = 0; this.rumo = 0; this.depois = null; this.tremor = 0;
@@ -139,22 +144,25 @@ export class Personagem {
 			m.layers.set( CAMADA ); m.castShadow = ! /cornea|olho|dentes|lingua$/.test( n ); m.receiveShadow = true; m.frustumCulled = false;
 			const t = mapas( m ), esc = m.geometry.attributes.uv ? escalaUV( m.geometry ) : null; let novo;
 
-			if ( n === 'cabeca' || n === 'corpo' ) { this.luz[ n ] = t.luz; novo = new MaterialPele( { ...t, poros: T.micropele, suor: T.suor }, { escala: esc, parte: n, rosto: olhoY - .032, peito: cab.y - .32, poros: n === 'cabeca' ? .75 : .9, racha: this.racha } ); }
+			if ( n === 'cabeca' || n === 'corpo' || n === 'pescoco' ) { this.luz[ n ] = t.luz; novo = new MaterialPele( { ...t, poros: T.micropele, suor: T.suor }, { escala: esc, parte: n, rosto: olhoY - .032, peito: cab.y - .32, poros: n === 'cabeca' ? .75 : .9, racha: this.racha } ); }
 			else if ( n.startsWith( 'olho_' ) || n.startsWith( 'cornea_' ) ) {
 
 				m.geometry.computeBoundingSphere(); const l = n.slice( - 1 ), g = ( this.giroOlho ??= {} )[ l ] ??= uniform( new THREE.Matrix3() );
 				const R = M[ 'olho_' + l ].geometry.boundingSphere ?? ( M[ 'olho_' + l ].geometry.computeBoundingSphere(), M[ 'olho_' + l ].geometry.boundingSphere );
-				novo = n.startsWith( 'olho' ) ? new MaterialOlho( t, { giro: g, R: R.radius } ) : new MaterialCornea( { giro: g, R: R.radius } );
+				novo = n.startsWith( 'olho' ) ? new MaterialOlho( t, { giro: g, R: R.radius, palpebra: m.userData.palpebra } ) : new MaterialCornea( { giro: g, R: R.radius } );
 				m.renderOrder = n.startsWith( 'cornea' ) ? 3 : 0;
 
 			} else if ( n === 'cabelo' ) novo = new MaterialCabelo( { fios: t.cor }, { ...fio, balanco: .010, cheio: 1.0, corte: .46, solto: m.isSkinnedMesh } );
+			else if ( n === 'cabelo_base' ) novo = new MaterialCabelo( { fios: t.cor }, { ...fio, balanco: .010, solido: .50, solto: m.isSkinnedMesh } );
 			else if ( n === 'pelinhos' ) { novo = new MaterialCabelo( { fios: t.cor }, { cor: fio.pelo ?? [ .0095, .0058, .0040 ], rug: .6, suave: true, engrossa: .06, cheio: 1.2, fosco: .35, brilho: .45, tinta: .56 } ); m.renderOrder = 1; m.castShadow = false; }
 			else if ( n === 'cilios' ) { novo = new MaterialCabelo( { fios: t.cor }, { cor: [ .005, .004, .0035 ], rug: .6, suave: true, engrossa: .08, cheio: 1.3, fosco: .3 } ); m.renderOrder = 4; }
 			else if ( n === 'dentes' || n === 'lingua' ) { m.geometry.computeBoundingBox(); novo = new MaterialBoca( t.cor, { frente: m.geometry.boundingBox.max.z, aberta: this.boca, tom: n === 'lingua' ? [ .72, .46, .44 ] : undefined, rug: n === 'lingua' ? .35 : .2 } ); }
 			else if ( n.includes( '__' ) ) {
 
 				const pano = PANO[ n.split( '__' )[ 1 ] ], a = m.material;
-				if ( pano && t.cor ) novo = new MaterialTecido( { ...t, trama: T[ pano.trama ] }, { ...pano, escala: esc } );
+				if ( n.endsWith( '__armadura' ) ) novo = new MaterialArmadura( t );
+				else if ( n.endsWith( '__joia' ) ) novo = new MaterialJoia( t );
+				else if ( pano && t.cor ) novo = new MaterialTecido( { ...t, trama: T[ pano.trama ] }, { ...pano, escala: esc } );
 				else { novo = new THREE.MeshPhysicalNodeMaterial( { color: a.color, roughness: a.roughness, metalness: a.metalness, side: THREE.DoubleSide } ); novo.aoNode = attribute( 'color', 'vec4' ).r.clamp( 0, 1 ); }
 
 			} else if ( n === 'blazer' ) novo = new MaterialTecido( { ...t, trama: T.la }, { escala: esc, forca: .55, fio: .55, lanugem: .30, corLanugem: [ .30, .36, .55 ], brilho: .45 } );
@@ -186,6 +194,7 @@ export class Personagem {
 	/** Cada movimento gravado olha para um lado: mede o rumo médio do peito para virar o corpo de frente */
 	medeFrente() {
 
+		if ( this.postura ) return { andar: 0, parado: 0, pose: 0 }; // pose desenhada à mão já olha para o lado certo
 		const r = { andar: 0 }, f = new THREE.Vector3(), q = new THREE.Quaternion(), inv = this.grupo.getWorldQuaternion( new THREE.Quaternion() ).invert();
 		for ( const m of [ 'parado', 'pose' ] ) {
 
@@ -239,7 +248,9 @@ export class Personagem {
 		if ( this.modo !== 'andar' && this.acao.time > clip.duration - .7 ) this.age( this.modo === 'pose' ? 'parado' : 'parado', .65 ), this.modo = 'parado';
 		if ( this.modo === 'parado' && this.acao.time > clip.duration - .7 ) { this.modo = null; this.age( 'parado', .65 ); }
 		this.mixer.update( dt );
-		const manter = this.modo === 'andar' ? .55 : .32; for ( const n of [ 'neck_01', 'head' ] ) { const b = this.osso[ n ]; if ( b ) { const e = new THREE.Euler().setFromQuaternion( b.quaternion, 'YXZ' ); e.y *= manter; b.quaternion.setFromEuler( e ); } }
+		// captura de movimento: o rosto não fica virado para o lado. Pose desenhada: fica como foi desenhada
+		this.manter = suave( this.manter, this.modo === 'andar' ? .55 : this.postura ? 1 : .32, 8, dt );
+		if ( this.manter < .995 ) for ( const n of [ 'neck_01', 'head' ] ) { const b = this.osso[ n ]; if ( b ) { const e = new THREE.Euler().setFromQuaternion( b.quaternion, 'YXZ' ); e.y *= this.manter; b.quaternion.setFromEuler( e ); } }
 
 		this.passeia( dt ); this.giroMov = suave( this.giroMov, this.frente[ this.modo ] ?? 0, 6, dt ); this.grupo.rotation.y = this.rumo + this.giro - this.giroMov;
 
@@ -270,13 +281,14 @@ export class Personagem {
 	rosto( dt, camera ) {
 
 		const O = this.olhar, cab = this.osso.head; cab.updateWorldMatrix( true, false );
-		// para onde a câmera está, vista da cabeça
+		// para onde a câmera está, vista do pescoço (ou da própria cabeça, quando a pose já escolheu o rumo dela)
+		const livre = this.postura && this.modo !== 'andar';
 		const p = camera.getWorldPosition( new THREE.Vector3() ), olho = this.malha.olho_e.getWorldPosition( new THREE.Vector3() ).add( this.malha.olho_d.getWorldPosition( new THREE.Vector3() ) ).multiplyScalar( .5 );
-		const d = p.clone().sub( olho ), pai = cab.parent.getWorldQuaternion( new THREE.Quaternion() ).invert(), dp = d.clone().applyQuaternion( pai ).normalize();
+		const d = p.clone().sub( olho ), pai = ( livre ? cab : cab.parent ).getWorldQuaternion( new THREE.Quaternion() ).invert(), dp = d.clone().applyQuaternion( pai ).normalize();
 		const yaw = Math.atan2( dp.x, dp.z ), pit = Math.asin( lim( dp.y, - 1, 1 ) ), ve = Math.abs( yaw ) < 1.35 ? 1 : 0;
 		// a cabeça acompanha um pouco
-		const kx = lim( yaw, - .55, .55 ) * .78 * ve, ky = lim( pit, - .35, .35 ) * .80 * ve; O.cab.x = suave( O.cab.x, kx, 3.2, dt ); O.cab.y = suave( O.cab.y, ky, 3.2, dt );
-		const q = new THREE.Quaternion().setFromEuler( new THREE.Euler( - O.cab.y, O.cab.x, 0, 'YXZ' ) ); cab.quaternion.premultiply( q ); cab.updateWorldMatrix( false, true );
+		const seg = livre ? .45 : 1, kx = lim( yaw, - .55, .55 ) * .78 * ve * seg, ky = lim( pit, - .35, .35 ) * .80 * ve * seg; O.cab.x = suave( O.cab.x, kx, 3.2, dt ); O.cab.y = suave( O.cab.y, ky, 3.2, dt );
+		const q = new THREE.Quaternion().setFromEuler( new THREE.Euler( - O.cab.y, O.cab.x, 0, 'YXZ' ) ); if ( livre ) cab.quaternion.multiply( q ); else cab.quaternion.premultiply( q ); cab.updateWorldMatrix( false, true );
 		// olhos: pulos rápidos entre pontos, quase sempre na câmera
 		if ( ( O.prox -= dt ) < 0 ) { const foge = Math.random() < .22; O.sx = foge ? ( Math.random() - .5 ) * .34 : ( Math.random() - .5 ) * .045; O.sy = foge ? ( Math.random() - .5 ) * .16 : ( Math.random() - .5 ) * .03; O.prox = foge ? .4 + Math.random() * .7 : .7 + Math.random() * 2.2; }
 		const dc = d.applyQuaternion( cab.getWorldQuaternion( new THREE.Quaternion() ).invert() ).normalize();
@@ -288,16 +300,18 @@ export class Personagem {
 		const P = this.pisca; if ( ( P.em -= dt ) < 0 ) { P.t = 0; P.em = Math.random() < .16 ? .28 : 1.8 + Math.random() * 3.6; }
 		let fecha = 0; if ( P.t >= 0 ) { P.t += dt; const a = P.t; fecha = a < .07 ? a / .07 : a < .10 ? 1 : a < .24 ? 1 - ( a - .10 ) / .14 : 0; if ( a > .24 ) P.t = - 1; }
 		const alvo = { ...CARA[ this.nome ] }; if ( this.modo === 'pose' ) Object.assign( alvo, CARA_POSE[ this.nome ] ); if ( this.cara ) Object.assign( alvo, this.cara );
+		const R = RISO[ this.nome ], tr = this.acao.time, rindo = R && ! this.fala && ! this.cara && this.modo === 'parado' && tr > R.de && tr < R.ate;
+		if ( rindo ) { Object.assign( alvo, R.cara ); alvo.riso *= .88 + .12 * Math.sin( 2 * Math.PI * R.ritmo * tr ); }
 		const F = this.fala; if ( F ) { F.t += dt; while ( F.i < F.s.length - 1 && F.s[ F.i + 1 ][ 0 ] <= F.t ) F.i ++; const b = F.s[ F.i ]?.[ 1 ]; if ( b ) alvo[ b ] = .82; if ( F.t > F.dur + .15 ) this.fala = null; }
 		for ( const k in this.peso ) {
 
 			if ( k.startsWith( 'piscar' ) ) { const b = lim( ( alvo.piscar ?? 0 ) - .10 - O.ay * .60, - .30, .6 ); this.peso[ k ] = b + ( 1 - b ) * fecha; } // a pálpebra acompanha o olhar
-			else this.peso[ k ] = suave( this.peso[ k ], alvo[ k ] ?? 0, k.startsWith( 'fala' ) ? 22 : 7, dt );
+			else this.peso[ k ] = suave( this.peso[ k ], alvo[ k ] ?? 0, k.startsWith( 'fala' ) ? 22 : k === 'riso' ? 15 : 7, dt );
 
 		}
 
 		for ( const m of this.rostos ) for ( const k in this.peso ) { const i = m.morphTargetDictionary[ k ]; if ( i !== undefined ) m.morphTargetInfluences[ i ] = this.peso[ k ]; }
-		const s = this.peso; this.boca.value = lim( s.boca + s.forca * .6 + s.fala_a * .7 + s.fala_e * .4 + s.fala_o * .5 + s.sorriso * .1, 0, 1 );
+		const s = this.peso; this.boca.value = lim( s.boca + s.forca * .6 + s.fala_a * .7 + s.fala_e * .4 + s.fala_o * .5 + s.sorriso * .1 + ( s.riso ?? 0 ) * .9, 0, 1 );
 
 	}
 

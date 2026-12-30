@@ -154,7 +154,7 @@ async function escolhe( id ) {
 	} finally { clearTimeout( lento ); barra( id, 1 ); }
 	if ( n !== pedido ) return; mostraLegenda( '', 0 ); await ritmo.proxima();
 	await naFila( () => n === pedido && poeNoPalco( p, id ) ); if ( n !== pedido ) return;
-	limpa( [ id ] ); adianta( id ); p.age( 'pose', 0 ); marcaModo( 'pose' ); botao.disabled = false;
+	limpa( [ id ] ); adianta( id ); p.age( p.entrada, 0 ); marcaModo( p.entrada ); botao.disabled = false;
 	if ( id === 'b3nny' ) setTimeout( () => { if ( est.id === 'b3nny' ) baixa( 'bennet' ).catch( () => 0 ); }, 1500 );
 
 }
@@ -408,7 +408,7 @@ async function abre() {
 	const quer = location.hash.slice( 1 ), id = quer === 'bennet' ? 'b3nny' : GRADE.includes( quer ) ? quer : 'neex', e = ELENCO[ id ]; baixa( id ).catch( () => 0 );
 	await cen.monta( f => diz( null, f * .5 ) ); quad = new Quadro( r, cen, cam ); brasas = new Brasas( r, cen.cena ); marcaHora();
 	diz( `Chamando ${e.nome}`, .5 ); const p = await traz( id, f => diz( null, .5 + f * .4 ) ); diz( 'Acendendo a luz', .92 ); await espera( .05 );
-	est.id = id; tela.hidden = false; marcaGrade( id ); pintaCartaz( id ); mede(); await poeNoPalco( p, id ); p.age( 'pose', 0 ); marcaModo( 'pose' ); botao.disabled = false;
+	est.id = id; tela.hidden = false; marcaGrade( id ); pintaCartaz( id ); mede(); await poeNoPalco( p, id ); p.age( p.entrada, 0 ); marcaModo( p.entrada ); botao.disabled = false;
 	passo( .016, performance.now() ); await espera( .05 ); passo( .016, performance.now() ); quad.f.escuro.value = 0; diz( 'Pronto', 1 ); chat.assunto( id );
 	new ResizeObserver( mede ).observe( palco ); addEventListener( 'resize', mede );
 	if ( import.meta.env.DEV && location.search.includes( 'teste' ) ) { vivo = false; window.__jogo = { est, r, cen, cam, quad, brasas, ritmo, vivos, chat, passo, escolhe, mudaHora, viraBennet, voltaB3nny, gigachad, poeZoom, marcaModo, fala, danca, mede, luz }; $( '#abertura' ).remove(); document.title = 'pronto'; return; }

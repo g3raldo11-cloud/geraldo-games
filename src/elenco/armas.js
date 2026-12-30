@@ -40,11 +40,6 @@ export const letra = ( x, t, px, py, s, cor, o = {} ) => { x.fillStyle = cor; x.
 const gasta = ( x, w, h, n, cores = [ '#000', '#fff' ], a = .12 ) => { for ( let i = 0; i < n; i ++ ) { x.globalAlpha = Math.random() * a; x.fillStyle = cores[ i % cores.length ]; x.fillRect( Math.random() * w, Math.random() * h, 1 + Math.random() * 40, 1 + Math.random() * 3 ); } x.globalAlpha = 1; };
 export const pintado = ( t, rug = .5, o = {} ) => { const m = new THREE.MeshPhysicalNodeMaterial( { metalness: 0, transparent: !! o.alfa, clearcoat: o.verniz ?? 0 } ), c = texture( t, uv() ); m.colorNode = o.alfa ? c : c.rgb; m.roughnessNode = mx_fractal_noise_float( positionLocal.mul( 12 ), 3 ).mul( .12 ).add( rug ); if ( o.luz ) m.emissiveNode = c.rgb.mul( o.luz ); return m; };
 
-/** Engrenagem de n dentes e raio R, com furo no meio e raios */
-export const engrenagem = ( pai, n, R, fundo, mat, furo = .22, raios = 5 ) => { const s = new THREE.Shape(), p = [], d = R * 2 / n * 1.05; for ( let i = 0; i < n; i ++ ) for ( const [ a, r ] of [ [ - .30, R - d ], [ - .17, R ], [ .17, R ], [ .30, R - d ] ] ) { const t = ( i + a ) / n * 2 * Math.PI; p.push( new THREE.Vector2( Math.cos( t ) * r, Math.sin( t ) * r ) ); } s.setFromPoints( p ); const c = new THREE.Path(); c.absarc( 0, 0, R * furo * .5, 0, 2 * Math.PI, true ); s.holes.push( c ); const r0 = R * furo * .5 + R * .16, r1 = R - d * 2.2; if ( raios ) for ( let i = 0; i < raios; i ++ ) { const a0 = ( i + .13 ) / raios * 2 * Math.PI, a1 = ( i + .87 ) / raios * 2 * Math.PI, q = new THREE.Path(); q.absarc( 0, 0, r1, a0, a1, false ); q.absarc( 0, 0, r0, a1, a0, true ); q.closePath(); s.holes.push( q ); } return poe( pai, chapa( s, fundo, Math.min( .006, fundo * .2 ), 2 ), mat ); };
-/** Ponteiro de relógio de comprimento l */
-export const ponteiro = ( pai, l, w, mat, z = 0 ) => { const s = new THREE.Shape(); s.moveTo( - w * .5, - .11 ); s.lineTo( w * .5, - .11 ); s.lineTo( w * .42, l * .58 ); s.lineTo( w * 1.25, l * .70 ); s.lineTo( 0, l ); s.lineTo( - w * 1.25, l * .70 ); s.lineTo( - w * .42, l * .58 ); s.closePath(); return poe( pai, chapa( s, .014, .004, 2 ), mat, 0, 0, z ); };
-
 /** Microfone de mão: o cabo corre em y e a bola fica em cima */
 export function microfone() {
 
@@ -170,18 +165,6 @@ export const FAZ = {
 		const fio = [ [ 0, 1.33, - .155 ], [ .03, 1.18, - .17 ], [ .06, .95, - .08 ], [ - .03, .72, .03 ], [ .035, .5, .05 ], [ - .03, .28, .04 ], [ .06, .07, .05 ], [ .22, .012, .16 ], [ .42, .012, .05 ], [ .50, .012, - .20 ], [ .30, .012, - .36 ], [ .02, .012, - .30 ], [ - .25, .012, - .42 ], [ - .60, .012, - .60 ] ]; poe( g, tubo( fio, .0045, 260, 10 ), couro( '#101012' ) );
 		const os = [], on = new THREE.Group(); on.position.set( 0, 1.52, .13 ); on.rotation.x = - .55; g.add( on ); for ( let i = 0; i < 3; i ++ ) { const f = uniform( 0 ), mt = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide } ); mt.colorNode = vec4( vec3( 3.2, .55, .12 ).mul( f ), 1 ); const o = poe( on, new THREE.TorusGeometry( 1, .012, 8, 120 ), mt ); o.userData.semSombra = true; os.push( [ o, f ] ); }
 		g.scale.setScalar( 1.08 ); return { altura: 1.72, flutua: 0, passo: () => os.forEach( ( [ o, f ], i ) => { const k = ( ( ritmo.n + ritmo.fase ) / 3 + i / 3 ) % 1, e = ( k + 1 ) % 1; o.scale.setScalar( .05 + e * .42 ); o.position.z = e * .30; f.value = Math.pow( 1 - e, 2 ) * .9 * Math.min( 1, e * 12 ); } ) };
-
-	},
-
-	// coração do guardião: engrenagens e ponteiros
-	joseph( g ) {
-
-		const ouro = metal( '#d9a441', .20 ), cobre = metal( '#b5653a', .28 ), aco = metal( '#aeb6c2', .22 ), negro = metal( '#2c2f38', .35 ), h = new THREE.Group(); g.add( h );
-		const engr = ( ...a ) => engrenagem( h, ...a );
-		poe( h, new THREE.TorusGeometry( .70, .034, 24, 160 ), ouro ); poe( h, new THREE.TorusGeometry( .615, .012, 14, 140 ), ouro, 0, 0, .02 ); const al = new THREE.RingGeometry( .615, .69, 140 ); negro.side = THREE.DoubleSide; poe( h, al, negro, 0, 0, .004 ); for ( let i = 0; i < 60; i ++ ) { const a = i / 60 * 2 * Math.PI, f = i % 5 === 0; poe( h, cx( f ? .014 : .005, f ? .055 : .026, .012, .002 ), f ? ouro : aco, Math.sin( a ) * .652, Math.cos( a ) * .652, .012, 0, 0, - a ); }
-		const G1 = engr( 36, .43, .040, ouro, .20, 6 ), G2 = engr( 18, .215, .045, cobre, .3, 5 ), G3 = engr( 24, .287, .036, aco, .24, 5 ), G4 = engr( 12, .145, .05, negro, .36, 0 ); G1.position.set( - .10, - .10, - .055 ); G2.position.set( .345, .325, - .055 ); G3.position.set( - .22, .30, - .11 ); G4.position.set( .33, - .32, - .10 ); for ( const o of [ G1, G2, G3, G4 ] ) poe( o, torno( [ [ 0, - .05 ], [ .03, - .05 ], [ .03, .04 ], [ .018, .05 ], [ 0, .052 ] ] ).rotateX( Math.PI / 2 ), aco );
-		const pont = ( ...a ) => ponteiro( h, ...a ); const PH = pont( .40, .05, aceso( '#ffd98a', 3, G.mul( 5 ).add( 1.3 ) ), .075 ), PM = pont( .58, .034, aco, .095 ); poe( h, torno( [ [ 0, 0 ], [ .046, 0 ], [ .046, .06 ], [ .03, .075 ], [ 0, .08 ] ] ).rotateX( Math.PI / 2 ), ouro, 0, 0, .05 );
-		const l = new THREE.PointLight( 0xffc46b, 1.2, 3, 1.6 ); l.position.set( 0, 0, - .25 ); l.layers.enable( CAMADA ); h.add( l ); h.position.set( 0, 1.03, 0 ); h.rotation.y = - .35; return { altura: 1.8, flutua: .05, passo: () => { const b = ritmo.n + 1 - Math.exp( - ritmo.fase * 11 ) * Math.cos( ritmo.fase * 26 ), a = b * .14; G1.rotation.z = a; G2.rotation.z = - a * 2 + .09; G3.rotation.z = - a * 1.5; G4.rotation.z = - a * 3; PM.rotation.z = - b * Math.PI / 30; PH.rotation.z = 1.05 - b * Math.PI / 360; } };
 
 	},
 

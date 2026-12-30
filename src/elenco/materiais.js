@@ -1,9 +1,9 @@
-// Materiais dos personagens: pele com luz passando por baixo, cabelo em fios, olho úmido e tecido com trama.
+// Materiais dos personagens: pele com luz passando por baixo, cabelo em fios, olho úmido, tecido com trama, armadura e vidro.
 import * as THREE from 'three/webgpu';
 import {
 	float, vec2, vec3, vec4, uniform, uv, texture, attribute, varying, normalMap, positionGeometry, positionWorld, positionViewDirection, normalView,
 	normalViewGeometry, normalWorldGeometry, transformNormalToView, BRDF_GGX, diffuseContribution, roughness, tangentLocal, normalLocal, mix, smoothstep,
-	clamp, pow, exp, sqrt, abs, sin, cos, dot, cross, normalize, max, length, mx_noise_float, screenCoordinate, time, dFdx, dFdy, log2, frontFacing, select,
+	clamp, pow, exp, sqrt, abs, sin, cos, dot, cross, normalize, max, length, refract, mx_noise_float, screenCoordinate, time, dFdx, dFdy, log2, floor, frontFacing, select,
 	positionLocal, normalGeometry, fract
 } from 'three/tsl';
 
@@ -212,22 +212,22 @@ class LuzCabelo extends THREE.LightingModel {
 
 export class MaterialCabelo extends THREE.MeshStandardNodeMaterial {
 
-	/** o: { cor, rug, balanco (m), suave, ponta: [cor, início, fim], mecha: cor das mechas marcadas, solto: os fios seguem os ossos } */
+	/** o: { cor, rug, balanco (m), suave, ponta: [cor, início, fim], mecha: cor das mechas marcadas, solto: os fios seguem os ossos, solido: volume fechado que fica por baixo dos fios } */
 	constructor( t, o = {} ) {
 
 		super( { side: THREE.DoubleSide } );
 		const c = attribute( 'color', 'vec4' ).clamp( 0, 1 ), p = uv();
 		const Tv = varying( transformNormalToView( o.solto ? tangentLocal : attribute( 'tangent', 'vec4' ).xyz ) ).normalize();
 		const Nv = varying( transformNormalToView( o.solto ? normalLocal : normalGeometry ) ).normalize();
-		const mapa = texture( t.fios, p ), fio = mapa.r.sub( .2 ).div( .8 ).clamp(); // fio: número sorteado de cada fio dentro da mecha
+		const mapa = texture( t.fios, p ), fio = o.solido ? mapa.r : mapa.r.sub( .2 ).div( .8 ).clamp(); // fio: número sorteado de cada fio dentro da mecha
 		let tom = vec3( ...( o.cor ?? [ .020, .0125, .0085 ] ) );
 		if ( o.ponta ) tom = mix( tom, vec3( ...o.ponta[ 0 ] ), smoothstep( o.ponta[ 1 ], o.ponta[ 2 ], c.r.add( c.g.sub( .5 ).mul( .16 ) ) ) );
 		if ( o.mecha ) tom = mix( vec3( ...o.mecha ), tom, c.a );
-		const cor = tom.mul( mix( .7, 1.35, c.g ) ).mul( mix( .45, 1.75, fio ) );
+		const cor = tom.mul( mix( .7, 1.35, c.g ) ).mul( mix( .45, 1.75, fio ) ).mul( o.solido ?? 1 );
 
 		// longe da câmera o fio fica mais fino que um pixel: compensa para o cabelo não sumir
 		const d = max( length( dFdx( p.mul( 1024 ) ) ), length( dFdy( p.mul( 1024 ) ) ) );
-		const a = mapa.a.mul( log2( d.max( 1 ) ).mul( o.engrossa ?? .22 ).add( 1 ) ).mul( o.cheio ?? 1 ).clamp();
+		const a = o.solido ? float( 1 ) : mapa.a.mul( log2( d.max( 1 ) ).mul( o.engrossa ?? .22 ).add( 1 ) ).mul( o.cheio ?? 1 ).clamp();
 		const V = positionViewDirection, N = normalize( Nv.sub( Tv.mul( dot( Nv, Tv ) ) ) );
 		// cada fio tem a sua própria inclinação: o brilho se quebra em linhas finas
 		const Tf = normalize( Tv.add( cross( N, Tv ).mul( fio.sub( .5 ).mul( .42 ) ) ).add( N.mul( fract( fio.mul( 7.31 ).add( c.g ) ).sub( .5 ).mul( .30 ) ) ) );
@@ -243,7 +243,8 @@ export class MaterialCabelo extends THREE.MeshStandardNodeMaterial {
 		const furo = fract( float( 52.9829189 ).mul( fract( dot( screenCoordinate.xy, vec2( .06711056, .00583715 ) ) ) ) );
 		this.maskShadowNode = fract( furo.add( c.g.mul( 7.13 ) ) ).lessThan( o.sombra ?? .58 );
 
-		if ( o.suave ) {
+		if ( o.solido ) this.maskShadowNode = null;
+		else if ( o.suave ) {
 
 			this.transparent = true; this.depthWrite = false; this.alphaTest = .01; this.forceSinglePass = true;
 
@@ -275,12 +276,14 @@ export class MaterialCabelo extends THREE.MeshStandardNodeMaterial {
 
 export class MaterialOlho extends THREE.MeshPhysicalNodeMaterial {
 
-	/** giro: uniform mat3 que leva o olho para os eixos da cabeça; R: raio do globo */
+	/** giro: uniform mat3 que leva o olho para os eixos da cabeça; R: raio do globo; palpebra: curvas da borda de cima e da de baixo */
 	constructor( t, o ) {
 
 		super( { roughness: .35, metalness: 0 } );
 		const q = o.giro.mul( positionGeometry ).div( o.R ); // posição no globo, sem depender para onde ele olha
-		const cima = smoothstep( .46, - .04, q.y ), baixo = smoothstep( - .62, - .22, q.y ), lado = smoothstep( .95, .45, abs( q.x ) );
+		// com o desenho das pálpebras (curvas em raios do globo), a sombra acompanha o corte do olho
+		const P = o.palpebra, curva = i => q.x.mul( P[ i + 3 ] ).add( P[ i + 2 ] ).mul( q.x ).add( P[ i + 1 ] ).mul( q.x ).add( P[ i ] );
+		const cima = P ? smoothstep( - .02, .28, curva( 0 ).sub( q.y ) ) : smoothstep( .46, - .04, q.y ), baixo = P ? smoothstep( - .03, .16, q.y.sub( curva( 4 ) ) ) : smoothstep( - .62, - .22, q.y ), lado = smoothstep( .95, .45, abs( q.x ) );
 		const oc = cima.mul( .80 ).add( .20 ).mul( baixo.mul( .45 ).add( .55 ) ).mul( lado.mul( .65 ).add( .35 ) );
 		const cor = texture( t.cor, uv() ).rgb;
 		this.colorNode = vec4( cor.mul( mix( vec3( .34, .20, .175 ), vec3( 1 ), oc ) ), 1 );
@@ -311,7 +314,7 @@ export class MaterialCornea extends THREE.MeshPhysicalNodeMaterial {
 
 export class MaterialTecido extends THREE.MeshPhysicalNodeMaterial {
 
-	/** t: { cor, normal, orm, trama, luz }  o: { escala, tile (m), forca, fio, lanugem, corLanugem, corte, luz: força do brilho próprio } */
+	/** t: { cor, normal, orm, trama, luz }  o: { escala, tile (m), forca, fio, lanugem, corLanugem, corte, avesso: cor do forro, viva: quanto a cor resiste à luz forte, luz: força do brilho próprio } */
 	constructor( t, o ) {
 
 		super( { side: THREE.DoubleSide } );
@@ -321,17 +324,60 @@ export class MaterialTecido extends THREE.MeshPhysicalNodeMaterial {
 		const tr = t.trama ? texture( t.trama, q ) : vec4( .5, .5, .5, 1 );
 		const nt = abre( tr.xy ).mul( o.forca ?? .8 ), oc = attribute( 'color', 'vec4' ).r.clamp( 0, 1 );
 		const fio = mix( 1, tr.z.mul( 2 ), o.fio ?? .5 );
-		this.colorNode = vec4( mapa.rgb.mul( fio ).mul( o.tom ?? 1 ), mapa.a );
 		// dobra apertada: o pedacinho de pano fica de costas para a câmera, mas ainda é o lado de fora. A luz dele segue o pano em volta
-		const Nf = normalViewGeometry, relevo = fecha( vec3( n.xy.add( nt ), n.z ) );
-		this.normalNode = select( frontFacing.not().and( dot( Nf, positionViewDirection ).greaterThan( .08 ) ), relevo.sub( Nf.mul( dot( relevo, Nf ).mul( 2 ) ) ), relevo );
+		const Nf = normalViewGeometry, relevo = fecha( vec3( n.xy.add( nt ), n.z ) ), costas = frontFacing.not(), dobra = dot( Nf, positionViewDirection ).greaterThan( .08 );
+		const cru = o.viva ? mix( vec3( dot( mapa.rgb, vec3( .2126, .7152, .0722 ) ) ), mapa.rgb, o.viva ) : mapa.rgb; // viva: cor forte que a curva de luz não desbota
+		const pano = o.avesso ? select( costas, vec3( ...o.avesso ), cru ) : cru; // avesso: cor do forro
+		this.colorNode = vec4( pano.mul( fio ).mul( o.tom ?? 1 ), mapa.a );
+		this.normalNode = select( costas.and( dobra ), relevo.sub( Nf.mul( dot( relevo, Nf ).mul( 2 ) ) ), relevo );
 		this.roughnessNode = orm.g.clamp( .2, 1 );
 		this.metalnessNode = float( 0 );
 		this.aoNode = oc;
-		this.specularIntensityNode = oc.mul( .75 ).add( .25 ).mul( o.brilho ?? .6 );
+		this.specularIntensityNode = oc.mul( .75 ).add( .25 ).mul( o.brilho ?? .6 ).mul( o.avesso ? select( costas, .2, 1 ) : 1 );
 		if ( o.lanugem ) { this.sheen = o.lanugem; this.sheenColor = new THREE.Color( ...( o.corLanugem ?? [ 1, 1, 1 ] ) ); this.sheenRoughness = .45; }
 		if ( o.corte ) { this.alphaTest = o.corte; this.alphaToCoverage = true; }
 		if ( t.luz ) this.emissiveNode = texture( t.luz, p ).rgb.mul( o.luz ?? 3 ).mul( U.batida.mul( .9 ).add( .75 ) );
+
+	}
+
+}
+
+// ───────────────────────────── armadura e vidro
+
+/** Metal, esmalte e laca na mesma peça: o mapa ORM diz a sombra (R), o polido (G) e onde é metal (B). */
+export class MaterialArmadura extends THREE.MeshPhysicalNodeMaterial {
+
+	constructor( t, o = {} ) {
+
+		super( { side: THREE.DoubleSide } );
+		const p = uv(), orm = texture( t.orm, p ), oc = attribute( 'color', 'vec4' ).r.clamp( 0, 1 );
+		this.colorNode = vec4( texture( t.cor, p ).rgb.mul( o.tom ?? 1 ), 1 );
+		this.normalNode = fecha( abre( texture( t.normal, p ).xyz ) );
+		this.roughnessNode = orm.g.clamp( .07, 1 );
+		this.metalnessNode = orm.b;
+		this.aoNode = oc.mul( orm.r );
+		this.specularIntensityNode = oc.mul( .7 ).add( .3 );
+		this.receivedShadowPositionNode = positionWorld.add( normalWorldGeometry.mul( .004 ) ).add( U.sol.mul( .004 ) );
+
+	}
+
+}
+
+/** Pedra de vidro: a superfície só reflete; a luz entra, dobra e bate nas facetas do fundo, que acendem com a música. */
+export class MaterialJoia extends THREE.MeshPhysicalNodeMaterial {
+
+	constructor( t, o = {} ) {
+
+		super( { roughness: .07, metalness: 0, clearcoat: 1, clearcoatRoughness: .02, ior: 1.62, side: THREE.DoubleSide } );
+		const cor = texture( t.cor, uv() ).rgb, V = positionViewDirection, N = normalView, f = dot( N, V ).abs().clamp( 0, 1 ), oc = attribute( 'color', 'vec4' ).r.clamp( 0, 1 );
+		const dentro = refract( V.negate(), N, 1 / 1.62 ), fundo = k => positionGeometry.add( dentro.mul( k ) ); // ponto onde o olhar bate, lá no fundo da pedra
+		// lapidação: três famílias de planos cortam o fundo em cacos, cada caco com o seu brilho
+		const caco = ( k, f, a, b, c ) => { const x = fundo( k ).mul( f ); return fract( sin( floor( dot( x, a ) ).mul( 12.9898 ).add( floor( dot( x, b ) ).mul( 78.233 ) ).add( floor( dot( x, c ) ).mul( 37.719 ) ) ).mul( 4375.85 ) ); };
+		const c1 = caco( .009, 150, vec3( .86, .50, .10 ), vec3( - .72, .66, .22 ), vec3( .08, 1, - .18 ) ), c2 = caco( .020, 96, vec3( .55, .83, .12 ), vec3( - .95, .28, .16 ), vec3( .30, - .94, .20 ) );
+		const faceta = c1.mul( .45 ).add( c2.mul( .55 ) ), brasa = pow( smoothstep( .45, .98, faceta ), 2 );
+		this.colorNode = vec4( cor.mul( cor.add( .15 ) ).mul( mix( .30, 1.25, faceta ) ).mul( mix( .6, 1, f ) ), 1 );
+		this.emissiveNode = cor.mul( cor.add( .10 ) ).mul( brasa.mul( 1.5 ).add( .30 ) ).mul( f ).mul( oc.mul( .6 ).add( .4 ) ).mul( U.batida.mul( .75 ).add( .45 ) ).mul( o.luz ?? .9 );
+		this.aoNode = oc;
 
 	}
 

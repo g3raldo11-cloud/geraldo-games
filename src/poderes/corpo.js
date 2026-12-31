@@ -77,7 +77,7 @@ export function espelho( o ) { const g = v => v && [ v[ 0 ], - ( v[ 1 ] ?? 0 ), 
 const qa = new Q4(), qb = new Q4(), qc = new Q4(), va = new V3(), vb = new V3(), I = new Q4();
 
 /** Um ator: quem está posando agora, com a sequência de poses e a hora de cada uma */
-class Ator {
+export class Ator {
 
 	constructor( boneco ) { this.b = boneco; this.seq = null; this.baque = 0; this.fase = Math.random() * 9; this.antes = null; this.mao = {}; }
 
@@ -142,6 +142,13 @@ export class Corpo {
 	toca( pers, seq, t0 = Math.round( batida.b ), op ) { this.ator( pers )?.toca( seq, t0, op ); }
 	solta( pers, em ) { this.ator( pers )?.solta( em ); }
 	baque( pers, f = 1 ) { const a = this.ator( pers ); if ( a ) a.baque = Math.max( a.baque, f ); }
+	/** Põe o corpo numa pose só para tirar o molde: fn() roda com ela no lugar, e o corpo volta como estava antes do próximo quadro */
+	molde( pers, pose, fn ) {
+
+		const a = this.ator( pers ); if ( ! a ) return null; const O = a.b.osso, p = O.pelvis, r = a.b.resolve( pose ), q0 = CORPO.map( n => O[ n ].quaternion.clone() ), p0 = p.position.clone();
+		for ( const n of CORPO ) O[ n ].quaternion.copy( r.q[ n ] ); p.position.copy( a.b.rep.pelvis ).add( r.desl ); if ( r.chao ) a.pisa( 1 ); p.updateWorldMatrix( true, true ); const x = fn(); CORPO.forEach( ( n, i ) => O[ n ].quaternion.copy( q0[ i ] ) ); p.position.copy( p0 ); p.updateWorldMatrix( false, true ); return x;
+
+	}
 	/** Depois de `pers.atualiza( dt )` de todo mundo */
 	atualiza( dt ) { for ( const a of this.m.values() ) a.passo( dt ); for ( const a of this.guardas.values() ) a.passo( dt ); }
 	esquece( pers ) { this.m.delete( pers ); this.guardas.delete( pers ); }

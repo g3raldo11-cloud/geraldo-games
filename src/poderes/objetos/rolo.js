@@ -1,12 +1,13 @@
 // Rolo compressor da firma do Tião: desenho próprio, sem marca de ninguém.
 import * as THREE from 'three/webgpu';
-import { poe, cil, cx, torno, tubo, metal, plastico, couro, pintado, desenho, letra, aceso } from '../../elenco/armas.js';
+import { papel } from './tinta.js';
+import { poe, cil, cx, torno, tubo, metal, plastico, couro, pintado, letra, aceso } from '../../elenco/armas.js';
 import { junta } from './junta.js';
 
 export function rolo() {
 
 	const g = new THREE.Group(), am = plastico( '#f2b200', .42, .5 ), preto = plastico( '#17171a', .55 ), aco = metal( '#9aa0a8', .34 ), escuro = metal( '#4a4c50', .5 ), banco = couro( '#1b1a1c' ), farol = aceso( '#fff1c8', 5 ), pi = Math.PI;
-	const faixa = pintado( desenho( 512, 128, ( x, w, h ) => { x.fillStyle = '#17171a'; x.fillRect( 0, 0, w, h ); x.fillStyle = '#f2b200'; for ( let i = - 1; i < 9; i ++ ) { x.beginPath(); x.moveTo( i * 72, h ); x.lineTo( i * 72 + 36, h ); x.lineTo( i * 72 + 100, 0 ); x.lineTo( i * 72 + 64, 0 ); x.fill(); } } ), .5 ), nome = pintado( desenho( 1024, 256, ( x, w, h ) => { x.fillStyle = '#f2b200'; x.fillRect( 0, 0, w, h ); letra( x, 'TERRAPLENAGEM', w / 2, 88, 104, '#17171a' ); letra( x, 'DO TIÃO', w / 2, 186, 92, '#17171a' ); } ), .45, { verniz: .5 } );
+	const faixa = pintado( papel( 512, 128, ( x, w, h ) => { x.fillStyle = '#17171a'; x.fillRect( 0, 0, w, h ); x.fillStyle = '#f2b200'; for ( let i = - 1; i < 9; i ++ ) { x.beginPath(); x.moveTo( i * 72, h ); x.lineTo( i * 72 + 36, h ); x.lineTo( i * 72 + 100, 0 ); x.lineTo( i * 72 + 64, 0 ); x.fill(); } } ), .5 ), nome = pintado( papel( 1024, 256, ( x, w, h ) => { x.fillStyle = '#f2b200'; x.fillRect( 0, 0, w, h ); letra( x, 'TERRAPLENAGEM', w / 2, 88, 104, '#17171a' ); letra( x, 'DO TIÃO', w / 2, 186, 92, '#17171a' ); } ), .45, { verniz: .5 } );
 	// tambor da frente, com as bordas chanfradas e o garfo
 	poe( g, torno( [ [ .20, - .95 ], [ .66, - .95 ], [ .70, - .92 ], [ .70, .92 ], [ .66, .95 ], [ .20, .95 ] ], .02, 60 ).rotateZ( pi / 2 ), aco, 0, .70, 1.45 ); for ( const s of [ - 1, 1 ] ) { poe( g, cil( .34, .34, .05, 40 ).rotateZ( pi / 2 ), escuro, s * .955, .70, 1.45 ); poe( g, cx( .10, .20, 1.25, .04 ), am, s * 1.03, .78, 1.00, - .10 ); poe( g, cil( .10, .10, .14, 24 ).rotateZ( pi / 2 ), preto, s * 1.05, .70, 1.45 ); }
 	poe( g, cx( 2.10, .34, .26, .05 ), faixa, 0, 1.02, .46 ); poe( g, cx( .50, .30, .70, .05 ), preto, 0, .82, .34 );

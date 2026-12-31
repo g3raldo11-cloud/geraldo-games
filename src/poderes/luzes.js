@@ -2,16 +2,16 @@
 // apagadas valem zero. A primeira faz sombra de verdade no chão e nos corpos, calculada pelos ossos de quem está perto.
 import * as THREE from 'three/webgpu';
 import { Fn, If, Loop, uniform, uniformArray, float, int, positionWorld, length, dot, max, mix, smoothstep, select } from 'three/tsl';
-import { CAMADA, clima, lim, F } from './comum.js';
+import { CAMADA, CELULAR, CAPRICHO, clima, lim, F } from './comum.js';
 
 const OSSOS = [ [ 'pelvis', 'neck_01', .150 ], [ 'neck_01', 'head', .105, .10 ], [ 'thigh_l', 'calf_l', .085 ], [ 'calf_l', 'foot_l', .060 ], [ 'thigh_r', 'calf_r', .085 ], [ 'calf_r', 'foot_r', .060 ], [ 'upperarm_l', 'lowerarm_l', .055 ], [ 'lowerarm_l', 'hand_l', .048, .10 ], [ 'upperarm_r', 'lowerarm_r', .055 ], [ 'lowerarm_r', 'hand_r', .048, .10 ] ];
 const CAPS = 24, a = new THREE.Vector3(), b = new THREE.Vector3(), t3 = new THREE.Vector3();
 
 export class Luzes {
 
-	constructor( pai, movel ) {
+	constructor( pai ) {
 
-		const n = this.quantas = movel ? 2 : 3; this.vez = 0;
+		const movel = CELULAR, n = this.quantas = Math.max( 1, Math.round( 3 * CAPRICHO ) ); this.vez = 0;
 		this.no = uniformArray( Array.from( { length: n * 2 }, () => new THREE.Vector4() ), 'vec4' ); // para a poeira
 		const caps = this.caps = uniformArray( Array.from( { length: CAPS * 2 }, () => new THREE.Vector4( 0, - 99, 0, .01 ) ), 'vec4' ), quantas = this.nCaps = uniform( 0, 'int' ), lugar = this.lugar = uniform( new THREE.Vector3() ), forca = this.forca = uniform( 0 );
 		const gente = uniform( 0 ).onObjectUpdate( ( { object } ) => object.layers.mask & 1 << CAMADA && ! object.v ? 1 : 0 ); // no próprio corpo a sombra só vale longe da pele

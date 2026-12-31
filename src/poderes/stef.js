@@ -18,7 +18,8 @@ function placa() {
 export default {
 
 	forma: 'octogono',
-	async prepara( k ) { if ( this.martelo ) return; const g = new THREE.Group(); FAZ.stef( g ); const h = g.children[ 0 ]; h.position.set( 0, - .37, 0 ); h.rotation.set( 0, 0, 0 ); this.martelo = junta( g ); this.bolhas = new Estoque( 2, bolha ); this.cupula = cupula( 'octogono' ); this.faixa = letreiro( 'MODO LENTO', 5 ); this.varre = varredura(); this.placas = new Estoque( 2, placa ); k.cacos.prepara( 'concreto', 'asfalto' ); for ( const d of [ 'rachadura', 'queimado' ] ) k.chao.mat( d ); k.chao.mat( 'area', 'octogono' ); k.chao.mat( 'onda', 'aro' ); await k.letras.apronta( '0123456789+PROIBIDOBANX' ); },
+	async prepara( k ) { if ( this.martelo ) return; const g = new THREE.Group(); FAZ.stef( g ); const h = g.children[ 0 ]; h.position.set( 0, - .37, 0 ); h.rotation.set( 0, 0, 0 ); h.traverse( o => { if ( o.geometry?.type === 'PlaneGeometry' ) o.rotation.z += Math.PI; } ); // cai de cabeça para baixo, e o BAN continua em pé
+		 this.martelo = junta( g ); this.bolhas = new Estoque( 2, bolha ); this.cupula = cupula( 'octogono' ); this.faixa = letreiro( 'MODO LENTO', 5 ); this.varre = varredura(); this.placas = new Estoque( 2, placa ); k.cacos.prepara( 'concreto', 'asfalto' ); for ( const d of [ 'rachadura', 'queimado' ] ) k.chao.mat( d ); k.chao.mat( 'area', 'octogono' ); k.chao.mat( 'onda', 'aro' ); await k.letras.apronta( '0123456789+PROIBIDOBANX' ); },
 	descarta() { for ( const o of [ this.martelo, this.cupula, this.faixa, this.varre ] ) o?.traverse( x => x.geometry?.dispose() ); this.bolhas?.descarta(); this.placas?.descarta(); },
 
 	poderes: [

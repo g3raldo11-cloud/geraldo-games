@@ -37,7 +37,7 @@ export class SombraCidade extends THREE.ShadowBaseNode {
 	constructor( luz, qualidade ) {
 
 		super( luz ); const L = qualidade >= .9 ? 2048 : qualidade >= .6 ? 1536 : 1024; this.centro = new THREE.Vector3(); this.dir = new THREE.Vector3( 0, 1, 0 );
-		this.niveis = [ { raio: 3.2, lado: L, tapas: 12, larg: 2.2, folga: .004, vies: - .0004, mask: 1 << CAMADA, longe: 24, cada: 1 }, { raio: 21, lado: L, tapas: 9, larg: 1.7, folga: .022, vies: - .0005, mask: 1 | 1 << CAMADA, longe: 130, cada: 1 }, { raio: 125, lado: L, tapas: 5, larg: 1.4, folga: .14, vies: - .0008, mask: 1, longe: 420, cada: 0 } ];
+		this.niveis = [ { raio: 3.2, lado: L, tapas: 12, larg: 2.2, folga: .004, vies: - .0004, mask: 1 << CAMADA, longe: 24, cada: 1 }, { raio: 21, lado: L, tapas: 9, larg: 1.7, folga: .022, vies: - .0005, mask: 1 | 1 << CAMADA, longe: 130, cada: 1 }, { raio: 125, lado: L, tapas: 5, larg: 1.4, folga: .14, vies: - .0008, mask: 1 << 3, longe: 420, cada: 0 } ];
 		if ( qualidade < .6 ) this.niveis.shift(); for ( const n of this.niveis ) { n.luz = new Luzinha(); const s = n.luz.shadow = luz.shadow.clone(); s.mapSize.set( n.lado, n.lado ); s.radius = n.larg; s.bias = n.vies; s.normalBias = n.folga; s.filterNode = filtro( n.tapas ); s.autoUpdate = false; s.needsUpdate = true; s.camera = new THREE.OrthographicCamera( - n.raio, n.raio, n.raio, - n.raio, .5, n.longe ); s.camera.layers.mask = n.mask; if ( ! ( n.mask & ~ 1 ) ) s.camera.layers.enable( 30 ); n.luz.name = `alcance ${n.raio}`; n.no = shadow( n.luz, s ); n.meio = uniform( new THREE.Vector3( 1e6, 0, 0 ) ); n.pos = new THREE.Vector3( 1e6, 0, 0 ); }
 		this.eixoX = uniform( new THREE.Vector3( 1, 0, 0 ) ); this.eixoY = uniform( new THREE.Vector3( 0, 1, 0 ) );
 

@@ -75,11 +75,11 @@ export class Cidade {
 	/** troca longe por perto conforme a câmera anda */
 	niveis( olho ) {
 
-		const agora = performance.now(); for ( const c of this.celas ) { const d = c.caixa.distanceToPoint( olho ), R = this.raioPerto; if ( d < R + 40 && ! c.malha && ! c.vem && this.pedidos < 3 ) this.pega( c ).catch( () => {} ); const v = c.malha && d < ( c.malha.visible ? R + 6 : R ); if ( c.malha ) { c.malha.visible = !! v; if ( v ) c.usada = agora; else if ( d > 230 && agora - c.usada > 2e4 ) { this.cena.remove( c.malha ); c.malha.geometry.dispose(); c.malha = null; } } if ( c.longe ) v ? c.longe.layers.disable( 0 ) : c.longe.layers.enable( 0 ); }
+		const agora = performance.now(); for ( const c of this.celas ) { const d = c.caixa.distanceToPoint( olho ), R = this.raioPerto; if ( d < R + 40 && ! c.malha && ! c.vem && this.pedidos < 3 ) this.pega( c ).catch( () => {} ); const v = c.malha && d < ( c.malha.visible ? R + 6 : R ); if ( c.malha ) { c.malha.visible = !! v; if ( v ) c.usada = agora; else if ( d > 230 && agora - c.usada > 2e4 ) { this.cena.remove( c.malha ); c.malha.geometry.dispose(); c.malha = null; } } if ( c.longe ) { const k = c.longe.layers; v ? k.disable( 0 ) : k.enable( 0 ); d < 150 ? k.enable( REFLEXO ) : k.disable( REFLEXO ); } }
 
 	}
 
-	lugaresDe( d ) { for ( const [ id, l ] of Object.entries( d.lugares ) ) this.lugares[ id ] = { nome: l.nome, pos: new THREE.Vector3( l.x, this.chaoC.chao( l.x, l.z ), l.z ), rumo: l.rumo || 0, raio: l.raio || 6 }; }
+	lugaresDe( d ) { for ( const [ id, l ] of Object.entries( d.lugares ) ) { const p = new THREE.Vector3( l.x, this.chaoC.chao( l.x, l.z ), l.z ); for ( let i = 0; i < 4 && this.chaoC.empurra( p, .6, 1.8 ); i ++ ); p.y = this.chaoC.chao( p.x, p.z ); this.lugares[ id ] = { nome: l.nome, pos: p, rumo: l.rumo || 0, raio: l.raio || 6 }; } }
 
 	mapaDe( d ) { this.mapa = { ruas: d.ruas, predios: d.predios, areas: d.areas, limites: d.limites }; }
 

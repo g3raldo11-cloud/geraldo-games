@@ -12,12 +12,18 @@ const TAM = uniformArray( CAMADAS.map( c => c.tam ), 'float' ), MASC = uniformAr
 const PI = Math.PI, TERRA = vec3( .33, .135, .062 );
 const golpeEm = ( f, k = 5 ) => exp( fract( f ).mul( - k ) );
 
+/** vaivém com peso: arranca no golpe, passa um pouco do ponto e assenta até a próxima batida ( - 1 a 1 ) */
+const vaivem = b => { const f = fract( b ), e = exp( f.mul( - 6.5 ) ).mul( cos( f.mul( 9.5 ) ) ).oneMinus(); return fract( floor( b ).mul( .5 ) ).mul( 4 ).sub( 1 ).mul( e.mul( 2 ).sub( 1 ) ); };
+
+/** a cidade inteira estica e pende no golpe, em onda que sai de onde o jogador está; só depende do lugar, então nada se solta da parede */
+export const pulsaMundo = pw => { const v = pw.xz.sub( C.centro.xz ), d = v.length(), b = C.batida.sub( d.mul( .011 ) ), f = fract( b ), m = exp( f.mul( - 4.2 ) ).mul( cos( f.mul( 10 ) ) ), h = pw.y.sub( C.centro.y ).add( 1 ).clamp( 0, 14 ), k = smoothstep( 120, 40, d ).mul( C.danca ); return vec3( vaivem( b ).mul( h ).mul( .0075 ), m.mul( h ).mul( .026 ), 0 ).mul( k ); };
+
 /** quanto um ponto anda agora: jeito diz como, fase desencontra um do outro, peso é o tamanho em metros */
 export const danca = ( tipo, fase, pw ) => {
 
 	const b = C.batida, f = fract( b.sub( fase.mul( .2 ) ) ), d = fract( b.mul( .5 ).add( step( .5, fase ).mul( .5 ) ) ).mul( 2 ), g = fract( b );
-	const lado = sin( b.sub( fase.mul( .5 ) ).mul( PI ) ), galho = sin( C.tempo.mul( .9 ).add( fase.mul( 6.28 ) ).add( pw.x.mul( .21 ) ).add( pw.z.mul( .17 ) ) ).mul( .30 ).add( lado.mul( lado.abs().add( .25 ).pow( - .45 ) ).mul( .62 ) ).add( exp( f.mul( - 5 ) ).mul( cos( f.mul( 12 ) ) ).mul( .22 ) );
-	const balanca = sin( b.add( fase ).mul( PI ) ).add( exp( f.mul( - 6 ) ).mul( .25 ) ), pula = d.lessThan( 1 ).select( d.mul( d.oneMinus() ).mul( 4 ), 0 ), cone = exp( g.mul( - 9 ) ).mul( cos( g.mul( 26 ) ) );
+	const galho = sin( C.tempo.mul( .9 ).add( fase.mul( 6.28 ) ).add( pw.x.mul( .21 ) ).add( pw.z.mul( .17 ) ) ).mul( .30 ).add( vaivem( b.sub( fase.mul( .12 ) ) ).mul( .75 ) ).add( exp( f.mul( - 5 ) ).mul( cos( f.mul( 12 ) ) ).mul( .22 ) );
+	const balanca = vaivem( b.add( fase.step( .5 ) ) ).add( exp( f.mul( - 6 ) ).mul( .25 ) ), pula = d.lessThan( 1 ).select( d.mul( d.oneMinus() ).mul( 4 ), 0 ), cone = exp( g.mul( - 9 ) ).mul( cos( g.mul( 26 ) ) );
 	const onda = sin( b.mul( PI ).add( fase.mul( 6.28 ) ).add( pw.y.mul( 2.2 ) ) ).mul( .6 ).add( exp( f.mul( - 5 ) ).mul( .8 ) ), bate = exp( d.mul( - 4.5 ) ).mul( cos( d.mul( 11 ) ) ), respira = sin( b.mul( PI / 2 ).add( fase.mul( 6.28 ) ) ).mul( .5 ).add( .5 );
 	return select( tipo.lessThan( .5 ), 0, select( tipo.lessThan( 1.5 ), galho, select( tipo.lessThan( 2.5 ), balanca, select( tipo.lessThan( 3.5 ), pula, select( tipo.lessThan( 4.5 ), cone, select( tipo.lessThan( 5.5 ), onda, select( tipo.lessThan( 6.5 ), bate, respira ) ) ) ) ) ) ).mul( C.danca );
 
@@ -26,25 +32,25 @@ export const danca = ( tipo, fase, pw ) => {
 /** o corpo inteiro de uma cópia dança: 1 árvore, 2 carro na suspensão, 3 coisa que pula, 4 caixa de som, 5 barraca, 6 planta, 7 placa de pé */
 const baila = ( v, K ) => {
 
-	const j = floor( K.w ), q = fract( K.w ), e = k => step( k - .5, j ).mul( step( j, k + .5 ) ), b = C.batida, f = fract( b.sub( q.mul( .10 ) ) ), g = exp( f.mul( - 5 ) ), mola = exp( f.mul( - 3.4 ) ).mul( cos( f.mul( 13 ) ) ), d = fract( b.mul( .5 ).add( step( .5, q ).mul( .5 ) ) ).mul( 2 ), pulo = d.lessThan( 1 ).select( d.mul( d.oneMinus() ).mul( 4 ), 0 ), s = sin( b.sub( q.mul( .3 ) ).mul( PI ) ), lado = s.mul( s.abs().add( .22 ).pow( - .5 ) ), y = v.y, lata = smoothstep( .28, .52, y ), alto = y.div( 4 ).min( 2.2 );
-	const cresce = e( 1 ).mul( mola.mul( - .040 ) ).add( e( 4 ).mul( g.mul( .10 ) ) ).add( e( 5 ).mul( mola.mul( .035 ) ) ).add( e( 6 ).mul( mola.mul( - .16 ) ) ), larga = e( 1 ).mul( mola.mul( .050 ) ).add( e( 4 ).mul( g.mul( .075 ) ) ).add( e( 6 ).mul( mola.mul( .11 ) ) );
-	const pende = e( 1 ).mul( alto.mul( alto ).mul( .13 ) ).add( e( 3 ).mul( y.mul( pulo ).mul( .16 ) ) ).add( e( 5 ).mul( y.mul( y ).mul( .014 ) ) ).add( e( 6 ).mul( y.mul( .14 ) ) ).add( e( 7 ).mul( y.mul( .10 ) ) ).add( e( 2 ).mul( y.mul( lata ).mul( .022 ) ) ).mul( lado );
-	const sobe = e( 2 ).mul( lata ).mul( abs( mola ).mul( .060 ).add( v.x.mul( lado ).mul( .030 ) ) ).add( e( 3 ).mul( pulo ).mul( .085 ) ).add( e( 4 ).mul( pulo ).mul( .035 ) ), D = C.danca;
+	const j = floor( K.w ), q = fract( K.w ), e = k => step( k - .5, j ).mul( step( j, k + .5 ) ), b = C.batida, f = fract( b.sub( q.mul( .10 ) ) ), g = exp( f.mul( - 5 ) ), mola = exp( f.mul( - 3.4 ) ).mul( cos( f.mul( 13 ) ) ), d = fract( b.mul( .5 ).add( step( .5, q ).mul( .5 ) ) ).mul( 2 ), pulo = d.lessThan( 1 ).select( d.mul( d.oneMinus() ).mul( 4 ), 0 ), lado = vaivem( b.sub( q.mul( .12 ) ) ), y = v.y, lata = smoothstep( .28, .52, y ), alto = y.div( 4 ).min( 2.2 );
+	const cresce = e( 1 ).mul( mola.mul( - .075 ) ).add( e( 4 ).mul( g.mul( .15 ) ) ).add( e( 5 ).mul( mola.mul( .07 ) ) ).add( e( 6 ).mul( mola.mul( - .16 ) ) ), larga = e( 1 ).mul( mola.mul( .085 ) ).add( e( 4 ).mul( g.mul( .11 ) ) ).add( e( 6 ).mul( mola.mul( .11 ) ) );
+	const pende = e( 1 ).mul( alto.mul( alto ).mul( .17 ) ).add( e( 3 ).mul( y.mul( pulo ).mul( .16 ) ) ).add( e( 5 ).mul( y.mul( y ).mul( .022 ) ) ).add( e( 6 ).mul( y.mul( .14 ) ) ).add( e( 7 ).mul( y.mul( .10 ) ) ).add( e( 2 ).mul( y.mul( lata ).mul( .022 ) ) ).mul( lado );
+	const sobe = e( 2 ).mul( lata ).mul( abs( mola ).mul( .085 ).add( v.x.mul( lado ).mul( .030 ) ) ).add( e( 3 ).mul( pulo ).mul( .12 ) ).add( e( 4 ).mul( pulo ).mul( .035 ) ), D = C.danca;
 	return vec3( v.x.mul( larga.mul( D ).add( 1 ) ).add( pende.mul( D ) ), y.mul( cresce.mul( D ).add( 1 ) ).add( sobe.mul( D ) ), v.z.mul( larga.mul( D ).add( 1 ) ) );
 
 };
 
 /** abre os dados do ponto; serve para todos os materiais da malha pronta */
-export function ponto( solto ) {
+export function ponto( solto, mundo ) {
 
 	const A = attribute( 'posao', 'vec4' ), D = attribute( 'dado', 'vec4' ), T = attribute( 'tinta', 'vec4' ), NN = attribute( 'norma', 'vec4' ), Q = attribute( 'dir', 'vec4' ), J = attribute( 'jeito', 'vec4' );
 	const v8 = a => a.xyz.mul( 255 ).sub( 128 ).div( 127 ), esc = modelWorldMatrix.element( 0 ).x, o = modelWorldMatrix.element( 3 ).xyz, I = solto && attribute( 'iPos', 'vec4' ), G = solto && attribute( 'iGiro', 'vec4' ), K = solto && attribute( 'iCor', 'vec4' ), vira = v => solto ? v.add( cross( G.xyz, cross( G.xyz, v ).add( v.mul( G.w ) ) ).mul( 2 ) ) : v;
-	const p0 = A.xyz.mul( esc ).add( o ), pw = solto ? vira( baila( p0.mul( I.w ), K ) ).add( I.xyz ) : p0, n = vira( v8( NN ).normalize() );
+	const p0 = A.xyz.mul( esc ).add( o ), pw = solto ? vira( baila( p0.mul( I.w ), K ) ).add( I.xyz ) : mundo ? p0.add( pulsaMundo( p0 ) ) : p0, n = vira( v8( NN ).normalize() );
 	const jf = floor( J.x.mul( 255 ).add( .5 ) ), tipo = floor( jf.div( 32 ) ), fase0 = jf.sub( tipo.mul( 32 ) ).div( 32 ), fase = solto ? fract( fase0.add( fract( K.w ).mul( .5 ) ) ) : fase0, anda = vira( v8( Q ) ).mul( Q.w.mul( Q.w ).mul( .5 ) ).mul( danca( tipo, fase, pw ) );
 	const cam = floor( T.w.mul( 255 ).add( .5 ) ), baixo = floor( J.w.mul( 255 ).add( .5 ) ), art = cam.greaterThan( 63.5 ), base = select( art, solto ? float( 0 ) : baixo, cam );
-	const uvB = select( art, vec2( pw.x.mul( n.z ).sub( pw.z.mul( n.x ) ), pw.y ), D.xy.mul( 65535 / 1024 ) ).div( TAM.element( base.toInt() ) );
+	const uvB = select( art, vec2( p0.x.mul( n.z ).sub( p0.z.mul( n.x ) ), p0.y ), D.xy.mul( 65535 / 1024 ) ).div( TAM.element( base.toInt() ) );
 	const tinta = T.xyz.mul( T.xyz ), pinta = solto ? mix( vec3( 1 ), K.xyz, step( 98.5, baixo ).mul( step( baixo, 99.5 ) ) ) : vec3( 1 );
-	return { posicao: solto ? pw.add( anda ).sub( o ).div( esc ) : A.xyz.add( anda.div( esc ) ), uv: varying( vec4( uvB, D.xy ) ), alt: varying( vec4( D.z.mul( 65535 / 4096 ), D.w.mul( 65535 / 4096 ), A.w, fase ) ), tinta: varying( vec4( tinta.mul( pinta ), base ) ), tipo: varying( vec4( cam, NN.w.mul( 255 ), J.y, J.z ) ), n: varying( n ), baixo: varying( baixo ) };
+	return { posicao: solto || mundo ? pw.add( anda ).sub( o ).div( esc ) : A.xyz.add( anda.div( esc ) ), uv: varying( vec4( uvB, D.xy ) ), alt: varying( vec4( D.z.mul( 65535 / 4096 ), D.w.mul( 65535 / 4096 ), A.w, fase ) ), tinta: varying( vec4( tinta.mul( pinta ), base ) ), tipo: varying( vec4( cam, NN.w.mul( 255 ), J.y, J.z ) ), n: varying( n ), baixo: varying( baixo ) };
 
 }
 
@@ -55,7 +61,7 @@ const sinal = f => { const i = floor( fract( f.mul( 2 ) ).mul( 4 ).add( .1 ) ), 
 
 export function materialPredio( tx, luzes, solto ) {
 
-	const p = ponto( solto ), m = new THREE.MeshStandardNodeMaterial(); m.positionNode = p.posicao; if ( luzes ) m.lightsNode = luzes;
+	const p = ponto( solto, ! solto ), m = new THREE.MeshStandardNodeMaterial(); m.positionNode = p.posicao; if ( luzes ) m.lightsNode = luzes;
 	const iB = p.tinta.w.add( .5 ).toInt(), uvS = vec2( p.uv.x, p.uv.y.negate() ), c = texture( tx.cor, uvS ).depth( iB ), r = texture( tx.rel, uvS ).depth( iB ), a = texture( tx.art, p.uv.zw ).depth( p.tipo.x.sub( 64 ).max( 0 ).add( .5 ).toInt() );
 	const mk = MASC.element( iB ), mask = mix( 1, r.w, mk ), aoT = mix( r.w, 1, mk ), art = step( 63.5, p.tipo.x ).mul( a.a ), luz = floor( p.tipo.y.add( .5 ) ), e = k => step( k - .5, luz ).mul( step( luz, k + .5 ) );
 	const N = p.n.normalize(), par = step( abs( N.y ), .5 ), at = vec2( positionWorld.x.add( positionWorld.z ), positionWorld.y ), ru = texture( tx.ruido, mix( positionWorld.xz, at, par ).mul( .083 ) ), rs = texture( tx.ruido, at.mul( vec2( .21, .16 ) ) );

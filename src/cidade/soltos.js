@@ -31,7 +31,7 @@ export class Soltos {
 
 	constructor( cid, dados, geo ) {
 
-		this.cid = cid; this.chao = cid.chaoC; this.tipos = new Map(); this.onde = new THREE.Vector3( 1e9, 0, 0 ); this.quebrados = []; this.vivos = []; this.ouvintes = new Set(); const M = cid.mat, cores = dados.cores.map( c => new THREE.Color( c ) ), lista = new Map(), q = cid.q;
+		this.cid = cid; this.chao = cid.chaoC; this.tipos = new Map(); this.onde = new THREE.Vector3( 1e9, 0, 0 ); this.quebrados = []; this.vivos = []; this.fx = this.fz = 0; this.ouvintes = new Set(); const M = cid.mat, cores = dados.cores.map( c => new THREE.Color( c ) ), lista = new Map(), q = cid.q;
 		dados.soltos.forEach( ( [ id, x, y, z, rumo, esc, cor, circ ], i ) => { const o = { id, x, y, z, e: esc, qx: 0, qy: Math.sin( rumo / 2 ), qz: 0, qw: Math.cos( rumo / 2 ), r: cores[ cor ].r, g: cores[ cor ].g, b: cores[ cor ].b, f: ( ( i * 5 ) % 32 ) / 32 + ( BAILA[ id ] || 0 ), cor, circ, rumo }; if ( ! lista.has( id ) ) lista.set( id, [] ); lista.get( id ).push( o ); } );
 		const copias = ( ids, n ) => { const g = ids.filter( i => geo[ i ] ); return g.length ? new Copias( g.map( i => geo[ i ] ), g.map( i => /\.f1?$/.test( i ) ? M.folha : M.solto ), n ) : null; };
 		for ( const [ id, l ] of lista ) { const a = ARVORE.has( id ), c = CARRO.has( id ), p = PLANTA.has( id ), t = { id, l, n0: copias( [ id, id + '.f' ], l.length ), n1: a || c || id === 'barraca' || id === 'som' ? copias( [ id + '.1', id + '.f1' ], l.length ) : p ? copias( [ id + '.f1' ], l.length ) : null, d0: ( a ? 46 : c ? 34 : p ? 20 : id === 'barraca' ? 40 : id === 'som' ? 30 : 70 ) * ( .55 + .45 * q ), d1: ( a ? 900 : c ? 190 : p ? 62 : id === 'barraca' ? 220 : 120 ) * ( a ? Math.max( .4, q ) : .4 + .6 * q ) }; for ( const k of [ t.n0, t.n1 ] ) if ( k ) { for ( const m of k.malhas ) { if ( p ) m.castShadow = q > .8 && k === t.n0; cid.cena.add( m ); } } this.tipos.set( id, t ); }
@@ -45,7 +45,7 @@ export class Soltos {
 	poeVidros( m = this.vidraca ) { const M4 = new THREE.Matrix4(), s = new THREE.Vector3(); let n = 0; for ( const v of this.vidros ) if ( ! v.morto ) m.setMatrixAt( n ++, M4.compose( W.set( v.x, v.y, v.z ), Q.setFromAxisAngle( Y, v.rumo ), s.set( v.w, v.h, 1 ) ) ); m.count = n; m.instanceMatrix.needsUpdate = true; }
 
 	/** refaz as listas de perto e de longe quando a câmera anda */
-	arruma( olho ) { for ( const t of this.tipos.values() ) { t.n0?.zera(); t.n1?.zera(); const a = t.d0 * t.d0, b = t.d1 * t.d1; for ( const o of t.l ) { if ( o.morto ) continue; const d = ( o.x - olho.x ) ** 2 + ( o.z - olho.z ) ** 2; if ( d < a ) t.n0.poe( o ); else if ( d < b && t.n1 ) t.n1.poe( o ); } t.n0?.pronto(); t.n1?.pronto(); } }
+	arruma( olho, fx = 0, fz = 0 ) { for ( const t of this.tipos.values() ) { t.n0?.zera(); t.n1?.zera(); const a = t.d0 * t.d0, b = t.d1 * t.d1; for ( const o of t.l ) { if ( o.morto ) continue; const d = ( o.x - olho.x ) ** 2 + ( o.z - olho.z ) ** 2; if ( d < a ) t.n0.poe( o ); else if ( d < b && t.n1 && ( d < 19600 || ( o.x - olho.x ) * fx + ( o.z - olho.z ) * fz > Math.sqrt( d ) * .40 ) ) t.n1.poe( o ); } t.n0?.pronto(); t.n1?.pronto(); } }
 
 	quebra( pos, raio, forca = 1 ) {
 
@@ -68,7 +68,7 @@ export class Soltos {
 
 	atualiza( dt, camera ) {
 
-		const olho = camera ? W.setFromMatrixPosition( camera.matrixWorld ) : W.copy( this.cid.jogador ); if ( Math.abs( olho.x - this.onde.x ) + Math.abs( olho.z - this.onde.z ) > 3 ) { this.onde.copy( olho ); this.arruma( olho ); }
+		const olho = camera ? W.setFromMatrixPosition( camera.matrixWorld ) : W.copy( this.cid.jogador ); const e = camera?.matrixWorld.elements, fk = e ? Math.hypot( e[ 8 ], e[ 10 ] ) || 1 : 1, fx = e ? - e[ 8 ] / fk : 0, fz = e ? - e[ 10 ] / fk : 0; if ( Math.abs( olho.x - this.onde.x ) + Math.abs( olho.z - this.onde.z ) > 3 || fx * this.fx + fz * this.fz < .985 ) { this.onde.copy( olho ); this.fx = fx; this.fz = fz; this.arruma( olho, fx, fz ); }
 		// o que quebrou volta quando ninguém está olhando de perto
 		if ( this.quebrados.length ) { const j = this.cid.jogador; let v = false, m = false; this.quebrados = this.quebrados.filter( o => { o.volta -= dt; if ( o.volta > 0 || Math.hypot( o.x - j.x, o.z - j.z ) < 45 ) return true; o.morto = false; if ( o.circ !== undefined ) this.chao.moveis.delete( - 1 - o.circ ); o.id === 'vidro' ? v = true : m = true; return false; } ); if ( v ) this.poeVidros(); if ( m ) this.onde.set( 1e9, 0, 0 ); }
 		if ( ! this.vivos.length && ! this.tinha ) return; this.tinha = this.vivos.length > 0; for ( const c of this.cacos.values() ) c.zera(); const salto = ritmo.golpe > .93 ? 1 : 0;

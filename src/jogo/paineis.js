@@ -68,7 +68,8 @@ const FOLHAS = {
 
 	opcoes( f ) {
 
-		const o = progresso.d.opcoes; for ( const [ grupo, itens ] of LISTA ) { el( 'h3', '', f, grupo ); for ( const [ k, nome, exp, tipo, a, b, passo ] of itens ) { const d = el( 'label', 'opc', f ), t = el( 'span', '', d ); el( 'b', '', t, nome ); if ( exp ) el( 'small', '', t, exp );
+		const o = progresso.d.opcoes, volta = f.parentNode.volta, l0 = el( 'div', 'dupla-bt', f ); if ( document.documentElement.requestFullscreen ) bt( l0, 'Tela cheia', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }, 'preco' ); if ( volta ) bt( l0, 'Refazer o tutorial', () => { volta(); J.tutorial(); }, 'preco' );
+		for ( const [ grupo, itens ] of LISTA ) { el( 'h3', '', f, grupo ); for ( const [ k, nome, exp, tipo, a, b, passo ] of itens ) { const d = el( 'label', 'opc', f ), t = el( 'span', '', d ); el( 'b', '', t, nome ); if ( exp ) el( 'small', '', t, exp );
 			if ( tipo === 'barra' ) { const i = el( 'input', '', d ), v = el( 'output', '', d ), m = () => { v.textContent = Math.round( i.value * 100 ) + '%'; }; i.type = 'range'; i.min = a; i.max = b; i.step = passo; i.value = o[ k ]; m(); i.oninput = () => { muda( J, k, + i.value ); m(); }; } else if ( tipo === 'chave' ) { const i = el( 'input', 'chave', d ); i.type = 'checkbox'; i.checked = o[ k ]; i.onchange = () => muda( J, k, i.checked ); } else { const s = el( 'select', '', d ); for ( const [ x, n ] of a ) { const q = el( 'option', '', s, n ); q.value = x; } s.value = o[ k ]; s.onchange = () => muda( J, k, s.value ); } } }
 		el( 'h3', '', f, 'Atraso do som' ); const d = el( 'div', 'opc calib', f ), t = el( 'span', '', d ), b0 = el( 'b', '', t, 'Calibrar o ritmo' ), s0 = el( 'small', '', t, `Para TV, caixa ou fone sem fio. Agora: ${o.calibra} ms` ), b = bt( d, 'Começar', () => { if ( b.dataset.on ) return; b.dataset.on = 1; b.textContent = 'TOQUE AQUI'; b0.textContent = 'Ouça o tique e aperte junto, 10 vezes'; b.addEventListener( 'pointerdown', aperta ); para = calibra( J, { conta: n => { s0.textContent = n + ' de 10'; }, pronto: m => { b.removeEventListener( 'pointerdown', aperta ); delete b.dataset.on; b.textContent = 'De novo'; b0.textContent = 'Calibrar o ritmo'; para = null; s0.textContent = m === null ? 'Parou no meio. Nada mudou.' : Number.isNaN( m ) ? 'Os toques saíram muito espalhados. Tente de novo com o som mais alto.' : `Pronto: ${m} ms de atraso corrigidos.`; } } ); }, 'preco' ), aperta = e => { if ( e.isTrusted ) J.entrada.aperta( 'leve', e.timeStamp ); };
 
@@ -81,7 +82,7 @@ function abas( d, menu, id, primeira ) { const f = el( 'section', 'folha', d ), 
 
 export function abrePausa( j, id, volta ) {
 
-	J = j; const d = faz( 'pausa' ), menu = el( 'nav', 'menu', d ); el( 'h2', '', menu, 'JÁ VOLTO' ); const c = bt( menu, 'Continuar', volta ); abas( d, menu, id, 'mapa' ); bt( menu, 'Refazer o tutorial', () => { volta(); J.tutorial(); } ); if ( document.documentElement.requestFullscreen ) bt( menu, 'Tela cheia', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } ); troca( menu, id ); c.focus( { preventScroll: true } ); const tira = d.remove.bind( d ); d.remove = () => { para?.(); para = null; tira(); }; return d;
+	J = j; const d = faz( 'pausa' ), menu = el( 'nav', 'menu', d ); el( 'h2', '', menu, 'JÁ VOLTO' ); const c = bt( menu, 'Continuar', volta ); d.volta = volta; abas( d, menu, id, 'mapa' ); troca( menu, id ); c.focus( { preventScroll: true } ); const tira = d.remove.bind( d ); d.remove = () => { para?.(); para = null; tira(); }; return d;
 
 }
 /** evolução, loja e companhia por cima do resultado */

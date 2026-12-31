@@ -22,7 +22,7 @@ export function muda( J, chave, valor ) { progresso.d.opcoes[ chave ] = valor; p
 /** Mede o atraso do som e da tela: a pessoa aperta 8 vezes com o tique. Devolve função que cancela */
 export function calibra( J, { conta, pronto } ) {
 
-	const M = J.musica, L = [], ouve0 = J.entrada.ouve; let vivo = true, ult = null; M.acorda(); const fim = () => { if ( ! vivo ) return; vivo = false; J.entrada.ouve = ouve0; M.dorme(); };
+	const M = J.musica, L = [], ouve0 = J.entrada.ouve, parada = M.pausada; let vivo = true, ult = null; if ( parada !== undefined ) M.acorda(); const fim = () => { if ( ! vivo ) return; vivo = false; J.entrada.ouve = ouve0; if ( parada !== undefined ) { M.dorme(); M.pausada = parada; } }; // a luta volta na mesma batida em que parou
 	const laco = () => { if ( ! vivo ) return; const b = Math.floor( M.batida() ); if ( b !== ult ) { ult = b; J.mundo.sons.toca( 'tique', { bat: b + 1, volume: 1.4, tom: ( b + 1 ) % 4 ? 0 : 4 } ); conta( L.length, b ); } requestAnimationFrame( laco ); }; laco();
 	J.entrada.ouve = ( a, ms ) => { if ( a === 'pausa' ) { fim(); pronto( null ); return true; } const b = M.batida( ms ); L.push( ( b - Math.round( b ) ) * 60000 / M.bpm ); conta( L.length, null ); if ( L.length >= 10 ) { const s = L.slice( 2 ).sort( ( x, y ) => x - y ), m = Math.round( ( s[ 3 ] + s[ 4 ] ) / 2 ), solto = s[ 6 ] - s[ 1 ] > 170; fim(); if ( ! solto ) muda( J, 'calibra', Math.max( - 120, Math.min( 220, m ) ) ); pronto( solto ? NaN : m ); } return true; }; return () => { fim(); };
 

@@ -103,7 +103,7 @@ class Ator {
 
 		}
 		if ( this.antes ) { const k = ( b - this.antes.t ) / .14; if ( k >= 1 ) this.antes = null; else { const e = F.dois( lim( k ) ); for ( const n of CORPO ) O[ n ].quaternion.slerpQuaternions( qa.copy( this.antes.q[ n ] ), qb.copy( O[ n ].quaternion ), e ); } }
-		if ( this.maos ) { const [ a, z, k ] = acha( tt - ATRASO.dedo ); for ( const s of [ 'l', 'r' ] ) { const c = s === 'l' ? 'fe' : 'fd', x = a?.[ c ], y = z?.[ c ]; if ( x === undefined && y === undefined ) continue; const f = ( x ?? y ) + ( ( y ?? x ) - ( x ?? y ) ) * lim( k ), w = ( x === undefined ? lim( k ) : y === undefined ? 1 - lim( k ) : 1 ) * this.peso; this.fecha( s, f, w ); } }
+		if ( this.maos ) { const [ a, z, k ] = acha( tt - ATRASO.dedo ); for ( const s of [ 'l', 'r' ] ) { if ( s === 'r' && this.armado ) continue; const c = s === 'l' ? 'fe' : 'fd', x = a?.[ c ], y = z?.[ c ]; if ( x === undefined && y === undefined ) continue; const f = ( x ?? y ) + ( ( y ?? x ) - ( x ?? y ) ) * lim( k ), w = ( x === undefined ? lim( k ) : y === undefined ? 1 - lim( k ) : 1 ) * this.peso; this.fecha( s, f, w ); } }
 		if ( ( a0 ?? z0 )?.chao && ( z0 ?? a0 )?.chao ) this.pisa( w0 ); return true;
 
 	}
@@ -137,7 +137,7 @@ const I0 = new V3(), EX = new V3( 1, 0, 0 ), EZ = new V3( 0, 0, 1 );
 export class Corpo {
 
 	constructor() { this.m = new Map(); this.guardas = new Map(); }
-	ator( pers ) { let a = this.m.get( pers ); if ( ! a && pers?.modelo ) { let e = null; pers.modelo.traverse( o => { if ( o.isSkinnedMesh ) e ??= o.skeleton; } ); if ( e ) this.m.set( pers, a = new Ator( new Boneco( e ) ) ); } return a; }
+	ator( pers ) { let a = this.m.get( pers ); if ( ! a && pers?.modelo ) { let e = null; pers.modelo.traverse( o => { if ( o.isSkinnedMesh ) e ??= o.skeleton; } ); if ( e ) { this.m.set( pers, a = new Ator( new Boneco( e ) ) ); a.armado = !! pers.modelo.userData.medidas?.pega; } } return a; }
 	guardiao( pers ) { let a = this.guardas.get( pers ); if ( ! a && pers?.companheiro ) { let e = null; pers.companheiro.traverse( o => { if ( o.isSkinnedMesh ) e ??= o.skeleton; } ); if ( e ) this.guardas.set( pers, a = new Ator( new Boneco( e, 'g_' ) ) ); } return a; }
 	toca( pers, seq, t0 = Math.round( batida.b ), op ) { this.ator( pers )?.toca( seq, t0, op ); }
 	solta( pers, em ) { this.ator( pers )?.solta( em ); }

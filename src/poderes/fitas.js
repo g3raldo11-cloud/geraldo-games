@@ -18,7 +18,7 @@ export class Fitas {
 		m.colorNode = Fn( () => {
 
 			const t = agora.sub( d.y ).div( d.w.max( .001 ) ).clamp( 0, 1 ), l = d.x, come = smoothstep( t.mul( 1.1 ), t.mul( 1.1 ).add( .10 ), abs( l ).mul( .35 ).add( .02 ).oneMinus().mul( mx_noise_float( vec3( l.mul( 3 ), d.y.mul( 14 ), 3 ) ).mul( .30 ).add( .85 ) ) );
-			const fio = smoothstep( .60, .96, l ).mul( t.oneMinus() ), a = come.mul( smoothstep( - 1, - .2, l ) ).mul( d.z.min( 1 ) ), T = clima.tinta;
+			const fio = smoothstep( .60, .96, l ).mul( t.oneMinus() ), fiapo = mx_noise_float( vec3( l.mul( 5 ), d.y.mul( 3 ), 9 ) ).mul( .5 ).add( .5 ), a = come.mul( smoothstep( - 1, - .2, l ) ).mul( d.z.min( 1 ) ).mul( fiapo.mul( .7 ).add( .45 ).min( 1 ) ).mul( t.oneMinus().pow( .6 ) ), T = clima.tinta;
 			return vec4( mix( c.mul( T ), c.mul( .5 ).add( .5 ).mul( T ).mul( 1.6 ), fio ).mul( a ).add( mix( c, vec3( 1 ), .35 ).mul( clima.luz ).mul( fio ).mul( d.z ).mul( .8 ) ), a.mul( .85 ) );
 
 		} )();

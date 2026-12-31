@@ -27,7 +27,7 @@ export class Kit {
 	}
 
 	/** Poeira levantada do chão. A cor segue a terra vermelha ou o cinza da rua */
-	poeira( pos, { n = 26, raio = .3, vel = [ .8, 2.6 ], tam = [ .28, .8 ], vida = [ .6, 1.4 ], cor = TERRA, dir, abre = .9, forma = 1, radial = .8, peso = - .35, cor2 = CINZA, ate } = {} ) { this.po.solta( { tipo: 'po', n, pos, raio, vel, tam, vida, cor, cor2, dir, abre, forma, radial, peso, chao: this.altura( pos.x, pos.z, pos.y + .5 ), ate } ); }
+	poeira( pos, { n = 26, raio = .3, vel = [ .8, 2.6 ], tam = [ .28, .8 ], vida = [ .6, 1.4 ], cor = TERRA, dir, abre = .9, forma = 1, radial = .8, peso = - .35, cor2 = CINZA, ate } = {} ) { this.po.solta( { tipo: 'po', n: Math.ceil( n * 1.5 ), pos, raio, vel, tam: [ tam[ 0 ] * .8, tam[ 1 ] * .85 ], vida, cor, cor2, dir, abre, forma, radial, peso, chao: this.altura( pos.x, pos.z, pos.y + .5 ), ate } ); }
 	fumaca( pos, o = {} ) { this.po.solta( { tipo: 'fumaca', n: 18, pos, raio: .2, vel: [ .3, 1.1 ], tam: [ .4, 1.1 ], vida: [ .9, 2 ], cor: FUMACA, cor2: FUMACA2, peso: - .8, chao: this.altura( pos.x, pos.z, pos.y + .5 ), ...o } ); }
 	/** Faíscas: forca multiplica a cor da tinta até virar luz */
 	faiscas( pos, cor, o = {} ) { this.faisca.solta( { tipo: 'faisca', n: 30, pos, vel: [ 2, 8 ], tam: [ .012, .030 ], vida: [ .18, .55 ], cor, forca: clima.luz.value * 1.5, peso: 9, chao: this.altura( pos.x, pos.z, pos.y + .5 ), ...o } ); }
@@ -49,7 +49,7 @@ export class Kit {
 	}
 
 	/** Some com tudo o que ficou de um poder. em batidas: quanto demora para apagar */
-	limpa( em = .25 ) { for ( const o of this.chao.l ) this.chao.some( o, em ); for ( const o of this.feixes.l ) this.feixes.apaga( o, em ); for ( const o of this.vultos.l ) this.vultos.some( o, em ); this.letras.some( this.letras.l, em ); for ( const o of this.estouros.l ) { o.v.preso = false; } for ( const x of this.objetos ) { x.vivo = false; } for ( const x of this.luzes.l ) if ( x.fixa ) this.luzes.apaga( { x, id: x.id }, em ); this.tela.limpa(); this.rapidez = 1; }
+	limpa( em = .25 ) { for ( const o of this.chao.l ) this.chao.some( o, em ); for ( const o of this.feixes.l ) this.feixes.apaga( o, em ); for ( const o of this.vultos.l ) this.vultos.some( o, em ); this.letras.some( this.letras.l, em ); for ( const o of this.estouros.l ) { o.v.preso = false; } for ( const x of this.objetos ) { x.vivo = false; } for ( const x of this.luzes.l ) if ( x.fixa ) this.luzes.apaga( { x, id: x.id }, em ); this.tela.limpa(); this.cacos.limpa(); this.rapidez = 1; }
 
 	/** Desenha uma vez, escondido, tudo o que este personagem usa: a placa prepara os programas na tela de carregar */
 	aquece( liga ) { for ( const o of [ this.po.malha, this.faisca.malha, this.fitas.malha ] ) o.visible = o.visible || liga; }

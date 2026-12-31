@@ -45,9 +45,9 @@ def alto( x, z ):
 	i, j = int( a ), int( b ); u, v = a - i, b - j
 	return ( S[ j, i ] * ( 1 - u ) + S[ j, i + 1 ] * u ) * ( 1 - v ) + ( S[ j + 1, i ] * ( 1 - u ) + S[ j + 1, i + 1 ] * u ) * v
 ZERO = alto( 104, 24 )
-PASSO = 8
-GX0, GZ0 = -800, -440
-GN, GM = 156, 107
+PASSO = 16
+GX0, GZ0 = -800, -448
+GN, GM = 78, 52
 GRADE = [ [ round( alto( GX0 + i * PASSO, GZ0 + j * PASSO ) - ZERO, 3 ) for i in range( GN ) ] for j in range( GM ) ]
 def h( x, z ):
 	a = min( max( ( x - GX0 ) / PASSO, 0 ), GN - 1.001 ); b = min( max( ( z - GZ0 ) / PASSO, 0 ), GM - 1.001 )
@@ -160,10 +160,10 @@ def ret( cx, cz, rumo, larg, fundo ):
 	return Polygon( [ ( cx - d[ 0 ] * larg / 2, cz - d[ 1 ] * larg / 2 ), ( cx + d[ 0 ] * larg / 2, cz + d[ 1 ] * larg / 2 ), ( cx + d[ 0 ] * larg / 2 - f[ 0 ] * fundo, cz + d[ 1 ] * larg / 2 - f[ 1 ] * fundo ), ( cx - d[ 0 ] * larg / 2 - f[ 0 ] * fundo, cz - d[ 1 ] * larg / 2 - f[ 1 ] * fundo ) ] )
 MARCOS = [
 	dict( id = 'banco', nome = 'Banco Pé de Meia', g = Polygon( [ ( 157.5, -7.5 ), ( 198, -13.5 ), ( 202, 15 ), ( 161, 24 ) ] ) ),
-	dict( id = 'prefeitura', nome = 'Prefeitura de Perdizes', g = ret( 263, -58.5, -8, 40, 36 ) ),
-	dict( id = 'forum', nome = 'Fórum de Perdizes', g = ret( -186, 9.5, -8.6, 34, 34 ) ),
-	dict( id = 'camara', nome = 'Câmara Municipal', g = ret( -89.5, -322, 99.7, 26, 30 ) ),
-	dict( id = 'museu', nome = 'Museu Arqueológico', g = ret( -46, 103.4, 190, 24, 26 ) ),
+	dict( id = 'prefeitura', nome = 'Prefeitura de Perdizes', g = ret( 262, -58.6, 7.9, 40, 34 ) ),
+	dict( id = 'forum', nome = 'Fórum de Perdizes', g = ret( -187, 15.8, 9.9, 34, 32 ) ),
+	dict( id = 'camara', nome = 'Câmara Municipal', g = ret( -90.2, -322, -80.3, 26, 30 ) ),
+	dict( id = 'museu', nome = 'Museu Arqueológico', g = ret( -46, 103.4, 190.6, 24, 26 ) ),
 ]
 
 # ---------- lotes ----------
@@ -278,11 +278,135 @@ for nome, rs in feitas.items():
 				ant = j
 fios = sorted( set( tuple( sorted( f ) ) for f in fios ) )
 
-# ---------- faixas de pedestre e de retenção: nas bocas das ruas do miolo ----------
-faixas = []
+# ---------- praças ----------
+praca = {}
+def desenha_praca( q, esplanada ):
+	"""caminhos em cruz, roda no meio e canteiros; devolve ( piso, canteiros )"""
+	g = q[ 'g' ]; c = g.centroid; m = g.minimum_rotated_rectangle; k = list( m.exterior.coords )[ : 4 ]
+	cam = [ LineString( [ ( c.x, c.y ), ( c.x + ( x - c.x ) * 1.1, c.y + ( z - c.y ) * 1.1 ) ] ).buffer( 1.9, cap_style = 2 ) for x, z in k ]
+	meio = [ ( ( k[ i ][ 0 ] + k[ ( i + 1 ) % 4 ][ 0 ] ) / 2, ( k[ i ][ 1 ] + k[ ( i + 1 ) % 4 ][ 1 ] ) / 2 ) for i in range( 4 ) ]
+	cam += [ LineString( [ ( c.x, c.y ), ( c.x + ( x - c.x ) * 1.1, c.y + ( z - c.y ) * 1.1 ) ] ).buffer( 1.7, cap_style = 2 ) for x, z in meio ]
+	cam.append( c.buffer( 11.5, quad_segs = 10 ) )
+	dentro = g.buffer( -3.4 )
+	if esplanada:  # largo aberto do lado da avenida
+		n = max( range( 4 ), key = lambda i: - meio[ i ][ 1 ] ); a, b = Point( k[ n ] ), Point( k[ ( n + 1 ) % 4 ] )
+		dentro = dentro.difference( LineString( [ a, b ] ).buffer( esplanada, cap_style = 3 ) )
+	can = [ a.buffer( -1 ).buffer( 1, quad_segs = 4 ) for a in partes( dentro.difference( unary_union( cam ) ), 14 ) ]
+	return [ a for a in can if a.geom_type == 'Polygon' and a.area > 12 ]
+for q in quadras:
+	if q[ 'tipo' ] in ( 'praca', 'vargas' ): q[ 'canteiros' ] = desenha_praca( q, 15 if q[ 'tipo' ] == 'praca' else 0 )
+
+# ---------- chão: tudo recortado na grade do relevo, para acompanhar as ladeiras ----------
+from shapely import STRtree
+eixos = [ ( r, LineString( s ) ) for r in ruas for s in zip( r[ 'pontos' ], r[ 'pontos' ][ 1 : ] ) if s[ 0 ] != s[ 1 ] ]
+arv_eixos = STRtree( [ e[ 1 ] for e in eixos ] )
+chao = []
+def poe( g, tipo, y = 0, lote = -1, ang = None, quadra = -1 ):
+	g = set_precision( g, .001 )
+	for p in partes( g, .02 ):
+		x0, z0, x1, z1 = p.bounds
+		for i in range( int( ( x0 - GX0 ) // PASSO ), int( ( x1 - GX0 ) // PASSO ) + 1 ):
+			for j in range( int( ( z0 - GZ0 ) // PASSO ), int( ( z1 - GZ0 ) // PASSO ) + 1 ):
+				for a in partes( p.intersection( box( GX0 + i * PASSO, GZ0 + j * PASSO, GX0 + i * PASSO + PASSO, GZ0 + j * PASSO + PASSO ) ), .02 ):
+					o = dict( t = tipo, f = [ [ round( x, 3 ), round( z, 3 ) ] for x, z in list( a.exterior.coords )[ : -1 ] ] )
+					if a.interiors: o[ 'b' ] = [ [ [ round( x, 3 ), round( z, 3 ) ] for x, z in list( k.coords )[ : -1 ] ] for k in a.interiors ]
+					if y: o[ 'y' ] = y
+					if lote >= 0: o[ 'l' ] = lote
+					if quadra >= 0: o[ 'q' ] = quadra
+					if ang is not None: o[ 'a' ] = round( ang, 4 )
+					if tipo == 'pista':
+						c = a.centroid; r, s = eixos[ arv_eixos.nearest( c ) ]; ( ax, az ), ( bx, bz ) = s.coords; n = math.hypot( bx - ax, bz - az ); o[ 'e' ] = [ round( ax, 2 ), round( az, 2 ), round( ( bx - ax ) / n, 4 ), round( ( bz - az ) / n, 4 ), r[ 'meia' ] ]
+					chao.append( o )
+GUIA = .16
+livre_pista = REGIAO.difference( unary_union( [ q[ 'g' ] for q in quadras ] ) )
+aguas = unary_union( [ k.buffer( 3.2, cap_style = 2 ) for k in canal ] )
+poe( livre_pista, 'pista' )
+verdes = [ ( k, v, a ) for i, k, v, n, a in areas_osm if k in ( 'leisure', 'natural', 'landuse' ) and i not in ( '371921294', '371921288' ) ]
+por_quadra = {}
+for i, L in enumerate( lotes ): por_quadra.setdefault( L[ 'quadra' ], [] ).append( i )
+for iq, q in enumerate( quadras ):
+	g = q[ 'g' ]; poe( g.difference( g.buffer( - GUIA ) ), 'guia', .15, quadra = iq ); d = g.buffer( - GUIA ); t = q[ 'tipo' ]
+	if t in ( 'canteiro', 'trevo' ): poe( d, 'grama', .13, quadra = iq ); continue
+	if t == 'canal':
+		a = d.intersection( aguas ); poe( d.difference( aguas ), 'grama', .13, quadra = iq ); poe( a, 'agua', -2.2, quadra = iq ); continue
+	if t in ( 'praca', 'vargas' ):
+		k = list( g.minimum_rotated_rectangle.exterior.coords ); ang = math.atan2( k[ 1 ][ 1 ] - k[ 0 ][ 1 ], k[ 1 ][ 0 ] - k[ 0 ][ 0 ] ); can = unary_union( q[ 'canteiros' ] )
+		poe( d.difference( can ), 'piso_' + t, .15, ang = ang, quadra = iq ); poe( can.difference( can.buffer( -.14 ) ), 'guia', .33, quadra = iq ); poe( can.buffer( -.14 ), 'grama', .30, quadra = iq ); continue
+	resto = d
+	dentro = unary_union( q.get( 'dentro', [] ) ) if q.get( 'dentro' ) else Polygon()
+	for k, v, a in verdes:
+		if a.intersects( resto ): b = a.intersection( dentro ) if t != 'igreja' else a.intersection( resto ); poe( b, 'campo' if v == 'pitch' else 'mato' if v in ( 'nature_reserve', 'grassland' ) else 'cemiterio' if v == 'cemetery' else 'grama', .12, quadra = iq ); resto = resto.difference( b )
+	if t == 'igreja': b = IGREJA.buffer( 14 ).intersection( resto ).difference( unary_union( [ lotes[ i ][ 'g' ] for i in por_quadra.get( iq, [] ) ] ) ); poe( b, 'largo', .15, ang = -.17, quadra = iq ); resto = resto.difference( b )
+	for m in MARCOS:
+		if m[ 'g' ].intersects( resto ): b = m[ 'g' ].intersection( resto ); poe( b, 'patio', .16, ang = 0, quadra = iq ); resto = resto.difference( b )
+	# cada dono faz a sua calçada: um pedaço por lote
+	for i in por_quadra.get( iq, [] ):
+		L = lotes[ i ]; poe( L[ 'g' ].intersection( resto ), 'lote', .15, i )
+		a, b, n = L[ 'a' ], L[ 'b' ], L[ 'n' ]; f = Polygon( [ a, b, ( b[ 0 ] - n[ 0 ] * 5, b[ 1 ] - n[ 1 ] * 5 ), ( a[ 0 ] - n[ 0 ] * 5, a[ 1 ] - n[ 1 ] * 5 ) ] )
+		c = f.intersection( resto ).difference( dentro ); poe( c, 'calcada', .15, i, math.atan2( b[ 1 ] - a[ 1 ], b[ 0 ] - a[ 0 ] ) ); resto = resto.difference( unary_union( [ L[ 'g' ], c ] ) )
+	poe( resto.difference( dentro ), 'calcada', .15, quadra = iq ); poe( resto.intersection( dentro ), 'miolo', .12, quadra = iq )
+
+# ---------- faixas de pedestre: nas bocas das ruas do miolo ----------
 cruz = {}
 for r in ruas:
-	for p in r[ 'pontos' ]: cruz.setdefault( ( round( p[ 0 ], 1 ), round( p[ 1 ], 1 ) ), [] ).append( r )
+	for p in r[ 'pontos' ]: cruz.setdefault( ( round( p[ 0 ], 1 ), round( p[ 1 ], 1 ) ), set() ).add( r[ 'id' ] )
+faixas = []; paradas = []
+for r in ruas:
+	if r[ 'classe' ] not in ( 'residential', 'tertiary' ) or r[ 'pontos' ][ 0 ] == r[ 'pontos' ][ -1 ]: continue
+	l = r[ 'linha' ]
+	for p in r[ 'pontos' ]:
+		k = ( round( p[ 0 ], 1 ), round( p[ 1 ], 1 ) ); outras = [ o for o in ruas if o is not r and o[ 'nome' ] != r[ 'nome' ] and o[ 'linha' ].distance( Point( p ) ) < .2 and o[ 'classe' ] != 'service' ]
+		if not outras: continue
+		t = l.project( Point( p ) ); rec = max( o[ 'meia' ] for o in outras ) + 4.6
+		for s in ( -1, 1 ):
+			u = t + s * rec
+			if u < 2 or u > l.length - 2: continue
+			a = l.interpolate( u ); b = l.interpolate( u + .5 ); d = math.hypot( b.x - a.x, b.y - a.y ); dx, dz = ( b.x - a.x ) / d, ( b.y - a.y ) / d
+			if any( ( f[ 0 ] - a.x ) ** 2 + ( f[ 1 ] - a.y ) ** 2 < 25 for f in faixas ): continue
+			perto = ( a.x - 60 ) ** 2 + ( a.y - 20 ) ** 2 < 230 ** 2
+			if perto: faixas.append( [ round( a.x, 2 ), round( a.y, 2 ), round( dx, 4 ), round( dz, 4 ), r[ 'meia' ], s ] )
+
+# ---------- árvores ----------
+arvores = []
+ocupado = unary_union( [ m[ 'g' ] for m in MARCOS ] + [ IGREJA.buffer( 2 ) ] )
+def planta( x, z, tipo, esc = 1, dist = 4.5 ):
+	if any( ( a[ 0 ] - x ) ** 2 + ( a[ 1 ] - z ) ** 2 < dist * dist for a in arvores[ -400 : ] ) or any( ( p[ 'x' ] - x ) ** 2 + ( p[ 'z' ] - z ) ** 2 < 3.2 ** 2 for p in postes ): return False
+	if ocupado.contains( Point( x, z ) ): return False
+	arvores.append( [ round( x, 2 ), round( z, 2 ), tipo, round( esc * R.uniform( .85, 1.15 ), 2 ) ] ); return True
+for q in quadras:
+	g, t = q[ 'g' ], q[ 'tipo' ]; c = g.centroid
+	if t in ( 'praca', 'vargas' ):
+		for b in q[ 'canteiros' ]:
+			x0, z0, x1, z1 = b.bounds; n = 0; alvo = max( 1, int( b.area / 62 ) )
+			for _ in range( 200 ):
+				x, z = R.uniform( x0, x1 ), R.uniform( z0, z1 )
+				if b.buffer( -1.1 ).contains( Point( x, z ) ) and planta( x, z, R.choice( [ 'oiti', 'oiti', 'ipe', 'ipe', 'rosa', 'palmeira' ] ), 1.1, 6.4 ): n += 1
+				if n >= alvo: break
+	elif t == 'canteiro' and g.length > 40 and lado( g ) > 1.6:
+		e = g.minimum_rotated_rectangle; k = list( e.exterior.coords )
+		if len( k ) < 4: continue
+		a, b = ( ( k[ 0 ][ 0 ] + k[ 1 ][ 0 ] ) / 2, ( k[ 0 ][ 1 ] + k[ 1 ][ 1 ] ) / 2 ), ( ( k[ 2 ][ 0 ] + k[ 3 ][ 0 ] ) / 2, ( k[ 2 ][ 1 ] + k[ 3 ][ 1 ] ) / 2 )
+		if math.dist( k[ 0 ], k[ 1 ] ) > math.dist( k[ 1 ], k[ 2 ] ): a, b = ( ( k[ 1 ][ 0 ] + k[ 2 ][ 0 ] ) / 2, ( k[ 1 ][ 1 ] + k[ 2 ][ 1 ] ) / 2 ), ( ( k[ 3 ][ 0 ] + k[ 0 ][ 0 ] ) / 2, ( k[ 3 ][ 1 ] + k[ 0 ][ 1 ] ) / 2 )
+		n = int( math.dist( a, b ) / 13 )
+		for i in range( n ):
+			u = ( i + .5 ) / n; x, z = a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * u, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * u
+			if g.buffer( -.7 ).contains( Point( x, z ) ): planta( x, z, 'palmeira' if i % 2 else R.choice( [ 'ipe', 'rosa', 'ipe' ] ), 1 if i % 2 else .8 )
+for L in lotes:
+	if R.random() > ( .30 if L[ 'com' ] else .26 ): continue
+	u = R.uniform( .2, .8 ); a, b, n = L[ 'a' ], L[ 'b' ], L[ 'n' ]; x, z = a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * u - n[ 0 ] * 1.5, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * u - n[ 1 ] * 1.5
+	if pista.distance( Point( x, z ) ) > .55: planta( x, z, R.choice( [ 'oiti', 'oiti', 'oiti', 'ipe', 'rosa' ] ), .74, 7 ); L[ 'arv' ] = round( u, 2 )
+for k, v, a in verdes:
+	if v not in ( 'nature_reserve', 'grassland', 'park', 'cemetery' ): continue
+	a = a.intersection( REGIAO ).buffer( -3 ); x0, z0, x1, z1 = a.bounds if not a.is_empty else ( 0, 0, 0, 0 ); n = 0; alvo = int( a.area / ( 210 if v != 'cemetery' else 900 ) )
+	for _ in range( alvo * 6 ):
+		x, z = R.uniform( x0, x1 ), R.uniform( z0, z1 )
+		if a.contains( Point( x, z ) ) and planta( x, z, R.choice( [ 'oiti', 'oiti', 'oiti', 'ipe', 'rosa', 'palmeira' ] ), 1.15, 8 ): n += 1
+		if n >= alvo: break
+for iq, m in miolos:
+	for _ in range( int( m.area / 170 ) ):
+		x0, z0, x1, z1 = m.bounds; x, z = R.uniform( x0, x1 ), R.uniform( z0, z1 )
+		if m.buffer( -1.5 ).contains( Point( x, z ) ): planta( x, z, R.choice( [ 'oiti', 'palmeira', 'oiti' ] ), 1, 7 )
+print( 'chão', len( chao ), 'árvores', len( arvores ), 'faixas', len( faixas ) )
 
 print( 'quadras', len( quadras ), { t: sum( q[ 'tipo' ] == t for q in quadras ) for t in set( q[ 'tipo' ] for q in quadras ) }, 'lotes', len( lotes ), 'comércio', sum( L[ 'com' ] for L in lotes ), 'miolos', len( miolos ), 'postes', len( postes ), 'fios', len( fios ) )
 
@@ -291,8 +415,10 @@ json.dump( dict(
 	relevo = dict( x0 = GX0, z0 = GZ0, passo = PASSO, n = GN, m = GM, h = [ round( v * 100 ) for l in GRADE for v in l ] ),
 	ruas = [ dict( id = r[ 'id' ], nome = r[ 'nome' ], classe = r[ 'classe' ], largura = round( r[ 'meia' ] * 2, 2 ), mao = r[ 'mao' ], ponte = r[ 'ponte' ], pontos = [ [ round( x, 2 ), round( z, 2 ) ] for x, z in r[ 'pontos' ] ] ) for r in ruas ],
 	pista = [ dict( fora = pol( a ), furos = [ [ [ round( x, 2 ), round( z, 2 ) ] for x, z in list( f.coords )[ : -1 ] ] for f in a.interiors ] ) for a in partes( REGIAO.difference( unary_union( [ q[ 'g' ] for q in quadras ] ) ) ) ],
-	quadras = [ dict( tipo = q[ 'tipo' ], g = pol( q[ 'g' ] ), dentro = [ pol( a ) for a in q.get( 'dentro', [] ) ] ) for q in quadras ],
-	lotes = [ dict( quadra = L[ 'quadra' ], g = pol( L[ 'g' ] ), a = [ round( v, 3 ) for v in L[ 'a' ] ], b = [ round( v, 3 ) for v in L[ 'b' ] ], n = [ round( v, 4 ) for v in L[ 'n' ] ], rua = L[ 'rua' ], imp = round( L[ 'imp' ], 2 ), com = L[ 'com' ], esq = L[ 'esq' ] ) for L in lotes ],
+	quadras = [ dict( tipo = q[ 'tipo' ], g = pol( q[ 'g' ] ), dentro = [ pol( a ) for a in q.get( 'dentro', [] ) ], canteiros = [ pol( a ) for a in q.get( 'canteiros', [] ) ] ) for q in quadras ],
+	aguas = [ pol( a ) for q in quadras if q[ 'tipo' ] == 'canal' for a in partes( q[ 'g' ].buffer( - GUIA ).intersection( aguas ) ) ],
+	chao = chao, faixas = faixas, arvores = arvores,
+	lotes = [ dict( quadra = L[ 'quadra' ], g = pol( L[ 'g' ] ), a = [ round( v, 3 ) for v in L[ 'a' ] ], b = [ round( v, 3 ) for v in L[ 'b' ] ], n = [ round( v, 4 ) for v in L[ 'n' ] ], rua = L[ 'rua' ], imp = round( L[ 'imp' ], 2 ), com = L[ 'com' ], esq = L[ 'esq' ], arv = L.get( 'arv', -1 ) ) for L in lotes ],
 	miolos = [ dict( quadra = i, g = pol( m ) ) for i, m in miolos ],
 	postes = postes, fios = fios,
 	marcos = [ dict( id = m[ 'id' ], nome = m[ 'nome' ], g = pol( m[ 'g' ] ) ) for m in MARCOS ],
@@ -316,6 +442,10 @@ if len( sys.argv ) > 5:
 		if L[ 'esq' ]: f = tuple( int( v * .86 ) for v in f )
 		D.polygon( [ T( p ) for p in L[ 'g' ].exterior.coords ], fill = f, outline = ( 110, 80, 60 ) ); D.line( [ T( L[ 'a' ] ), T( L[ 'b' ] ) ], fill = ( 200, 40, 40 ), width = 2 )
 	for m in MARCOS: D.polygon( [ T( p ) for p in m[ 'g' ].exterior.coords ], fill = ( 220, 120, 220 ), outline = ( 0, 0, 0 ) )
+	for q in quadras:
+		for a in q.get( 'canteiros', [] ): D.polygon( [ T( p ) for p in a.exterior.coords ], fill = ( 60, 150, 70 ) )
+	for a in arvores: x, z = T( a ); D.ellipse( [ x - 4, z - 4, x + 4, z + 4 ], fill = dict( oiti = ( 30, 120, 40 ), ipe = ( 250, 210, 0 ), rosa = ( 240, 90, 170 ), palmeira = ( 0, 190, 120 ) )[ a[ 2 ] ] )
+	for f in faixas: x, z = T( f ); D.rectangle( [ x - 3, z - 3, x + 3, z + 3 ], fill = ( 255, 255, 255 ) )
 	for a, b in fios: D.line( [ T( ( postes[ a ][ 'x' ], postes[ a ][ 'z' ] ) ), T( ( postes[ b ][ 'x' ], postes[ b ][ 'z' ] ) ) ], fill = ( 60, 60, 200 ) )
 	for p in postes: x, z = T( ( p[ 'x' ], p[ 'z' ] ) ); D.ellipse( [ x - 2, z - 2, x + 2, z + 2 ], fill = ( 0, 0, 220 ) )
 	im.save( sys.argv[ 5 ] ); print( im.size )

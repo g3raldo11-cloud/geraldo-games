@@ -17,6 +17,8 @@ export class Jogador extends Lutador {
 	/** troca de corpo (o B3NNY vira BENNET e volta) */
 	veste( pers ) { this.pers = pers; this.grupo = pers.grupo; this.luta = pers.luta; this.altura = pers.altura; this.tinta = ELENCO[ pers.nome ].tinta.map( c => new THREE.Color( c ) ).map( c => [ c.r, c.g, c.b ] ); this.mult = pers.nome === 'b3nny' ? .4 : pers.nome === 'bennet' ? 2 : 1; pers.modo = 'parado'; }
 	get cor() { return this.tinta[ 0 ]; }
+	/** só quem está sendo jogado mexe na tela, na nota e no controle; parceiro luta igual, mas quieto */
+	get eu() { return this.mundo.jogador === this; }
 	muda( e ) { this.estado = e; this.desde = this.mundo.t; }
 
 	// ───────────── apertos
@@ -98,12 +100,12 @@ export class Jogador extends Lutador {
 		for ( const x of L ) { if ( g.tipo === 'leve' && x !== a && acertou >= 2 ) break; w.copy( x.pos ).sub( this.pos ).setY( 0 ).normalize(); const f = g.tipo === 'pancada' ? 9.5 : g.tipo === 'pesado' ? 7.5 : g.tipo === 'mergulho' ? 4.5 : 1.9, em = new THREE.Vector3( w.x * f, forte ? g.tipo === 'pancada' ? 5.6 : 3.4 : 0, w.z * f ); const d = M.dano( this, x, base * ( x === a || forte ? 1 : .5 ), { tipo: g.tipo === 'mergulho' ? 'pesado' : g.tipo, empurra: em, nota: g.q } ); if ( d > 0 || x.defendeu ) { acertou ++; x.osso( x.vivo ? 'spine_03' : 'spine_02', v ); v.x -= w.x * .16; v.z -= w.z * .16; M.fx.impacto( v, g.q === 'perfeito' ? this.tinta[ 1 ] : this.cor, forte ? 1.8 : g.q === 'perfeito' ? 1.1 : .7, w ); if ( ! x.vivo ) caiu ++; } }
 		if ( acertou ) {
 
-			const e = enche( this.status ) * ( this.pers.nome === 'b3nny' ? 2 : 1 ), p = g.q === 'perfeito' ? 4 : g.q === 'bom' ? 2 : .5; M.hype( this, ( g.tipo === 'pancada' ? 8 : p ) * e ); M.esquenta( g.q === 'perfeito' ? 3.2 : g.q === 'bom' ? 2 : .6 ); this.seguidos += acertou; this.golpesDados ++; this.ultimoAcerto = M.bat; M.hud?.combo( this.seguidos );
+			const e = enche( this.status ) * ( this.pers.nome === 'b3nny' ? 2 : 1 ), p = g.q === 'perfeito' ? 4 : g.q === 'bom' ? 2 : .5; this.golpesDados ++; if ( ! this.eu ) return; M.hype( this, ( g.tipo === 'pancada' ? 8 : p ) * e ); M.esquenta( g.q === 'perfeito' ? 3.2 : g.q === 'bom' ? 2 : .6 ); this.seguidos += acertou; this.ultimoAcerto = M.bat; M.hud?.combo( this.seguidos );
 			M.tempo.congela( g.tipo === 'pancada' ? 5 : forte ? 4 : g.q === 'perfeito' ? 3 : 2 ); M.treme( g.tipo === 'pancada' ? .75 : forte ? .48 : .22 ); M.camera3.empurra = Math.max( M.camera3.empurra, g.tipo === 'pancada' ? 1 : forte ? .6 : .22 ); M.entrada?.vibra( g.tipo === 'pancada' ? 1 : forte ? .7 : .35, forte ? 120 : 45 ); if ( g.tipo === 'pancada' ) { M.pulso( 1 ); M.tempo.lento( .35, .5, true ); M.ligado( 'pancada' ); } M.ligado( 'golpe', g );
 
 		} else { this.passoCombo = Math.min( this.passoCombo, 3 ); }
 		// depois do quarto golpe o anel fecha no alvo
-		if ( g.tipo !== 'pancada' && g.tipo !== 'mergulho' && g.n === 4 ) { const alvo = a?.vivo && this.distancia( a ) < 5 ? a : M.melhorAlvo( this, 4.5 ); if ( alvo && acertou ) { this.anel = { bate: g.bate + 1, ini: g.bate, alvo }; } this.passoCombo = 0; }
+		if ( this.eu && g.tipo !== 'pancada' && g.tipo !== 'mergulho' && g.n === 4 ) { const alvo = a?.vivo && this.distancia( a ) < 5 ? a : M.melhorAlvo( this, 4.5 ); if ( alvo && acertou ) { this.anel = { bate: g.bate + 1, ini: g.bate, alvo }; } this.passoCombo = 0; }
 
 	}
 
@@ -125,12 +127,13 @@ export class Jogador extends Lutador {
 	}
 	leva( d, { empurra, tipo } ) {
 
-		const M = this.mundo; this.vida -= d; M.hud?.vida(); M.dor( Math.min( 1, .35 + d / this.vidaMax * 3 ) ); this.seguidos = 0; M.hud?.combo( 0 ); M.esquenta( - 18 ); this.passoCombo = 0; this.anel = this.fila = this.g = null; if ( empurra ) this.empurrao.set( empurra.x, 0, empurra.z ); this.osso( 'spine_03', v ); M.fx.impacto( v, [ 1.6, .25, .15 ], .9 ); M.som( 'apanha', { pos: this.pos } ); M.treme( .4 ); M.tempo.congela( 3 ); M.entrada?.vibra( .9, 140 ); M.poderes?.interrompe?.( this );
+		const M = this.mundo; if ( ! this.eu ) { this.vida -= d; if ( empurra ) this.empurrao.set( empurra.x, 0, empurra.z ); M.som( 'apanha', { pos: this.pos, volume: .5 } ); if ( this.vida <= 0 ) { this.vida = 0; this.vivo = false; this.volta0 = M.bat + 24; this.muda( 'caido' ); this.vel.set( 0, 0, 0 ); this.luta.toca( 'cair', { mistura: .06, segura: true } ); } else if ( this.estado !== 'poder' ) { this.g = null; this.muda( 'dano' ); this.luta.toca( 'dano1', { mistura: .04 } ); } this.intocavel = M.t + 1; return d; }
+		this.vida -= d; M.hud?.vida(); M.dor( Math.min( 1, .35 + d / this.vidaMax * 3 ) ); this.seguidos = 0; M.hud?.combo( 0 ); M.esquenta( - 18 ); this.passoCombo = 0; this.anel = this.fila = this.g = null; if ( empurra ) this.empurrao.set( empurra.x, 0, empurra.z ); this.osso( 'spine_03', v ); M.fx.impacto( v, [ 1.6, .25, .15 ], .9 ); M.som( 'apanha', { pos: this.pos } ); M.treme( .4 ); M.tempo.congela( 3 ); M.entrada?.vibra( .9, 140 ); M.poderes?.interrompe?.( this );
 		if ( this.vida <= 0 ) { this.vida = 0; this.vivo = false; this.muda( 'caido' ); this.vel.set( 0, 0, 0 ); this.luta.toca( 'cair', { mistura: .06, segura: true } ); M.perdeu(); return; }
 		this.muda( 'dano' ); this.intocavel = M.t + .55; this.luta.toca( tipo === 'pesado' ? 'dano2' : 'dano' + ( 1 + ( Math.random() * 2 | 0 ) ), { mistura: .04 } );
 
 	}
-	volta( pos, rumo ) { this.vivo = true; this.vida = this.vidaMax; this.efeitos.clear(); this.pos.copy( pos ); this.rumo = rumo ?? this.rumo; this.vel.set( 0, 0, 0 ); this.empurrao.set( 0, 0, 0 ); this.muda( 'livre' ); this.g = this.anel = this.fila = this.trava = null; this.intocavel = this.mundo.t + 2; this.luta.toca( 'levantar', { mistura: 0 } ); this.levantando = this.mundo.t + .9; this.mundo.hud?.vida(); }
+	volta( pos, rumo ) { this.vivo = true; this.vida = this.vidaMax; this.efeitos.clear(); this.pos.copy( pos ); this.rumo = rumo ?? this.rumo; this.vel.set( 0, 0, 0 ); this.empurrao.set( 0, 0, 0 ); this.muda( 'livre' ); this.g = this.anel = this.fila = this.trava = null; this.intocavel = this.mundo.t + 2; this.luta.toca( 'levantar', { mistura: 0 } ); this.levantando = this.mundo.t + .9; if ( this.eu ) this.mundo.hud?.vida(); }
 
 	// ───────────── quadro a quadro
 
@@ -138,7 +141,7 @@ export class Jogador extends Lutador {
 	passo( dt, bat ) {
 
 		const M = this.mundo, T = M.t - this.desde, d = this.dir, L = this.luta; let vx = 0, vz = 0, acel = 30; if ( this.trava && ( ! this.trava.vivo || this.distancia( this.trava ) > 18 ) ) this.trava = this.trava.vivo ? null : M.melhorAlvo( this, 8 );
-		if ( bat - this.ultimoAcerto > 4 && this.seguidos ) { this.seguidos = 0; M.hud?.combo( 0 ); } if ( this.anel && bat > this.anel.bate + .32 ) this.anel = null;
+		if ( bat - this.ultimoAcerto > 4 && this.seguidos ) { this.seguidos = 0; if ( this.eu ) M.hud?.combo( 0 ); } if ( this.anel && bat > this.anel.bate + .32 ) this.anel = null;
 		const vmax = 5.4 * corre( this.status ) * ( this.pers.nome === 'geraldo' ? .96 : 1 );
 		if ( this.estado === 'livre' ) {
 
@@ -175,7 +178,7 @@ export class Jogador extends Lutador {
 			}
 
 		} else if ( this.estado === 'esquiva' ) { const k = this.esquivas === 3 ? .52 : .34, v0 = ( this.esquivas === 3 ? 8.6 : 11.5 ) * Math.max( .10, 1 - T / k * .9 ) * ( .8 + .2 * corre( this.status ) ); vx = Math.sin( this.rumoEsq ) * v0; vz = Math.cos( this.rumoEsq ) * v0; acel = 400; if ( T > k ) { this.muda( 'livre' ); if ( this.fila ) { const f = this.fila; this.fila = null; this.golpe( f.tipo, Math.max( f.b, bat - .3 ), f.q ); } } }
-		else if ( this.estado === 'defesa' ) { const s = this.def; vx = d.x * 1.5 * d.n; vz = d.z * 1.5 * d.n; const a = M.melhorAlvo( this, 6 ); if ( a ) this.vira( this.rumoPara( a.pos ), 12, dt ); if ( L.atual.nome === 'defendeu' ? L.falta <= 0 : L.atual.nome !== 'defesa' ) L.toca( 'defesa', { mistura: .12, segura: true, t: .16 } ); if ( ! M.entrada?.segura.defesa && M.t > ( s?.ate ?? 0 ) ) this.muda( 'livre' ); }
+		else if ( this.estado === 'defesa' ) { const s = this.def; vx = d.x * 1.5 * d.n; vz = d.z * 1.5 * d.n; const a = M.melhorAlvo( this, 6 ); if ( a ) this.vira( this.rumoPara( a.pos ), 12, dt ); if ( L.atual.nome === 'defendeu' ? L.falta <= 0 : L.atual.nome !== 'defesa' ) L.toca( 'defesa', { mistura: .12, segura: true, t: .16 } ); if ( ! ( this.eu && M.entrada?.segura.defesa ) && M.t > ( s?.ate ?? 0 ) ) this.muda( 'livre' ); }
 		else if ( this.estado === 'dano' ) { if ( T > .40 ) this.muda( 'livre' ); }
 		else if ( this.estado === 'poder' ) { if ( bat >= this.ocupado ) { this.muda( 'livre' ); } }
 		const k = 1 - Math.exp( - acel / 4 * dt ), ar = this.noAr && this.estado === 'livre' ? .35 : 1; this.vel.x += ( vx - this.vel.x ) * k * ar; this.vel.z += ( vz - this.vel.z ) * k * ar; this.pousou = false; this.corpo( dt, this.estado === 'golpe' && this.g?.tipo === 'mergulho' ? 17 : 19 ); this.desenha( dt, bat );

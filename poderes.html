@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#000000">
+	<title>Poderes: HATE RUSH Perdizes</title>
+	<style>
+		:root { --amarelo: #ffe500; --preto: #0b0b0d }
+		html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: "Archivo Variable", "Arial Black", sans-serif; color: #fff }
+		canvas { display: block }
+		#barra { position: fixed; inset: auto 0 0 0; padding: 14px max(16px, env(safe-area-inset-left)) max(14px, env(safe-area-inset-bottom)); display: grid; gap: 10px; background: linear-gradient(transparent, #000b 60%) }
+		#poderes, #elenco { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none }
+		button { font: inherit; font-weight: 800; font-stretch: 88%; font-size: 15px; min-height: 44px; padding: 0 14px; border: 0; background: var(--preto); color: #fff; cursor: pointer; transform: skewX(-8deg) }
+		button[aria-pressed=true] { background: var(--amarelo); color: #000 }
+		button:focus-visible { outline: 3px solid #fff; outline-offset: 2px }
+		#elenco button { min-height: 32px; font-size: 12px; padding: 0 10px; background: #0b0b0d99 }
+		#elenco button[aria-pressed=true] { background: #fff }
+		#texto { margin: 0; max-width: 62ch; font-size: 15px; font-weight: 500; line-height: 1.35; text-wrap: pretty }
+		#aviso { position: fixed; inset: 0; display: grid; place-items: center; font-weight: 900; font-size: 28px; background: #000 }
+		[hidden] { display: none !important }
+	</style>
+</head>
+<body>
+	<div id="palco"></div>
+	<div id="barra" hidden>
+		<p id="texto" role="status"></p>
+		<ul id="poderes" aria-label="Poderes"></ul>
+		<ul id="elenco" aria-label="Personagens"></ul>
+	</div>
+	<div id="aviso" role="status">Montando a praça</div>
+	<script type="module" src="/src/poderes/pagina.js"></script>
+</body>
+</html>

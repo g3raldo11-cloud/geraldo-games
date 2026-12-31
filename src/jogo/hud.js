@@ -8,11 +8,13 @@ import { NOTAS, JANELA, janelaPerfeita } from './contas.js';
 
 const v = new THREE.Vector3(), $ = ( p, s ) => p.querySelector( s ), el = ( tag, cls, pai ) => { const e = document.createElement( tag ); if ( cls ) e.className = cls; pai?.append( e ); return e; }, lim = ( x, a, b ) => Math.min( b, Math.max( a, x ) );
 const TECLA = { teclado: [ '1', '2', '3', '4', '5', 'R' ], controle: [ 'RB+A', 'RB+B', 'RB+X', 'RB+Y', 'RB+LB', 'L3+R3' ], toque: [ '', '', '', '', '', '' ] };
+const TECLA_AMIGO = { teclado: [ 'Q', 'E' ], controle: [ '←', '→' ], toque: [ '', '' ] };
 const NOME_EFEITO = { raiva: 'COM RAIVA', mogado: 'MOGADO', lento: 'LENTO', travado: 'TRAVADO', medo: 'COM MEDO', queimando: 'QUEIMANDO', intoxicado: 'INTOXICADO', cancelado: 'CANCELADO', invencivel: 'INVENCÍVEL' };
 const HTML = `
 <section class="eu"><img class="foto" alt=""><div class="eu-dados"><p class="eu-nome"><b></b><i class="nivel"></i></p><div class="vida" role="img"><i class="perdeu"></i><i class="cheio"></i><b></b></div><p class="efeitos"></p></div></section>
 <section class="live"><b>AO VIVO</b><span class="gente">0</span></section>
 <section class="chefao" hidden><p><b></b><i></i></p><div class="vida"><i class="perdeu"></i><i class="cheio"></i></div></section>
+<p class="cofre" hidden><b>0</b> moedas</p>
 <section class="alto"><canvas class="mapa" width="220" height="220" aria-label="Mapa"></canvas><p class="hora"></p><p class="tarefa"><b></b><span></span></p></section>
 <section class="serie" hidden><p class="nota"></p><i class="calor"><i></i></i><p class="golpes"><b></b> <span>golpes</span></p></section>
 <ul class="chat" aria-hidden="true"></ul>
@@ -27,7 +29,7 @@ export class Hud {
 
 	constructor( raiz, toque, mundo ) {
 
-		this.raiz = raiz; this.m = mundo; raiz.innerHTML = HTML; const q = s => $( raiz, s ); this.e = { eu: q( '.eu' ), foto: q( '.foto' ), nome: q( '.eu-nome b' ), nivel: q( '.nivel' ), vida: q( '.eu .vida' ), vidaC: q( '.eu .cheio' ), vidaP: q( '.eu .perdeu' ), vidaN: q( '.eu .vida b' ), efeitos: q( '.efeitos' ), gente: q( '.gente' ), chefao: q( '.chefao' ), serie: q( '.serie' ), nota: q( '.nota' ), calor: q( '.calor i' ), golpes: q( '.golpes' ), golpesN: q( '.golpes b' ), poderes: q( '.poderes' ), regua: q( '.regua' ), julgou: q( '.julgou' ), hype: q( '.hype' ), hypeN: q( '.hype span' ), hypeC: q( '.hype i' ), tarefa: q( '.tarefa' ), mapa: q( '.mapa' ), hora: q( '.hora' ), etiquetas: q( '.etiquetas' ), numeros: q( '.numeros' ), carimbos: q( '.carimbos' ), grande: q( '.grande' ), legenda: q( '.legenda' ), amigos: q( '.amigos' ) };
+		this.raiz = raiz; this.m = mundo; raiz.innerHTML = HTML; const q = s => $( raiz, s ); this.e = { eu: q( '.eu' ), foto: q( '.foto' ), nome: q( '.eu-nome b' ), nivel: q( '.nivel' ), vida: q( '.eu .vida' ), vidaC: q( '.eu .cheio' ), vidaP: q( '.eu .perdeu' ), vidaN: q( '.eu .vida b' ), efeitos: q( '.efeitos' ), gente: q( '.gente' ), chefao: q( '.chefao' ), serie: q( '.serie' ), nota: q( '.nota' ), calor: q( '.calor i' ), golpes: q( '.golpes' ), golpesN: q( '.golpes b' ), poderes: q( '.poderes' ), regua: q( '.regua' ), julgou: q( '.julgou' ), hype: q( '.hype' ), hypeN: q( '.hype span' ), hypeC: q( '.hype i' ), tarefa: q( '.tarefa' ), mapa: q( '.mapa' ), hora: q( '.hora' ), etiquetas: q( '.etiquetas' ), numeros: q( '.numeros' ), carimbos: q( '.carimbos' ), grande: q( '.grande' ), legenda: q( '.legenda' ), amigos: q( '.amigos' ), cofre: q( '.cofre' ) };
 		this.tics = [ ...raiz.querySelectorAll( '.tic' ) ]; this.chat = new Chat( q( '.chat' ) ); this.gente = 1180; this.genteAlvo = 1180; this.ctx = this.e.mapa.getContext( '2d' ); this.quadro = 0; this.vistos = '';
 		this.etq = Array.from( { length: 8 }, () => { const d = el( 'div', 'etq', this.e.etiquetas ); d.innerHTML = '<p class="nick"></p><p class="tipoN"></p><div class="vida"><i class="perdeu"></i><i class="cheio"></i></div>'; d.hidden = true; return { d, nick: d.children[ 0 ], tipo: d.children[ 1 ], barra: d.children[ 2 ].children[ 1 ], perdeu: d.children[ 2 ].children[ 0 ], h: null }; } );
 		this.nums = Array.from( { length: 16 }, () => el( 'b', 'num', this.e.numeros ) ); this.numI = 0; this.carim = Array.from( { length: 6 }, () => { const b = el( 'b', 'carimbo', this.e.carimbos ); b.textContent = 'BANIDO'; return b; } ); this.carI = 0; this.marcas = Array.from( { length: 5 }, () => el( 'i', 'marca', this.e.regua ) ); this.marI = 0;
@@ -42,7 +44,7 @@ export class Hud {
 		E.poderes.innerHTML = ''; this.slots = D.poderes.map( ( p, i ) => { const b = el( 'button', 'poder', E.poderes ); b.type = 'button'; b.dataset.acao = 'p' + ( i + 1 ); b.innerHTML = `<kbd></kbd><span></span><i class="falta"></i><b></b>`; b.children[ 1 ].textContent = p[ 0 ]; b.tabIndex = - 1; return { b, tecla: b.children[ 0 ], falta: b.children[ 2 ], n: b.children[ 3 ], era: - 1, total: + p[ 1 ] || 8 }; } ); E.hype.querySelector( 'em' ).textContent = D.especial?.[ 0 ] ?? 'ESPECIAL'; this.modo( this.m.entrada.modo ); this.vida(); this.hype(); this.recargas();
 
 	}
-	modo( m ) { this.modoAtual = m; this.wEra = null; document.documentElement.dataset.modo = m; this.toque.hidden = m !== 'toque'; const T = TECLA[ m ]; this.slots?.forEach( ( s, i ) => { s.tecla.textContent = T[ i ]; } ); this.e.hype.querySelector( 'em' ).dataset.tecla = T[ 5 ]; if ( m === 'toque' ) { this.toque.append( this.e.poderes, this.e.hype ); this.e.hype.dataset.acao = 'especial'; } else { this.raiz.append( this.e.poderes, this.e.hype ); delete this.e.hype.dataset.acao; } }
+	modo( m ) { this.modoAtual = m; this.wEra = null; document.documentElement.dataset.modo = m; this.toque.hidden = m !== 'toque'; const T = TECLA[ m ]; this.slots?.forEach( ( s, i ) => { s.tecla.textContent = T[ i ]; } ); this.e.hype.querySelector( 'em' ).dataset.tecla = T[ 5 ]; if ( m === 'toque' ) { this.toque.append( this.e.poderes, this.e.hype, this.e.amigos ); this.e.hype.dataset.acao = 'especial'; } else { this.raiz.append( this.e.poderes, this.e.hype, this.e.amigos ); this.am?.forEach( ( a, i ) => { if ( a ) a.k.textContent = TECLA_AMIGO[ m ]?.[ i ] ?? ''; } ); delete this.e.hype.dataset.acao; } }
 
 	// ───────────── vida, efeitos, hype
 
@@ -64,7 +66,7 @@ export class Hud {
 	dica( t ) { this.julgou( 'fora', 0, t ); }
 	batida( n ) {
 
-		const M = this.m; this.recargas(); this.chat.batida(); this.genteAlvo += ( 3 + M.nota * 14 ) * ( M.briga.n ? 1 : .3 ) - ( M.nota === 0 ? 1 : 0 ); if ( M.nota > 2 && Math.random() < .06 ) this.chat.manda( [ '+LENDA DEMAIS', '+CLIPA ISSO', '+que combo é esse', '-tá, essa foi boa' ][ Math.random() * 4 | 0 ] );
+		const M = this.m; this.recargas(); this.amigosBate(); this.chat.batida(); this.genteAlvo += ( 3 + M.nota * 14 ) * ( M.briga.n ? 1 : .3 ) - ( M.nota === 0 ? 1 : 0 ); if ( M.nota > 2 && Math.random() < .06 ) this.chat.manda( [ '+LENDA DEMAIS', '+CLIPA ISSO', '+que combo é esse', '-tá, essa foi boa' ][ Math.random() * 4 | 0 ] );
 		const luta = M.briga.n > 0 || M.bat - M.jogador.ultimoAcerto < 6 || M.jogador.vida < M.jogador.vidaMax; if ( luta !== this.luta ) { this.luta = luta; this.raiz.classList.toggle( 'calmo', ! luta ); } this.raiz.style.setProperty( '--n', n % 4 );
 
 	}
@@ -80,7 +82,7 @@ export class Hud {
 
 	etiquetas() {
 
-		const M = this.m, L = this._L ??= [], s = this._e ??= {}, alvo = M.jogador.trava ?? M.jogador.alvo; L.length = 0; for ( const h of M.bando.L ) if ( h.vivo && ! h.sumido && h.estado !== 'chega' && ! h.chefe ) { const d = h.distancia( M.jogador ); if ( d < 9 ) { h._q = ( h === alvo ? - 5 : 0 ) + d + ( h.marcado > M.bat ? - 2 : 0 ); L.push( h ); } } L.sort( ( a, b ) => a._q - b._q ); const U = this.u, aceitos = this._r ??= []; aceitos.length = 0; const usa = new Set();
+		const M = this.m, L = this._L ??= [], s = this._e ??= {}, alvo = M.jogador.trava ?? M.jogador.alvo; L.length = 0; for ( const h of M.haters ) if ( h.vivo && ! h.sumido && h.estado !== 'chega' && ! h.chefe ) { const d = h.distancia( M.jogador ); if ( d < 9 ) { h._q = ( h === alvo ? - 5 : 0 ) + d + ( h.marcado > M.bat ? - 2 : 0 ); L.push( h ); } } L.sort( ( a, b ) => a._q - b._q ); const U = this.u, aceitos = this._r ??= []; aceitos.length = 0; const usa = new Set();
 		for ( let i = 0; i < L.length && aceitos.length < this.etq.length; i ++ ) {
 
 			const h = L[ i ]; v.set( h.pos.x, h.pos.y + h.altura + .24, h.pos.z ); this.tela( v.clone(), s ); if ( s.z > 1 ) continue; const cheia = h === alvo || aceitos.length === 0, wd = ( cheia ? 250 : 96 ) * U, ht = ( cheia ? 78 : 20 ) * U, x = s.x, y = s.y - ht; if ( x < wd / 2 || x > this.w - wd / 2 || y < 100 * U || y > this.h * .8 || aceitos.some( r => Math.abs( r.x - x ) < ( r.w + wd ) / 2 + 6 * U && y < r.y + r.h && r.y < y + ht ) || x < 640 * U && y < 210 * U || x > this.w - 330 * U && y < 390 * U || this.m.t < this.grandeAte && Math.abs( x - this.w / 2 ) < this.grandeL && y > this.h * .20 && y < this.h * .48 ) continue; aceitos.push( { x, y, w: wd, h: ht } );
@@ -96,6 +98,15 @@ export class Hud {
 
 	grande( t, sub = '', dur = 1.6, cls = '' ) { this.grandeAte = this.m.t + dur * .95; const g = this.e.grande; g.className = 'grande ' + cls; g.innerHTML = ''; const b = el( 'b', '', g ); b.textContent = t; if ( sub ) el( 'span', '', g ).textContent = sub; this.grandeL = Math.max( b.scrollWidth, 10 ) / 2 + 160 * this.u; { const r = document.createRange(); r.selectNodeContents( g ); this.grandeL = r.getBoundingClientRect().width / 2 + 130 * this.u; } g.getAnimations( { subtree: true } ).forEach( a => a.cancel() ); g.animate( [ { opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .10 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .86 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1)' } ], { duration: dur * 1000, fill: 'forwards', easing: 'cubic-bezier(.2,.8,.2,1)' } ); }
 	legenda( t, quem ) { const l = this.e.legenda; l.innerHTML = ''; if ( ! t ) return; if ( this.semLegenda ) return; if ( quem ) { el( 'b', '', l ).textContent = quem + ': '; } l.append( t ); clearTimeout( this.legT ); this.legT = setTimeout( () => { l.innerHTML = ''; }, 1800 + t.length * 55 ); }
+	/** retratos dos parceiros com a tecla e a recarga da chamada */
+	amigos( turma ) {
+
+		this.turma = turma; const E = this.e.amigos; turma.L.forEach( ( p, i ) => { if ( ! p ) return; let a = this.am?.[ i ]; if ( ! a ) { const d = el( 'button', 'amigo', E ); d.type = 'button'; d.tabIndex = - 1; d.dataset.acao = 'parceiro' + ( i + 1 ); d.style.order = i; d.innerHTML = '<span class="fotoA"><img alt=""><i class="falta"></i><b></b></span><kbd></kbd>'; a = ( this.am ??= [] )[ i ] = { d, img: d.querySelector( 'img' ), falta: d.querySelector( '.falta' ), n: d.querySelector( 'b' ), k: d.querySelector( 'kbd' ), era: - 1 }; } a.img.src = `${RAIZ}assets/tela/retrato/${p.pers.nome}.webp`; a.d.setAttribute( 'aria-label', 'Chamar ' + ELENCO[ p.pers.nome ].nome ); a.d.style.setProperty( '--c', ELENCO[ p.pers.nome ].tinta[ 0 ] ); a.k.textContent = TECLA_AMIGO[ this.modoAtual ]?.[ i ] ?? ''; } ); this.amigosBate();
+
+	}
+	amigosBate() { const t = this.turma; if ( ! t ) return; this.am.forEach( ( a, i ) => { const p = t.L[ i ], r = ! p ? 0 : p.vivo ? t.recarga( i ) : - 1; if ( r === a.era ) return; if ( r === 0 && a.era > 0 ) this.m.som( 'tique', { volume: .6, tom: 4 } ); a.era = r; a.d.classList.toggle( 'pronto', r === 0 ); a.d.classList.toggle( 'caido', r < 0 ); a.n.textContent = r < 0 ? 'CAIU' : r || ''; a.falta.style.scale = `1 ${r < 0 ? 1 : lim( r / 16, 0, 1 )}`; } ); }
+	amigoNao( i ) { const a = this.am?.[ i ]; if ( a ) { a.d.classList.remove( 'nao' ); void a.d.offsetWidth; a.d.classList.add( 'nao' ); } }
+	moedas( n ) { const c = this.e.cofre; c.hidden = false; c.firstChild.textContent = n; c.getAnimations().forEach( a => a.cancel() ); c.animate( [ { scale: 1.2 }, { scale: 1 } ], 140 ); }
 	tarefa( t, conta = '' ) { const e = this.e.tarefa; e.children[ 0 ].textContent = t; e.children[ 1 ].textContent = conta; }
 	chefe( h ) { const c = this.e.chefao; this.boss = h; c.hidden = ! h; if ( h ) { $( c, 'b' ).textContent = h.nome; $( c, 'p i' ).textContent = 'Nv. ' + h.nivel; this.bossK = - 1; } }
 
@@ -103,7 +114,7 @@ export class Hud {
 
 		const M = this.m, c = this.ctx, W = 220, J = M.jogador, mp = M.cidade.mapa, esc = 220 / 64; c.setTransform( 1, 0, 0, 1, 0, 0 ); c.fillStyle = '#17171b'; c.fillRect( 0, 0, W, W ); if ( ! mp ) return; c.setTransform( esc, 0, 0, esc, W / 2 - J.pos.x * esc, W / 2 - J.pos.z * esc ); const perto = p => Math.abs( p[ 0 ] - J.pos.x ) < 60 && Math.abs( p[ 1 ] - J.pos.z ) < 60;
 		c.strokeStyle = '#4a4a52'; c.lineCap = 'round'; for ( const r of mp.ruas ) if ( r.pontos.some( perto ) || r.pontos.length < 4 ) { c.lineWidth = r.largura; c.beginPath(); r.pontos.forEach( ( p, i ) => i ? c.lineTo( p[ 0 ], p[ 1 ] ) : c.moveTo( p[ 0 ], p[ 1 ] ) ); c.stroke(); } c.fillStyle = '#2b2b32'; for ( const p of mp.predios ) if ( p.some( perto ) ) { c.beginPath(); p.forEach( ( q, i ) => i ? c.lineTo( q[ 0 ], q[ 1 ] ) : c.moveTo( q[ 0 ], q[ 1 ] ) ); c.fill(); }
-		c.fillStyle = '#ff3a26'; for ( const h of M.bando.L ) if ( h.vivo && ! h.copiaDe && ! h.sumido ) { c.beginPath(); c.arc( h.pos.x, h.pos.z, h.chefe ? 2 : 1.1, 0, 7 ); c.fill(); } if ( this.meta ) { c.fillStyle = '#fff'; const dx = lim( this.meta.x - J.pos.x, - 29, 29 ), dz = lim( this.meta.z - J.pos.z, - 29, 29 ); c.beginPath(); c.arc( J.pos.x + dx, J.pos.z + dz, 1.8 + ritmo.golpe * 1.2, 0, 7 ); c.fill(); }
+		c.fillStyle = '#ff3a26'; for ( const h of M.haters ) if ( h.vivo && ! h.copiaDe && ! h.sumido ) { c.beginPath(); c.arc( h.pos.x, h.pos.z, h.chefe ? 2 : 1.1, 0, 7 ); c.fill(); } if ( this.meta ) { c.fillStyle = '#fff'; const dx = lim( this.meta.x - J.pos.x, - 29, 29 ), dz = lim( this.meta.z - J.pos.z, - 29, 29 ); c.beginPath(); c.arc( J.pos.x + dx, J.pos.z + dz, 1.8 + ritmo.golpe * 1.2, 0, 7 ); c.fill(); }
 		c.translate( J.pos.x, J.pos.z ); c.rotate( - J.rumo ); c.fillStyle = getComputedStyle( document.documentElement ).getPropertyValue( '--t1' ) || '#ffe500'; c.beginPath(); c.moveTo( 0, 2.9 ); c.lineTo( 1.9, - 2 ); c.lineTo( 0, - 1 ); c.lineTo( - 1.9, - 2 ); c.fill();
 
 	}

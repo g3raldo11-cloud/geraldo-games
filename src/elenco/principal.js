@@ -345,7 +345,7 @@ function camera( dt ) {
 	const corte = est.corte; est.corte = 0; const S = ( a, b, v ) => corte ? b : suave( a, b, v, dt );
 	est.z = S( est.z, est.zoom, 4.5 ); est.azA = S( est.azA, est.modo === 'andar' ? est.az : 0, 5 ); est.incA = S( est.incA, est.inc, 6 ); est.ref = S( est.ref ?? 1.94, est.altRef, est.ocupado ? 6 : 2.6 );
 	const P = p.grupo.position, R = est.ref, s = est.z, q = curva( s ); est.centro.set( S( est.centro.x, P.x + ( ELENCO[ p.nome ].quadro?.[ 1 ] ?? 0 ), 4 ), 0, S( est.centro.z, P.z, 4 ) );
-	if ( p.malha.olho_e ) { p.malha.olho_e.getWorldPosition( v1 ); p.malha.olho_d.getWorldPosition( v2 ); olhoV.addVectors( v1, v2 ).multiplyScalar( .5 ); } else olhoV.set( P.x, p.altura * .62, P.z );
+	if ( p.malha.olho_e ) { p.malha.olho_e.getWorldPosition( v1 ); p.malha.olho_d.getWorldPosition( v2 ); olhoV.addVectors( v1, v2 ).multiplyScalar( .5 ); } else if ( p.meioOlhos ) p.osso.head.localToWorld( olhoV.copy( p.meioOlhos ) ); else olhoV.set( P.x, p.altura * .62, P.z );
 	est.olho.set( S( est.olho.x, olhoV.x, 7 ), S( est.olho.y, olhoV.y, 7 ), S( est.olho.z, olhoV.z, 7 ) );
 	const longe = est.longe ?? 1, d = Math.exp( mix( Math.log( 2.72 * R * longe ), Math.log( 1.0 * k * Math.max( 1, longe * .92 ) ), s ) );
 	alvo.set( mix( est.centro.x, est.olho.x, q ), mix( R * ( est.sobe ?? .50 ), est.olho.y - .035 * k, q ), mix( est.centro.z, est.olho.z - .03 * k, q ) );

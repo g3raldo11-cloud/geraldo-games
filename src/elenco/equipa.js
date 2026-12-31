@@ -5,6 +5,7 @@ import { FAZ, G, metal, plastico, couro, aceso, cil, cx, torno, chapa, tubo, poe
 import { CAMADA } from './comum.js';
 import { ritmo } from './ritmo.js';
 import { guarda } from './guarda.js';
+import { capa } from './capa.js';
 
 const P3 = ( a, i = 0 ) => new THREE.Vector3( a[ i ], a[ i + 1 ], a[ i + 2 ] );
 const grupo = ( pai, x = 0, y = 0, z = 0 ) => { const g = new THREE.Group(); g.position.set( x, y, z ); pai?.add( g ); return g; };
@@ -72,6 +73,17 @@ function concha( pai, r, casca, espuma, luz ) {
 	if ( luz ) poe( pai, new THREE.TorusGeometry( r * .58, .0018, 10, 60 ), luz, 0, 0, .004 );
 
 }
+
+// Corpo do OMNI MARK em cápsulas (osso, ponta, ponta, raio), em metros e na posição de repouso: a capa bate nele e escorrega
+const DOIS = ( osso, a, b, r ) => [ [ osso + '_l', a, b, r ], [ osso + '_r', [ - a[ 0 ], a[ 1 ], a[ 2 ] ], [ - b[ 0 ], b[ 1 ], b[ 2 ] ], r ] ];
+const CORPO_OMNI = [
+	...[ - .088, 0, .088 ].map( x => [ 'spine_03', [ x, 1.36, .045 ], [ x, 1.50, .045 ], .133 ] ),
+	...[ - .05, .05 ].map( x => [ 'spine_02', [ x, 1.18, .075 ], [ x, 1.33, .070 ], .112 ] ),
+	...[ - .07, .07 ].map( x => [ 'pelvis', [ x, .94, .045 ], [ x, 1.10, .055 ], .116 ] ),
+	[ 'head', [ 0, 1.74, .055 ], [ 0, 1.83, .055 ], .112 ],
+	...DOIS( 'thigh', [ .105, .98, .005 ], [ .150, .53, .030 ], .086 ), ...DOIS( 'calf', [ .150, .52, .030 ], [ .172, .10, .010 ], .068 ), ...DOIS( 'foot', [ .172, .07, .005 ], [ .186, .03, .15 ], .058 ),
+	...DOIS( 'upperarm', [ .205, 1.475, .010 ], [ .405, 1.315, .022 ], .072 ), ...DOIS( 'lowerarm', [ .405, 1.315, .022 ], [ .575, 1.165, .120 ], .056 ), ...DOIS( 'hand', [ .575, 1.165, .120 ], [ .640, 1.095, .165 ], .050 )
+];
 
 const MONTA = {
 
@@ -171,7 +183,8 @@ const MONTA = {
 
 		// o estrago fica no chão, onde ele decolou
 		const g = grupo( p.grupo ); g.userData.solto = true; const r = FAZ.omnimark( g ), inv = new THREE.Matrix4(); g.matrixAutoUpdate = false; g.scale.setScalar( .9 );
-		return t => { r.passo?.( t ); p.grupo.updateMatrix(); inv.copy( p.grupo.matrix ).invert(); const f = p.fator; g.matrix.makeScale( .9 * f, .9 * f, .9 * f ).premultiply( inv ); };
+		const pano = capa( p, p.modelo.userData.capa, { cor: [ .50, .0115, .0085 ], forro: [ .115, .0045, .0048 ], trama: p.tecidos.sarja, vento: [ 3.7, 1.0, - 1.3 ], corpo: CORPO_OMNI } );
+		return t => { pano.passo( t ); r.passo?.( t ); p.grupo.updateMatrix(); inv.copy( p.grupo.matrix ).invert(); const f = p.fator; g.matrix.makeScale( .9 * f, .9 * f, .9 * f ).premultiply( inv ); };
 
 	}
 

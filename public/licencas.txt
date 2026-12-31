@@ -1,7 +1,7 @@
 HATE RUSH Perdizes: licenças do que foi usado
 
 MakeHuman e MPFB: corpo base, dentes, olhos e calçados em CC0 1.0 (https://static.makehumancommunity.org)
-JOSEPH e o guardião dele: modelos 3D do autor deste jogo
+JOSEPH, o guardião dele e OMNI MARK: modelos 3D do autor deste jogo
 Poly Haven: texturas, objetos e céus em CC0 1.0 (https://polyhaven.com/license)
 OpenStreetMap: © colaboradores do OpenStreetMap, licença ODbL (https://www.openstreetmap.org/copyright)
 

@@ -75,7 +75,7 @@ async function chegaTurma() {
 const daVez = () => Math.min( progresso.d.missao, Math.max( ...Object.keys( MISSOES ).map( Number ) ) );
 /** troca de corpo no meio da luta: B3NNY vira BENNET e volta */
 function troca( q, pers ) { const M = J.mundo; q.pers.grupo.visible = false; if ( ! pers.grupo.parent ) M.cena.add( pers.grupo ); pers.grupo.visible = true; q.veste( pers ); q.desenha( 0, M.bat ); if ( q === M.jogador ) J.hud.veste( q, progresso.nivel ); }
-function recomeca() { const M = J.mundo; M.inimigos.limpa(); M.itens.limpa(); M.golpesVindo.length = M.tiros.length = 0; M.calor = 0; M.melhorNota = 0; M.moedas = 0; M.camera3.cena = null; M.diretor.livre = false; M.diretor.ev = null; if ( J.eu.estado === 'vence' ) J.eu.muda( 'livre' ); J.eu.vida = J.eu.vidaMax; J.hud.vida(); }
+function recomeca() { const M = J.mundo; M.bat = J.musica.batida(); M.inimigos.limpa(); M.itens.limpa(); M.golpesVindo.length = M.tiros.length = 0; M.calor = 0; M.melhorNota = 0; M.moedas = 0; M.camera3.cena = null; M.diretor.livre = false; M.diretor.ev = null; if ( J.eu.estado === 'vence' ) J.eu.muda( 'livre' ); J.eu.vida = J.eu.vidaMax; J.hud.vida(); }
 function missao( n ) { recomeca(); const M = J.mundo; M.roteiro = new Missao( M, n, { fim: fimDaMissao } ); M.roteiro.comeca(); }
 function livre() { recomeca(); const M = J.mundo; M.roteiro = M.diretor; M.diretor.soltaRua(); }
 function fimDaMissao( r ) {

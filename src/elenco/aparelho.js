@@ -22,6 +22,14 @@ export async function encolheImagem( img, lado = LADO ) {
 
 }
 
+/** o mesmo, na hora e sem esperar, para imagem que acabou de chegar pelo TextureLoader (o envio para a placa é no quadro seguinte) */
+export function encolheJa( t, lado = LADO ) {
+
+	const i = t.image, k = lado / Math.max( i?.width ?? 0, i?.height ?? 0, 1 ); if ( ! CELULAR || k >= 1 ) return t;
+	const c = document.createElement( 'canvas' ); c.width = Math.max( 1, Math.round( i.width * k ) ); c.height = Math.max( 1, Math.round( i.height * k ) ); const x = c.getContext( '2d' ); x.imageSmoothingQuality = 'high'; x.drawImage( i, 0, 0, c.width, c.height ); t.image = c; t.needsUpdate = true; return t;
+
+}
+
 /** encolhe todas as texturas de um modelo antes de irem para a placa de vídeo */
 export async function encolhe( raiz, lado = LADO ) {
 

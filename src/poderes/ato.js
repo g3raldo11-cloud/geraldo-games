@@ -55,7 +55,7 @@ export class Ato {
 	piso( x, z, y = this.quem.pos.y + .6 ) { return this.k.altura( x, z, y ); }
 	vira( ang, quem = this.quem ) { quem.rumo = ang; if ( quem.pers && ! quem.manda ) quem.pers.giro = ang; }
 	encara( p, quem = this.quem ) { this.vira( Math.atan2( p.x - quem.pos.x, p.z - quem.pos.z ), quem ); }
-	poe( quem, p, bate = true ) { if ( bate ) { v.copy( p ); this.mundo.cidade?.empurra?.( v, quem.raio ?? .35, quem.altura ?? 1.7 ); quem.pos.set( v.x, p.y, v.z ); } else quem.pos.copy( p ); quem.grupo?.position.copy( quem.pos ); }
+	poe( quem, p, bate = true ) { if ( bate ) { v.copy( p ); this.mundo.cidade?.empurra?.( v, quem.raio ?? .35, quem.altura ?? 1.7 ); quem.pos.set( v.x, p.y, v.z ); } else quem.pos.copy( p ); if ( quem.vel ) quem.vel.y = 0; quem.grupo?.position.copy( quem.pos ); }
 	/** Desliza o corpo até um ponto entre duas batidas */
 	leva( t, z, ate, curva = 'sai', quem = this.quem ) { let a = null, b = null; return this.de( t, z, k => { a ??= quem.pos.clone(); b ??= typeof ate === 'function' ? ate() : ate; w.lerpVectors( a, b, k ); if ( Math.abs( a.y - b.y ) < .4 ) w.y = this.k.altura( w.x, w.z, w.y + .6 ); this.poe( quem, w ); }, curva ); }
 
@@ -73,7 +73,7 @@ export class Ato {
 	 */
 	acerta( em, base, { tipo = 'poder', empurra = null, forca = 1, ponto = null, forma = this.rec.forma ?? 'estrela', cor = this.T, congela = 3, treme = .35, luz = 1, tam = .62, faisca = 26, som = 'acerto_poder', tom = 1, carimbo = true, dir = null, mestra = true, vem } = {} ) {
 
-		const p = ponto ?? this.peito( em ), f = forca * this.f, k = this.k; const d = this.mundo.dano( this.quem, em, base * ( this.quem.multi ?? 1 ), { tipo, empurra, nota: this.notaCrua } );
+		const p = ponto ?? this.peito( em ), f = forca * this.f, k = this.k; const d = this.mundo.dano( this.quem, em, base, { tipo, empurra, nota: this.notaCrua } );
 		if ( congela ) this.mundo.tempo?.congela?.( Math.round( congela * ( this.perf ? 1.35 : 1 ) ) ); if ( treme ) this.mundo.treme?.( treme * f ); if ( som ) this.mundo.som?.( som, { pos: p, tom, volume: Math.min( 1, .6 + .3 * f ) } );
 		if ( carimbo ) k.estouros.estoura( { pos: p, tam: tam * f, forma, cor, dura: this.perf ? .95 : .72, vem } ); if ( faisca ) k.faiscas( p, cor[ 0 ], { n: faisca * f, cor2: cor[ 1 ], dir: dir ?? undefined, abre: dir ? .55 : 1, vel: [ 2, 8 * f ] } );
 		if ( luz ) k.luzes.acende( { pos: p, cor: cor[ 1 ], forca: luz * f, dura: .55, mestra } ); if ( this.perf && carimbo ) k.chao.marca( 'onda', { pos: em.pos, raio: 1.5 * f, dura: .8, cor, forma, forca: .8 } ); k.corpo.baque( em.pers, .7 ); return d;
@@ -101,6 +101,10 @@ export class Ato {
 	arma( L = .6, saida = new THREE.Vector3() ) { const g = this.quem.pers?.osso?.hand_r?.children.find( o => ! o.isBone ); if ( ! g ) return this.osso( 'hand_r', saida ); g.updateWorldMatrix( true, false ); return saida.set( 0, L, 0 ).applyMatrix4( g.matrixWorld ); }
 	/** Rastro largo entre dois pontos da arma enquanto ela passa */
 	lamina( t, z, L0, L1, cor = this.T[ 0 ], op = {} ) { const f = this.k.fitas.nova( { cor, vida: .24, forca: 1, ...op } ), A = new THREE.Vector3(), B = new THREE.Vector3(); return this.de( t, z, () => this.k.fitas.ponto( f, this.arma( L1, A ), this.arma( L0, B ) ) ); }
+	/** De t até z, golpe não derruba nem interrompe: só tira vida, multiplicada por fator */
+	firme( t, z, fator = 1, fn ) { const f = d => { if ( d.em !== this.quem || this.b < t || this.b > z || d.base <= 0 ) return; const q = this.quem; q.vida = Math.max( 1, q.vida - d.base * fator ); this.mundo.hud?.vida?.(); fn?.( d ); return false; }; this.P.filtros.add( f ); return this.fim( () => this.P.filtros.delete( f ) ); }
+	/** O jogador vira o corpo com o direcional enquanto o poder anda sozinho */
+	guia( dt, k = 3 ) { const d = this.quem.dir; if ( d?.n > .25 ) this.vira( this.rumo + volta( Math.atan2( d.x, d.z ) - this.rumo ) * Math.min( 1, k * dt ) ); return this.dir; }
 	/** Empurrão para longe de um ponto, com altura */
 	longe( em, de = this.quem.pos, forca = 5, sobe = 1.5 ) { const e = new THREE.Vector3( em.pos.x - de.x, 0, em.pos.z - de.z ); if ( e.lengthSq() < 1e-4 ) e.copy( this.dir ); return e.normalize().multiplyScalar( forca ).setY( sobe ); }
 	/** Rastro de luz atrás de quem saiu voando */

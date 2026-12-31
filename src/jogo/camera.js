@@ -4,7 +4,7 @@ const lim = ( x, a, b ) => Math.min( b, Math.max( a, x ) ), volta = a => Math.at
 
 export class CameraAcao {
 
-	constructor( cam, cidade ) { this.cam = cam; this.cidade = cidade; this.giro = 0; this.sobe = .20; this.dist = 4.6; this.foco = V(); this.trauma = 0; this.empurra = 0; this.parada = 9; this.fov = 48; this.zoom = 0; this.cena = null; this.t = 0; this.forcaTremor = 1; this.distReal = 4.6; }
+	constructor( cam, cidade ) { this.cam = cam; this.cidade = cidade; this.giro = 0; this.sobe = .20; this.dist = 4.6; this.foco = V(); this.trauma = 0; this.empurra = 0; this.parada = 9; this.fov = 48; this.zoom = 0; this.cena = null; this.t = 0; this.forcaTremor = 1; this.distReal = 4.6; this.alem = 0; }
 
 	treme( f ) { this.trauma = Math.min( 1, this.trauma + f ); }
 	/** Corte de cinema: { pos, olha, batidas }. olha pode ser um Vector3 que se mexe */
@@ -27,14 +27,16 @@ export class CameraAcao {
 		// alvo suave: anda com o jogador e pende um pouco para a briga
 		alvo.copy( j.pos ); alvo.y += j.altura * .74 - ( j.noAr ? j.alturaAr * .45 : 0 ); if ( briga.n ) { const k = Math.min( .24, briga.n * .08 ); alvo.x += lim( ( briga.x - j.pos.x ) * k, - 1.1, 1.1 ); alvo.z += lim( ( briga.z - j.pos.z ) * k, - 1.1, 1.1 ); }
 		const kf = 1 - Math.exp( - 13 * dt ); this.foco.x += ( alvo.x - this.foco.x ) * kf; this.foco.z += ( alvo.z - this.foco.z ) * kf; this.foco.y += ( alvo.y - this.foco.y ) * ( 1 - Math.exp( - 8 * dt ) );
-		const quer = ( briga.n ? 5.5 + Math.min( 1.6, briga.n * .16 ) : 4.5 + v * .06 ) * ( .72 + j.altura * .155 ) + this.zoom; this.dist += ( quer - this.dist ) * ( 1 - Math.exp( - 2.2 * dt ) );
+		const longe = ( briga.n ? 5.5 + Math.min( 1.6, briga.n * .16 ) : 4.5 + v * .06 ) * ( .72 + j.altura * .155 ) + this.zoom; this.dist += ( longe - this.dist ) * ( 1 - Math.exp( - 2.2 * dt ) );
 		this.fov += ( ( briga.n ? 50 : 47 + Math.min( 6, v * .7 ) ) - this.fov ) * ( 1 - Math.exp( - 3 * dt ) ); this.empurra *= Math.exp( - 9 * dt ); this.trauma = Math.max( 0, this.trauma - dt * 1.9 );
 		if ( this.cena && bat >= this.cena.ate ) { this.cena = null; this.foco.copy( alvo ); }
 		if ( this.cena ) { const q = this.cena; c.position.copy( q.pos ); a1.copy( q.olha.isVector3 ? q.olha : q.olha() ); c.fov = q.fov; }
 		else {
 
-			const cs = Math.cos( this.sobe ); d.set( - Math.sin( this.giro ) * cs, Math.sin( this.sobe ), - Math.cos( this.giro ) * cs ); lado.crossVectors( CIMA, d ).normalize(); o.copy( this.foco ).addScaledVector( lado, .22 );
-			const L = this.dist + .35, r = this.cidade.raio( o, d, L ), livre = r ? Math.max( .9, r.dist - .30 ) : this.dist; this.distReal = livre < this.distReal ? livre : this.distReal + ( livre - this.distReal ) * ( 1 - Math.exp( - 5 * dt ) );
+			const L = this.dist + .35, minimo = Math.min( this.dist, 1.5 + j.altura * .62 ), mira = s => { const cs = Math.cos( s ); d.set( - Math.sin( this.giro ) * cs, Math.sin( s ), - Math.cos( this.giro ) * cs ); lado.crossVectors( CIMA, d ).normalize(); o.copy( this.foco ).addScaledVector( lado, .22 ); const r = this.cidade.raio( o, d, L ); return r ? r.dist - .30 : this.dist; };
+			// encostado na parede ela sobe e olha por cima, em vez de entrar no personagem
+			let sobra = mira( this.sobe ), quer = 0; for ( const e of [ .35, .7, 1.05 ] ) { if ( sobra >= minimo ) break; const s = Math.min( 1.42, this.sobe + e ), q = mira( s ); if ( q > sobra + .15 ) { sobra = q; quer = s - this.sobe; } if ( s >= 1.42 ) break; }
+			this.alem += ( quer - this.alem ) * ( 1 - Math.exp( - ( quer > this.alem ? 9 : 2.5 ) * dt ) ); const livre = Math.max( 1.2, mira( Math.min( 1.42, this.sobe + this.alem ) ) ); this.distReal = livre < this.distReal ? livre : this.distReal + ( livre - this.distReal ) * ( 1 - Math.exp( - 5 * dt ) );
 			c.position.copy( o ).addScaledVector( d, this.distReal - this.empurra * .55 ); const chao = this.cidade.chao( c.position.x, c.position.z, c.position.y ) + .22; if ( c.position.y < chao ) c.position.y = chao; a1.copy( o ); c.fov = this.fov - this.empurra * 5 - golpe * .55;
 
 		}

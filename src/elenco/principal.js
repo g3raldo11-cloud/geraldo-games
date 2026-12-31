@@ -11,6 +11,7 @@ import { ELENCO, GRADE, STATUS } from './dados.js';
 import { NomeDanca } from './nome.js';
 import { ritmo } from './ritmo.js';
 import { Chat } from './chat.js';
+import { CELULAR, NITIDEZ } from './aparelho.js';
 
 const $ = s => document.querySelector( s ), lim = ( x, a, b ) => Math.min( b, Math.max( a, x ) ), mix = ( a, b, t ) => a + ( b - a ) * t;
 const suave = ( a, b, k, dt ) => a + ( b - a ) * ( 1 - Math.exp( - k * dt ) ), curva = t => t * t * ( 3 - 2 * t );
@@ -56,7 +57,7 @@ async function traz( id, aviso ) {
 let esperaVizinho = 0;
 function adianta( id ) {
 
-	clearTimeout( esperaVizinho ); const c = navigator.connection; if ( c?.saveData || /2g|3g/.test( c?.effectiveType ) ) return; const i = GRADE.indexOf( ELENCO[ id ].forma ?? id );
+	clearTimeout( esperaVizinho ); const c = navigator.connection; if ( CELULAR || c?.saveData || /2g|3g/.test( c?.effectiveType ) ) return; const i = GRADE.indexOf( ELENCO[ id ].forma ?? id );
 	esperaVizinho = setTimeout( async () => { for ( const d of [ 1, 11 ] ) if ( est.id === id ) await baixa( GRADE[ ( i + d ) % 12 ] ).catch( () => 0 ); }, 2500 );
 
 }
@@ -376,7 +377,7 @@ const poeTitulo = () => { const h = innerHeight * .24; titulo[ 0 ].poe( 'HATE', 
 
 // ───────────── resolução que se ajusta sozinha para manter 60 quadros
 
-const nitidez = { max: Math.min( devicePixelRatio, 2 ), soma: 0, n: 0, espera: 3 };
+const nitidez = { max: CELULAR ? NITIDEZ : Math.min( devicePixelRatio, 2 ), soma: 0, n: 0, espera: 3 };
 function ajusta( dt ) {
 
 	if ( document.hidden || est.ocupado || ( nitidez.espera -= dt ) > 0 ) { nitidez.soma = nitidez.n = 0; return; }

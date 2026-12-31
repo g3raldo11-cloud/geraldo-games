@@ -58,6 +58,14 @@ const FOLHAS = {
 
 	},
 
+	/** no computador a luta fica limpa: os comandos e os poderes moram aqui */
+	comandos( f, id ) {
+
+		const D = ELENCO[ id ], pad = J.entrada.modo === 'controle', C = pad ? [ [ 'X', 'golpe leve' ], [ 'Y', 'golpe pesado' ], [ 'A', 'pulo' ], [ 'B', 'esquiva' ], [ 'LB', 'defesa' ], [ '← →', 'chamar os amigos' ], [ 'Select', 'travar a mira' ] ] : [ [ 'W A S D', 'andar' ], [ 'Clique', 'golpe leve' ], [ 'Botão direito', 'golpe pesado' ], [ 'Espaço', 'pulo' ], [ 'Shift', 'esquiva' ], [ 'F', 'defesa' ], [ 'Q E', 'chamar os amigos' ], [ 'T', 'travar a mira' ] ], P = pad ? [ 'RB+A', 'RB+B', 'RB+X', 'RB+Y', 'RB+LB', 'L3+R3' ] : [ '1', '2', '3', '4', '5', 'R' ];
+		for ( const [ t, L ] of [ [ 'Luta', C ], [ 'Poderes de ' + D.nome, [ ...D.poderes, D.especial ].map( ( p, i ) => [ P[ i ], p[ 0 ], p.at( - 1 ) ] ) ] ] ) { const c = el( 'div', '', f ); el( 'h3', '', c, t ); const l = el( 'dl', 'lembra', c ); for ( const [ k, n, x ] of L ) { el( 'dt', '', l, k ); const d = el( 'dd', '', l, n ); if ( x ) el( 'small', '', d, x ); } }
+
+	},
+
 	opcoes( f ) {
 
 		const o = progresso.d.opcoes; for ( const [ grupo, itens ] of LISTA ) { el( 'h3', '', f, grupo ); for ( const [ k, nome, exp, tipo, a, b, passo ] of itens ) { const d = el( 'label', 'opc', f ), t = el( 'span', '', d ); el( 'b', '', t, nome ); if ( exp ) el( 'small', '', t, exp );
@@ -68,12 +76,12 @@ const FOLHAS = {
 
 };
 let para = null;
-const ABAS = [ [ 'mapa', 'Mapa' ], [ 'evoluir', 'Evoluir' ], [ 'loja', 'Lojinha da Live' ], [ 'album', 'Figurinhas' ], [ 'dupla', 'Parceiros' ], [ 'opcoes', 'Opções' ] ];
-function abas( d, menu, id, primeira ) { const f = el( 'section', 'folha', d ), B = {}, abre = k => { para?.(); para = null; for ( const x in B ) B[ x ].classList.toggle( 'aqui', x === k ); f.innerHTML = ''; f.className = 'folha f-' + k; FOLHAS[ k ]( f, id ); f.scrollTop = 0; }; for ( const [ k, t ] of ABAS ) { B[ k ] = bt( menu, t, () => abre( k ) ); if ( k === 'evoluir' && progresso.sobra( id ) > 0 ) el( 'i', 'novo', B[ k ], String( progresso.sobra( id ) ) ); } abre( primeira ); return f; }
+const ABAS = [ [ 'mapa', 'Mapa' ], [ 'evoluir', 'Evoluir' ], [ 'loja', 'Lojinha da Live' ], [ 'album', 'Figurinhas' ], [ 'dupla', 'Parceiros' ], [ 'comandos', 'Comandos' ], [ 'opcoes', 'Opções' ] ];
+function abas( d, menu, id, primeira ) { const f = el( 'section', 'folha', d ), B = {}, abre = k => { para?.(); para = null; for ( const x in B ) B[ x ].classList.toggle( 'aqui', x === k ); f.innerHTML = ''; f.className = 'folha f-' + k; FOLHAS[ k ]( f, id ); f.scrollTop = 0; }; for ( const [ k, t ] of ABAS ) { if ( k === 'comandos' && J?.entrada.modo === 'toque' ) continue; B[ k ] = bt( menu, t, () => abre( k ) ); if ( k === 'evoluir' && progresso.sobra( id ) > 0 ) el( 'i', 'novo', B[ k ], String( progresso.sobra( id ) ) ); } abre( primeira ); return f; }
 
 export function abrePausa( j, id, volta ) {
 
-	J = j; const d = faz( 'pausa' ), menu = el( 'nav', 'menu', d ); el( 'h2', '', menu, 'JÁ VOLTO' ); const c = bt( menu, 'Continuar', volta ); abas( d, menu, id, 'mapa' ); if ( document.documentElement.requestFullscreen ) bt( menu, 'Tela cheia', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } ); troca( menu, id ); c.focus( { preventScroll: true } ); const tira = d.remove.bind( d ); d.remove = () => { para?.(); para = null; tira(); }; return d;
+	J = j; const d = faz( 'pausa' ), menu = el( 'nav', 'menu', d ); el( 'h2', '', menu, 'JÁ VOLTO' ); const c = bt( menu, 'Continuar', volta ); abas( d, menu, id, 'mapa' ); bt( menu, 'Refazer o tutorial', () => { volta(); J.tutorial(); } ); if ( document.documentElement.requestFullscreen ) bt( menu, 'Tela cheia', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } ); troca( menu, id ); c.focus( { preventScroll: true } ); const tira = d.remove.bind( d ); d.remove = () => { para?.(); para = null; tira(); }; return d;
 
 }
 /** evolução, loja e companhia por cima do resultado */

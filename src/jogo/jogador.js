@@ -82,7 +82,7 @@ export class Jogador extends Lutador {
 
 			this.perfeitas = ( this.perfeitas ?? 0 ) + 1; this.intocavel = M.t + .6; M.tempo.lento( .22, 1 ); M.hud?.julgou( 'perfeito', ( b - am.bate ) * M.spb * 1000, 'ESQUIVA PERFEITA' ); M.som( 'perfeita', { volume: 1 } ); M.hype( this, 6 * enche( this.status ) ); M.esquenta( 6 ); M.vulto?.( this ); M.fx.marca( 3, w.copy( this.pos ).setY( this.pos.y + 1 ), null, .3, 2.6, .5, this.cor, .05 ); M.entrada?.vibra( .5, 60 ); M.ligado( 'esquivaPerfeita' );
 
-		} else M.som( 'esquiva', { pos: this.pos } );
+		} else { M.som( 'esquiva', { pos: this.pos } ); if ( M.ameaca( this, b, 1.1 ) ) M.ligado( 'esquivaSolta' ); }
 
 	}
 
@@ -122,7 +122,7 @@ export class Jogador extends Lutador {
 
 			const ms = Math.abs( D.b - bate ) * M.spb * 1000; this.rumo = r; w.copy( this.pos ); w.y += this.altura * .62; w.x += Math.sin( r ) * .45; w.z += Math.cos( r ) * .45;
 			if ( ms <= JANELA.bom ) { M.hud?.julgou( ms <= JANELA.perfeito ? 'perfeito' : 'bom', ( D.b - bate ) * M.spb * 1000, 'DEFESA NA BATIDA' ); this.luta.toca( 'defendeu', { mistura: .03 } ); M.som( 'defesa', { pos: this.pos } ); M.fx.impacto( w, [ .5, .9, 1.4 ], 1.5 ); M.hype( this, 10 * enche( this.status ) * ( this.pers.nome === 'b3nny' ? 2 : 1 ) ); M.esquenta( 5 ); M.tempo.congela( 4 ); M.treme( .3 ); M.entrada?.vibra( .8, 80 ); this.intocavel = M.t + .25; this.defesas = ( this.defesas ?? 0 ) + 1; M.ligado( 'defesaPerfeita' ); return 'defendeu'; }
-			if ( ! pesado ) { M.som( 'bloqueio', { pos: this.pos } ); M.fx.impacto( w, [ .5, .5, .6 ], .5 ); this.vida = Math.max( 1, this.vida - dano * .25 * recebe( this.status ) ); this.empurrao.set( - Math.sin( r ) * 3, 0, - Math.cos( r ) * 3 ); M.treme( .15 ); M.hud?.vida(); return 'segurou'; }
+			if ( ! pesado ) { M.som( 'bloqueio', { pos: this.pos } ); M.fx.impacto( w, [ .5, .5, .6 ], .5 ); this.vida = Math.max( 1, this.vida - dano * .25 * recebe( this.status ) ); this.empurrao.set( - Math.sin( r ) * 3, 0, - Math.cos( r ) * 3 ); M.treme( .15 ); M.hud?.vida(); M.ligado( 'defesaSolta' ); return 'segurou'; }
 
 		}
 		M.dano( de, this, dano, { tipo: pesado ? 'pesado' : 'leve', empurra: v.set( - Math.sin( r ) * empurra, 0, - Math.cos( r ) * empurra ).clone() } ); return 'levou';

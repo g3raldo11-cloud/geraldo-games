@@ -1,11 +1,20 @@
 // Pausa ("JÁ VOLTO") e resultado da missão.
+import { ELENCO } from '../elenco/dados.js';
 const faz = ( cls, html ) => { const d = document.createElement( 'div' ); d.className = 'painel ' + cls; d.innerHTML = html; document.body.append( d ); return d; };
 const bt = ( pai, t, f ) => { const b = document.createElement( 'button' ); b.className = 'op'; b.type = 'button'; b.textContent = t; b.onclick = f; pai.append( b ); return b; };
 const troca = ( pai, id ) => { const a = document.createElement( 'a' ); a.className = 'op'; a.textContent = 'Trocar de personagem'; a.href = './index.html#' + id; pai.append( a ); };
 
+/** no computador a luta fica limpa: os comandos e os poderes moram aqui na pausa */
+function lembra( id, modo ) {
+
+	const D = ELENCO[ id ], C = modo === 'controle' ? [ [ 'X', 'golpe leve' ], [ 'Y', 'golpe pesado' ], [ 'A', 'pulo' ], [ 'B', 'esquiva' ], [ 'LB', 'defesa' ], [ '← →', 'chamar os amigos' ] ] : [ [ 'Clique', 'golpe leve' ], [ 'Botão direito', 'golpe pesado' ], [ 'Espaço', 'pulo' ], [ 'Shift', 'esquiva' ], [ 'F', 'defesa' ], [ 'Q E', 'chamar os amigos' ] ], P = modo === 'controle' ? [ 'RB+A', 'RB+B', 'RB+X', 'RB+Y', 'RB+LB', 'L3+R3' ] : [ '1', '2', '3', '4', '5', 'R' ];
+	const l = document.createElement( 'dl' ); l.className = 'lembra'; for ( const [ k, t ] of [ ...C, ...[ ...D.poderes, D.especial ].map( ( p, i ) => [ P[ i ], p[ 0 ] ] ) ] ) { const a = document.createElement( 'dt' ), b = document.createElement( 'dd' ); a.textContent = k; b.textContent = t; l.append( a, b ); } return l;
+
+}
+
 export function abrePausa( J, id, volta ) {
 
-	const d = faz( 'pausa', '<h2>JÁ VOLTO</h2><div class="corpo"></div>' ), c = d.querySelector( '.corpo' ); bt( c, 'Continuar', volta ).focus(); bt( c, 'Tela cheia', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); } ); troca( c, id ); return d;
+	const d = faz( 'pausa', '<h2>JÁ VOLTO</h2><div class="corpo"></div>' ), c = d.querySelector( '.corpo' ); bt( c, 'Continuar', volta ).focus(); bt( c, 'Refazer o tutorial', () => { volta(); J.tutorial(); } ); if ( J.entrada.modo !== 'toque' ) d.append( lembra( id, J.entrada.modo ) ); bt( c, 'Tela cheia', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); } ); troca( c, id ); return d;
 
 }
 

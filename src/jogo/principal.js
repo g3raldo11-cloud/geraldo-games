@@ -20,6 +20,7 @@ import { Turma, DUPLAS } from './parceiros.js';
 import { Itens } from './itens.js';
 import { Missao, MISSOES } from './missao.js';
 import { Diretor } from './diretor.js';
+import { Tutorial } from './tutorial.js';
 import { progresso } from './progresso.js';
 import { abrePausa, abreFim } from './paineis.js';
 import { PoderesDoJogo } from './encaixe.js';
@@ -53,7 +54,7 @@ async function comeca() {
 	M.qualidade = J.leve ? .5 : 1; M.poderes = new PoderesDoJogo( await pegaPoderes(), M, { personagem: x => traz( x, { leve: J.leve } ), troca } ); const hud = J.hud = new Hud( $( '#hud' ), $( '#toque' ), M ); M.hud = hud; hud.veste( eu, progresso.nivel ); await M.poderes.prepara( id, pers ); J.entrada.trocou = m => hud.modo( m ); J.entrada.toque( $( '#toque' ), $( '#toque .manche' ) );
 	M.aoPerder = () => { hud.grande( 'CAIU A CONEXÃO', 'Voltando em 2 segundos', 2, 'ruim' ); musica.abafa( 3, 500 ); const t = M.t; const volta = () => { if ( M.t - t < 2 ) { M.emBatidas( .25, volta ); return; } const casa = M.roteiro?.casa; eu.volta( casa?.pos ?? M.ponto( 2.5 ), casa?.rumo ); if ( casa ) M.vai( casa ); M.roteiro?.voltou?.(); }; M.emBatidas( 1, volta ); };
 	M.turma = new Turma( M ); M.acao = a => { if ( a.startsWith( 'parceiro' ) ) M.turma.chama( + a.slice( - 1 ) - 1 ); }; avisa( 'fim', .1 )( 1 ); quadro( 1 / 60 ); if ( ! TESTE ) r.setAnimationLoop( laco ); const bt = capa.querySelector( '.entrar' ); capa.querySelector( '.barra' ).hidden = true; bt.hidden = false;
-	const entra = () => { if ( J.dentro ) return; J.dentro = true; J.entrada.ouve = null; J.entrada.ligada = true; J.entrada.fila.length = 0; musica.liga().then( () => sons.aquece() ); capa.classList.add( 'saindo' ); setTimeout( () => { capa.hidden = true; }, 460 ); $( '#hud' ).hidden = false; hud.modo( J.entrada.modo ); M.diretor = new Diretor( M ); if ( ! Q.has( 'so' ) ) chegaTurma(); if ( Q.has( 'livre' ) ) livre(); else missao( daVez() ); if ( J.entrada.modo === 'toque' ) document.documentElement.requestFullscreen?.( { navigationUI: 'hide' } )?.then?.( () => screen.orientation?.lock?.( 'landscape' ).catch( () => {} ) )?.catch?.( () => {} ); };
+	const entra = () => { if ( J.dentro ) return; J.dentro = true; J.entrada.ouve = null; J.entrada.ligada = true; J.entrada.fila.length = 0; musica.liga().then( () => sons.aquece() ); capa.classList.add( 'saindo' ); setTimeout( () => { capa.hidden = true; }, 460 ); $( '#hud' ).hidden = false; hud.modo( J.entrada.modo ); M.diretor = new Diretor( M ); if ( Q.has( 'livre' ) ) livre(); else if ( faltaAula() ) tutorial( ! Object.keys( progresso.d.aulas ?? {} ).length ); else missao( daVez() ); if ( J.entrada.modo === 'toque' ) document.documentElement.requestFullscreen?.( { navigationUI: 'hide' } )?.then?.( () => screen.orientation?.lock?.( 'landscape' ).catch( () => {} ) )?.catch?.( () => {} ); };
 	J.entra = entra; bt.addEventListener( 'click', entra ); J.entrada.ouve = a => { if ( a !== 'pausa' ) entra(); return true; }; bt.focus( { preventScroll: true } ); document.addEventListener( 'visibilitychange', () => { if ( document.hidden && J.dentro ) pausa( true ); } ); document.title = 'pronto'; if ( TESTE ) window.__jogo = J; setTimeout( () => { if ( ! TESTE ) document.title = ELENCO[ id ].nome + ' ao vivo: HATE RUSH Perdizes'; }, 50 );
 
 }
@@ -75,9 +76,14 @@ async function chegaTurma() {
 const daVez = () => Math.min( progresso.d.missao, Math.max( ...Object.keys( MISSOES ).map( Number ) ) );
 /** troca de corpo no meio da luta: B3NNY vira BENNET e volta */
 function troca( q, pers ) { const M = J.mundo; q.pers.grupo.visible = false; if ( ! pers.grupo.parent ) M.cena.add( pers.grupo ); pers.grupo.visible = true; q.veste( pers ); q.desenha( 0, M.bat ); if ( q === M.jogador ) J.hud.veste( q, progresso.nivel ); }
-function recomeca() { const M = J.mundo; M.bat = J.musica.batida(); M.inimigos.limpa(); M.itens.limpa(); M.golpesVindo.length = M.tiros.length = 0; M.calor = 0; M.melhorNota = 0; M.moedas = 0; M.camera3.cena = null; M.diretor.livre = false; M.diretor.ev = null; if ( J.eu.estado === 'vence' ) J.eu.muda( 'livre' ); J.eu.vida = J.eu.vidaMax; J.hud.vida(); }
-function missao( n ) { recomeca(); const M = J.mundo; M.roteiro = new Missao( M, n, { fim: fimDaMissao } ); M.roteiro.comeca(); }
-function livre() { recomeca(); const M = J.mundo; M.roteiro = M.diretor; M.diretor.soltaRua(); }
+function recomeca() { const M = J.mundo; M.roteiro?.descarta?.(); M.bat = J.musica.batida(); M.inimigos.limpa(); M.itens.limpa(); M.golpesVindo.length = M.tiros.length = 0; M.calor = 0; M.melhorNota = 0; M.moedas = 0; M.camera3.cena = null; M.diretor.livre = false; M.diretor.ev = null; if ( J.eu.estado === 'vence' ) J.eu.muda( 'livre' ); J.eu.vida = J.eu.vidaMax; J.hud.vida(); }
+/** o tutorial vem logo depois da escolha. Quem já aprendeu com outro personagem só vê os poderes do novo */
+const faltaAula = () => Q.has( 'aula' ) || ! TESTE && ! progresso.d.aulas?.[ id ];
+function tutorial( todo = true ) { recomeca(); const M = J.mundo; M.roteiro = new Tutorial( M, { so: todo ? null : [ 'poderes', 'especial' ], fim: () => missao( daVez() ) } ); M.roteiro.comeca(); }
+/** os amigos só chegam depois do tutorial, para não roubar a vez de quem está aprendendo */
+let turmaVem = false; const juntaTurma = () => { if ( turmaVem || Q.has( 'so' ) ) return; turmaVem = true; chegaTurma(); };
+function missao( n ) { recomeca(); juntaTurma(); const M = J.mundo; M.roteiro = new Missao( M, n, { fim: fimDaMissao } ); M.roteiro.comeca(); }
+function livre() { recomeca(); juntaTurma(); const M = J.mundo; M.roteiro = M.diretor; M.diretor.soltaRua(); }
 function fimDaMissao( r ) {
 
 	const M = J.mundo; r.moedas += M.moedas ?? 0; progresso.moedas( r.moedas ); const subiu = progresso.ganha( progresso.d.missao > r.missao ? r.xp * .25 : r.xp ); progresso.d.missao = Math.max( progresso.d.missao, r.missao + 1 ); progresso.salva(); r.subiu = subiu; r.nivel = progresso.nivel; r.proxima = MISSOES[ r.missao + 1 ] ? r.missao + 1 : null; document.exitPointerLock?.(); J.entrada.ligada = false; J.entrada.ouve = () => true;
@@ -106,12 +112,12 @@ function quadro( dt, desenha = true ) {
 	const M = J.mundo, E = J.entrada, j = J.eu, c = M.camera3; if ( ! M.pausado ) {
 
 		E.atualiza( dt ); const m = E.move, n = Math.hypot( m.x, m.y ), d = j.dir; const s = Math.sin( c.giro ), k = Math.cos( c.giro ); d.n = J.dentro ? Math.min( 1, n ) : 0; if ( n > .01 ) { d.x = ( s * m.y - k * m.x ) / n; d.z = ( k * m.y + s * m.x ) / n; }
-		if ( J.dentro ) for ( const a of E.fila ) { if ( a.a === 'pausa' ) { E.fila.length = 0; pausa( true ); break; } if ( a.a[ 0 ] === '-' ) j.solta( a.a.slice( 1 ) ); else if ( a.a !== 'mic' && ! a.a.startsWith( 'parceiro' ) ) j.aperta( a.a, J.musica.batida( a.ms ) - j.calibra / 1000 / M.spb ); else M.acao?.( a.a ); } E.fila.length = 0; if ( M.pausado ) return;
-		M.passo( dt ); if ( J.dentro ) M.diretor.atualiza( dt ); if ( ! J.dentro ) c.giro += dt * .12; c.atualiza( dt, M.bat, j, J.dentro ? E.olha : olha0, j.trava, M.briga, ritmo.golpe ); U.batida.value = ritmo.golpe; M.cidade.atualiza( dt, J.cam ); M.cidade.segue( j.pos ); for ( const l of M.lutadores ) if ( l.pers ) { l.pers.rosto( dt, J.cam ); l.pers.carga?.passo( l.pers.t ); } if ( J.dentro ) J.hud.atualiza( dt );
+		if ( J.dentro ) for ( const a of E.fila ) { if ( a.a === 'pausa' ) { E.fila.length = 0; pausa( true ); break; } if ( a.a === 'pula' || a.a === 'usa' && E.modo === 'controle' && M.roteiro?.pula ) M.roteiro?.pula?.(); else if ( a.a[ 0 ] === '-' ) j.solta( a.a.slice( 1 ) ); else if ( a.a !== 'mic' && ! a.a.startsWith( 'parceiro' ) ) j.aperta( a.a, J.musica.batida( a.ms ) - j.calibra / 1000 / M.spb ); else M.acao?.( a.a ); } E.fila.length = 0; if ( M.pausado ) return;
+		M.passo( dt ); if ( J.dentro && ! M.roteiro?.poderes ) M.diretor.atualiza( dt ); if ( ! J.dentro ) c.giro += dt * .12; c.atualiza( dt, M.bat, j, J.dentro ? E.olha : olha0, j.trava, M.briga, ritmo.golpe ); U.batida.value = ritmo.golpe; M.cidade.atualiza( dt, J.cam ); M.cidade.segue( j.pos ); for ( const l of M.lutadores ) if ( l.pers ) { l.pers.rosto( dt, J.cam ); l.pers.carga?.passo( l.pers.t ); } if ( J.dentro ) J.hud.atualiza( dt );
 
 	}
 	if ( desenha ) J.imagem.desenha();
 
 }
-Object.assign( J, { quadro, pausa, parede, ritmo, missao, livre, progresso } );
+Object.assign( J, { quadro, pausa, parede, ritmo, missao, livre, tutorial, progresso } );
 comeca().catch( e => { console.error( e ); capa.innerHTML = '<p class="abrindo"></p>'; capa.firstChild.textContent = 'O jogo não abriu: ' + ( e.message ?? e ) + '. Recarregue a página.'; } );

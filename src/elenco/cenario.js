@@ -9,6 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAIZ, CAMADA } from './comum.js';
+import { CELULAR, encolhe, encolheJa } from './aparelho.js';
 import { U } from './materiais.js';
 
 const g2r = g => g * Math.PI / 180;
@@ -32,7 +33,7 @@ export const HORAS = {
 
 const E = { noite: uniform( 0 ), janela: uniform( 0 ), ceuF: uniform( 1 ), giro: uniform( 0 ), pes: uniformArray( Array.from( { length: 6 }, () => new THREE.Vector4( 0, - 9, 0, .01 ) ), 'vec4' ) };
 
-const carregaImg = new THREE.TextureLoader(), carregaG = new GLTFLoader();
+const imagem = new THREE.TextureLoader(), carregaG = new GLTFLoader(), carregaImg = { load: u => imagem.load( u, t => encolheJa( t ) ) }, SOMBRA = CELULAR ? .5 : 1;
 function tex( nome ) {
 
 	const T = ( f, srgb ) => { const t = carregaImg.load( `${RAIZ}assets/tex/${nome}/${f}.webp` ); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if ( srgb ) t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -120,9 +121,9 @@ export class Cenario {
 	async monta( aviso ) {
 
 		const C = this.cena; let feito = 0; const conta = p => p.then( x => { aviso?.( ++ feito / 9 ); return x; } );
-		const G = n => conta( carregaG.loadAsync( `${RAIZ}assets/mod/${n}/${n}.gltf` ).then( g => g.scene ) );
+		const G = n => conta( carregaG.loadAsync( `${RAIZ}assets/mod/${n}/${n}.gltf` ).then( g => encolhe( g.scene ) ) );
 		this.luzes(); this.ceuMalha(); this.chao(); this.casas();
-		const [ arv, poste, banco, vaso, moita, planta, cad, som ] = await Promise.all( [ conta( carregaG.loadAsync( `${RAIZ}assets/mod/jacaranda/jacaranda.glb` ).then( g => g.scene ) ), G( 'street_lamp_01' ), G( 'painted_wooden_bench' ), G( 'planter_box_01' ), G( 'shrub_02' ), G( 'pachira_aquatica_01' ), G( 'plastic_monobloc_chair_01' ), G( 'boombox' ) ] );
+		const [ arv, poste, banco, vaso, moita, planta, cad, som ] = await Promise.all( [ conta( carregaG.loadAsync( `${RAIZ}assets/mod/jacaranda/jacaranda.glb` ).then( g => encolhe( g.scene ) ) ), G( 'street_lamp_01' ), G( 'painted_wooden_bench' ), G( 'planter_box_01' ), G( 'shrub_02' ), G( 'pachira_aquatica_01' ), G( 'plastic_monobloc_chair_01' ), G( 'boombox' ) ] );
 		this.arvores( arv ); this.moveis( { poste, banco, vaso, moita, planta, cad, som } ); this.varal(); this.petalas();
 		C.traverse( o => { if ( o.isMesh && ! o.userData.semSombra ) { o.receiveShadow = true; o.castShadow = ! o.userData.chao; } } );
 
@@ -133,10 +134,10 @@ export class Cenario {
 	luzes() {
 
 		const C = this.cena, s = this.solC = new THREE.DirectionalLight( 0xffffff, 1 ), p = this.solP = new THREE.DirectionalLight( 0xffffff, 1 );
-		s.castShadow = true; Object.assign( s.shadow.camera, { left: - 15, right: 15, top: 13, bottom: - 13, near: 1, far: 90 } ); s.shadow.mapSize.set( 4096, 4096 ); s.shadow.bias = - .0006; s.shadow.normalBias = .03; s.shadow.radius = 2.5; s.shadow.autoUpdate = false;
+		s.castShadow = true; Object.assign( s.shadow.camera, { left: - 15, right: 15, top: 13, bottom: - 13, near: 1, far: 90 } ); s.shadow.mapSize.set( 4096 * SOMBRA, 4096 * SOMBRA ); s.shadow.bias = - .0006; s.shadow.normalBias = .03; s.shadow.radius = 2.5; s.shadow.autoUpdate = false;
 		// sombra só do personagem: fina e nítida
-		p.castShadow = true; Object.assign( p.shadow.camera, { near: .5, far: 14 } ); p.shadow.mapSize.set( 2048, 2048 ); p.shadow.bias = - .0005; p.shadow.normalBias = .003; p.shadow.radius = 1.8; p.shadow.filterNode = sombraFina; p.shadow.camera.layers.mask = 1 << CAMADA; p.layers.set( CAMADA );
-		const l = this.lampada = new THREE.SpotLight( 0xffffff, 0, 14, g2r( 62 ), .7, 1.6 ); l.castShadow = true; l.shadow.mapSize.set( 2048, 2048 ); Object.assign( l.shadow.camera, { near: .4, far: 14 } ); l.shadow.bias = - .0012; l.shadow.normalBias = .012; l.shadow.radius = 5; l.shadow.filterNode = sombraFina; l.shadow.camera.layers.mask = 1 | 1 << CAMADA; l.layers.enable( CAMADA );
+		p.castShadow = true; Object.assign( p.shadow.camera, { near: .5, far: 14 } ); p.shadow.mapSize.set( 2048 * SOMBRA, 2048 * SOMBRA ); p.shadow.bias = - .0005; p.shadow.normalBias = .003; p.shadow.radius = 1.8; p.shadow.filterNode = sombraFina; p.shadow.camera.layers.mask = 1 << CAMADA; p.layers.set( CAMADA );
+		const l = this.lampada = new THREE.SpotLight( 0xffffff, 0, 14, g2r( 62 ), .7, 1.6 ); l.castShadow = true; l.shadow.mapSize.set( 2048 * SOMBRA, 2048 * SOMBRA ); Object.assign( l.shadow.camera, { near: .4, far: 14 } ); l.shadow.bias = - .0012; l.shadow.normalBias = .012; l.shadow.radius = 5; l.shadow.filterNode = sombraFina; l.shadow.camera.layers.mask = 1 | 1 << CAMADA; l.layers.enable( CAMADA );
 		const c = this.contra = new THREE.SpotLight( 0xffffff, 0, 16, g2r( 40 ), .8, 1.4 ); c.layers.set( CAMADA );
 		this.vitrine = new THREE.PointLight( 0xffc27a, 0, 11, 1.7 ); this.vitrine.position.set( 1.6, 2.1, - 11.2 ); this.vitrine2 = new THREE.PointLight( 0x9fd0ff, 0, 10, 1.7 ); this.vitrine2.position.set( - 6.2, 2.1, - 11.2 );
 		C.add( s, s.target, p, p.target, l, l.target, c, c.target, this.vitrine, this.vitrine2 );
@@ -182,7 +183,7 @@ export class Cenario {
 		const calc = base( 'patterned_concrete_pavers', 1.6, { petala: true, tom: 1.05 } ), asf = base( 'asphalt_02', 4, { tom: .82 } );
 		this.calcada = plano( 44, 12, 0, 0, 2.8, calc.m ); const rua = plano( 44, 7, 0, - .15, - 6.8, asf.m ); plano( 44, 2.4, 0, - .004, - 11.6, base( 'concrete_pavement', 1.6, { agua: .5 } ).m ); plano( 90, 60, 0, - .2, - 40, base( 'red_laterite_soil_stones', 3, { agua: .2 } ).m );
 		// reflexo de espelho nas poças, só à noite. O chão fica numa camada própria para não se refletir nele mesmo
-		const refl = this.refl = reflector( { resolutionScale: .5, bounces: false, generateMipmaps: true } ); refl.target.rotateX( - Math.PI / 2 ); C.add( refl.target ); this.espelhos = [];
+		const refl = this.refl = reflector( { resolutionScale: CELULAR ? .32 : .5, bounces: false, generateMipmaps: true } ); refl.target.rotateX( - Math.PI / 2 ); C.add( refl.target ); this.espelhos = [];
 		for ( const [ obj, seco ] of [ [ this.calcada, calc ], [ rua, asf ] ] ) {
 
 			const k = seco.refaz(), V = cameraPosition.sub( positionWorld ).normalize(), F = V.y.clamp().oneMinus().pow( 5 ).mul( .96 ).add( .04 );

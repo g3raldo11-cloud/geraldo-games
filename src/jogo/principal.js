@@ -25,6 +25,7 @@ import { abrePausa, abreFim } from './paineis.js';
 import { PoderesDoJogo } from './encaixe.js';
 import { CELULAR, CAPRICHO, NITIDEZ } from '../elenco/aparelho.js';
 import { Nitidez } from './nitidez.js';
+import { aoEntrar, vigia } from './celular.js';
 
 // as outras partes entram sozinhas quando a pasta delas existe; até lá, os dublês
 const parte = async ( achou, nome, reserva ) => { const f = Object.values( achou )[ 0 ]; if ( f && ! ( import.meta.env.DEV && new URLSearchParams( location.search ).has( 'duble' ) ) ) try { const m = await f(); if ( m[ nome ] ) return m[ nome ]; } catch ( e ) { console.warn( nome + ' não abriu, usando a reserva:', e ); } return reserva(); };
@@ -39,7 +40,7 @@ function abreCapa() {
 	const D = ELENCO[ id ]; D.tinta.forEach( ( c, i ) => document.documentElement.style.setProperty( '--t' + ( i + 1 ), c ) ); document.documentElement.dataset.modo = J.entrada.modo;
 	capa.innerHTML = `<img alt="" src="${RAIZ}assets/tela/retrato/${id}.webp"><div class="capa-t"><h1></h1><p class="sub"></p><dl></dl><div class="barra"><i></i></div><button class="entrar" type="button" hidden>ENTRAR AO VIVO</button></div>`; capa.querySelector( 'h1' ).textContent = D.nome; capa.querySelector( '.sub' ).textContent = D.classe ?? D.tipo;
 	for ( const [ t, d ] of [ [ 'Clique', 'golpe leve, 1 batida' ], [ 'Botão direito', 'golpe pesado, 2 batidas' ], [ 'Shift', 'esquiva' ], [ 'F', 'defesa' ], [ '1 a 5', 'poderes' ], [ 'R', 'especial com o HYPE cheio' ] ] ) { const a = document.createElement( 'dt' ), b = document.createElement( 'dd' ); a.textContent = t; b.textContent = d; capa.querySelector( 'dl' ).append( a, b ); }
-	const g = document.createElement( 'div' ); g.className = 'girar'; g.textContent = 'Deite o celular para jogar'; document.body.append( g );
+	capa.querySelector( '.entrar' ).addEventListener( 'click', aoEntrar ); vigia( () => pausa( true ) );
 
 }
 

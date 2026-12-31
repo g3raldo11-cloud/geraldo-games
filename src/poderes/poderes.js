@@ -12,7 +12,7 @@ import { esqueceSilhueta, silhueta } from './vultos.js';
 
 const FICHA = {
 	joseph: () => import( './joseph.js' ), b3nny: () => import( './b3nny.js' ), bennet: () => import( './bennet.js' ), omnimark: () => import( './omnimark.js' ), stef: () => import( './stef.js' ),
-	geraldo: () => import( './geraldo.js' ), ripduck: () => import( './ripduck.js' ), nexus: () => import( './nexus.js' ), dollzita: () => import( './dollzita.js' ), souza: () => import( './souza.js' ), neex: () => import( './neex.js' ), cavalo: () => import( './cavalo.js' )
+	geraldo: () => import( './geraldo.js' ), ripduck: () => import( './ripduck.js' ), nexus: () => import( './nexus.js' ), dollzita: () => import( './dollzita.js' ), souza: () => import( './souza.js' ), neex: () => import( './neex.js' ), cavalo: () => import( './cavalo.js' ), daviangel: () => import( './daviangel.js' )
 };
 const aqui = new THREE.Vector3(), idDe = q => q.pers?.nome ?? q.id, cor = {};
 const estrela5 = () => { const s = new THREE.Shape(); for ( let i = 0; i < 10; i ++ ) { const a = i / 10 * Math.PI * 2, r = i % 2 ? .034 : .078; s[ i ? 'lineTo' : 'moveTo' ]( Math.sin( a ) * r, Math.cos( a ) * r ); } s.closePath(); return s; };
@@ -83,9 +83,12 @@ export class Poderes {
 	atualiza( dt ) {
 
 		const b = batida.anda(), db = Math.min( 1, Math.max( 0, b - ( this.b ?? b ) ) ); this.b = b; const m = this.mundo; this.voz?.atualiza( dt ); this._pressa();
-		this.kit.corpo.atualiza( dt ); for ( let i = 0; i < this.atos.length; i ++ ) if ( ! this.atos[ i ].passo( dt, db ) ) this.atos.splice( i --, 1 ); this.kit.atualiza( dt, m.camera, m.lutadores ?? [] ); this._guardaPasso(); if ( ! m.demo ) m.telaPresa = this.kit.tela.u.pb.value > .004; // o jogo não mexe na cor enquanto um poder manda nela
+		this.kit.corpo.atualiza( dt ); for ( let i = 0; i < this.atos.length; i ++ ) if ( ! this._anda( this.atos[ i ], dt, db ) ) this.atos.splice( i --, 1 ); this.kit.atualiza( dt, m.camera, m.lutadores ?? [] ); this._guardaPasso(); if ( ! m.demo ) m.telaPresa = this.kit.tela.u.pb.value > .004; // o jogo não mexe na cor enquanto um poder manda nela
 
 	}
+
+	/** Um poder que falhar no meio acaba ali: a luta continua */
+	_anda( a, dt, db ) { try { return a.passo( dt, db ); } catch ( e ) { console.error( `poder ${ idDe( a.quem ) } ${ a.i + 1 } parou:`, e ); try { a.acaba(); } catch { a.vivo = false; } this.kit.corpo.solta( a.quem.pers, .2 ); return false; } }
 
 	/** Efeito `rapido`: o passo que o jogo deu neste quadro vale mais. O jogo não precisa saber disso */
 	_pressa() {

@@ -189,7 +189,7 @@ export class Particulas {
 	 */
 	solta( { tipo = 'faisca', figura = 0, n = 20, pos, dir = CIMA, abre = 1, vel = [ 1, 3 ], vida = [ .3, .7 ], tam = [ .02, .05 ], cor = PRETO, cor2 = cor, forca = 1, forca2 = forca, peso = 0, chao = - 99, raio = 0, forma = 0, radial = 0, ate = ZERO }, renderer ) {
 
-		n = Math.min( this.n, Math.max( 1, Math.round( n * this.ganho ) ) ); if ( this.fila >= MAX ) { if ( ! this.r ) return; this.roda1( 0 ); }
+		dir ??= CIMA; cor ??= PRETO; cor2 ??= cor; n = Math.min( this.n, Math.max( 1, Math.round( n * this.ganho ) ) ); if ( this.fila >= MAX ) { if ( ! this.r ) return; this.roda1( 0 ); }
 		const L = this.ped.array, e = this.fila ++ * CAMPOS, T = TIPO[ tipo ] + figura / 32;
 		L[ e ].set( pos.x, pos.y, pos.z, this.prox ); L[ e + 1 ].set( dir.x, dir.y, dir.z, n ); L[ e + 2 ].set( abre, vel[ 0 ], vel[ 1 ], raio ); L[ e + 3 ].set( cor.r * forca, cor.g * forca, cor.b * forca, tam[ 0 ] ); L[ e + 4 ].set( cor2.r * forca2, cor2.g * forca2, cor2.b * forca2, tam[ 1 ] );
 		L[ e + 5 ].set( vida[ 0 ], vida[ 1 ], peso, T ); L[ e + 6 ].set( chao, forma, radial, 0 ); L[ e + 7 ].set( ate.x, ate.y, ate.z, 0 );

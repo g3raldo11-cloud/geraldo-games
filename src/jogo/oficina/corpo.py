@@ -12,14 +12,20 @@ class Corpo:
         desce(cena);s.extra=g.N[cena].get('extras',{});J=[i for i in g.j['skins'][no]['joints'] if i in dentro];s.nos=J;s.nomes=[g.N[i]['name'] for i in J];s.I={n:k for k,n in enumerate(s.nomes)};s.pai=[J.index(g.pai[i]) if g.pai.get(i) in J else -1 for i in J]
         P=np.zeros((len(J),3))
         for k,i in enumerate(J): P[k]=np.array(g.N[i].get('translation',[0,0,0.]))+(P[s.pai[k]] if s.pai[k]>=0 else 0)
-        s.H=P;s.n=len(J);h=lambda b:P[s.I[b]];s.h=h;d=lambda a,b:np.linalg.norm(h(a)-h(b))
+        s.H=P;s.medidas()
+    def medidas(s):
+        P=s.H;s.n=len(P);s.I={n:k for k,n in enumerate(s.nomes)};h=lambda b:P[s.I[b]];s.h=h;d=lambda a,b:np.linalg.norm(h(a)-h(b))
         s.perna=d('thigh_l','calf_l')+d('calf_l','foot_l');s.braco=d('upperarm_l','lowerarm_l')+d('lowerarm_l','hand_l');s.bacia=h('pelvis')[1];s.alt=h('head')[1]
         s.filhos=[[c for c in range(s.n) if s.pai[c]==k] for k in range(s.n)]
         # eixos de repouso: direção do osso e um lado de referência (dobra do cotovelo e do joelho, lado do polegar)
         s.B={};s.refs()
-    def refs(s,H=None):
+    @classmethod
+    def de(cls,nomes,pai,H):
+        """corpo a partir de listas, sem arquivo"""
+        s=cls.__new__(cls);s.glb=None;s.extra={};s.nomes=list(nomes);s.pai=list(pai);s.H=np.asarray(H,float);s.nos=list(range(len(nomes)));s.medidas();return s
+    def refs(s):
         for l,sg in (('l',1),('r',-1)):
-            h=s.h;u=h(f'lowerarm_{l}')-h(f'upperarm_{l}');v=h(f'hand_{l}')-h(f'lowerarm_{l}');dob=np.cross(u,v);dob=nr(dob) if np.linalg.norm(nr(u)-nr(v))>.06 else None
+            h=s.h;u=h(f'lowerarm_{l}')-h(f'upperarm_{l}');v=h(f'hand_{l}')-h(f'lowerarm_{l}');dob=np.cross(u,v);dob=nr(dob) if np.linalg.norm(nr(u)-nr(v))>.12 else -Y*sg # braço reto no repouso: o cotovelo dobra para a frente
             f=nr(h(f'middle_01_{l}')-h(f'hand_{l}'));p=h(f'index_01_{l}')-h(f'pinky_01_{l}');p=nr(p-f*(p@f));pal=np.cross(f,p)*(-sg) # palma: para onde a mão agarra
             s.B[f'hand_{l}']=(f,pal,p);s.B[f'dobra_{l}']=dob
     def dedo(s,l): return s.B[f'hand_{l}']

@@ -14,7 +14,7 @@ function lembra( id, modo ) {
 
 export function abrePausa( J, id, volta ) {
 
-	const d = faz( 'pausa', '<h2>JÁ VOLTO</h2><div class="corpo"></div>' ), c = d.querySelector( '.corpo' ); bt( c, 'Continuar', volta ).focus(); bt( c, 'Refazer o tutorial', () => { volta(); J.tutorial(); } ); if ( J.entrada.modo !== 'toque' ) d.append( lembra( id, J.entrada.modo ) ); bt( c, 'Tela cheia', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); } ); troca( c, id ); return d;
+	const d = faz( 'pausa', '<h2>JÁ VOLTO</h2><div class="corpo"></div>' ), c = d.querySelector( '.corpo' ); bt( c, 'Continuar', volta ).focus(); bt( c, 'Refazer o tutorial', () => { volta(); J.tutorial(); } ); if ( J.entrada.modo !== 'toque' ) d.append( lembra( id, J.entrada.modo ) ); if ( document.documentElement.requestFullscreen ) bt( c, 'Tela cheia', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); } ); troca( c, id ); return d;
 
 }
 

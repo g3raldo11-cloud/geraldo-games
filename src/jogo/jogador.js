@@ -102,7 +102,7 @@ export class Jogador extends Lutador {
 		if ( acertou ) {
 
 			const e = enche( this.status ) * ( this.pers.nome === 'b3nny' ? 2 : 1 ), p = g.q === 'perfeito' ? 4 : g.q === 'bom' ? 2 : .5; this.golpesDados ++; if ( ! this.eu ) return; M.hype( this, ( g.tipo === 'pancada' ? 8 : p ) * e ); M.esquenta( g.q === 'perfeito' ? 3.2 : g.q === 'bom' ? 2 : .6 ); this.seguidos += acertou; this.ultimoAcerto = M.bat; M.hud?.combo( this.seguidos );
-			M.tempo.congela( g.tipo === 'pancada' ? 5 : forte ? 4 : g.q === 'perfeito' ? 3 : 2 ); M.treme( g.tipo === 'pancada' ? .75 : forte ? .48 : .22 ); M.camera3.empurra = Math.max( M.camera3.empurra, g.tipo === 'pancada' ? 1 : forte ? .6 : .22 ); M.entrada?.vibra( g.tipo === 'pancada' ? 1 : forte ? .7 : .35, forte ? 120 : 45 ); if ( g.tipo === 'pancada' ) { M.pulso( 1 ); M.tempo.lento( .35, .5, true ); M.ligado( 'pancada' ); } M.ligado( 'golpe', g );
+			M.tempo.congela( g.tipo === 'pancada' ? 5 : forte ? 4 : g.q === 'perfeito' ? 3 : 2 ); M.treme( g.tipo === 'pancada' ? .75 : forte ? .48 : .22 ); M.camera3.empurra = Math.max( M.camera3.empurra, g.tipo === 'pancada' ? 1 : forte ? .6 : .22 ); M.entrada?.vibra( g.tipo === 'pancada' ? 1 : forte ? .7 : g.q === 'perfeito' ? .4 : .15, forte ? 120 : 45, g.q !== 'fora' ); if ( g.tipo === 'pancada' ) { M.pulso( 1 ); M.tempo.lento( .35, .5, true ); M.ligado( 'pancada' ); } M.ligado( 'golpe', g );
 
 		} else { this.passoCombo = Math.min( this.passoCombo, 3 ); }
 		// depois do quarto golpe o anel fecha no alvo

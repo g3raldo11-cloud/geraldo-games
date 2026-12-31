@@ -24,7 +24,7 @@ export function engrenagem( dentes = 10, r = 1, esp = .24 ) {
 }
 function penaGeo() {
 
-	const g = new THREE.PlaneGeometry( .34, 1.6, 4, 14 ), P = g.attributes.position; for ( let i = 0; i < P.count; i ++ ) { const x = P.getX( i ), y = P.getY( i ) / 1.6; const w = Math.sin( ( y + .5 ) * Math.PI ) ** .55 * ( .55 + .45 * ( .5 - y ) ) + .03; P.setXYZ( i, x * w * 1.25 + y * y * .22, P.getY( i ), Math.abs( x ) * .55 * w - y * y * .38 ); } g.computeVertexNormals(); return g;
+	const g = new THREE.PlaneGeometry( .34, 1.6, 4, 14 ), P = g.attributes.position; for ( let i = 0; i < P.count; i ++ ) { const x = P.getX( i ), y = P.getY( i ) / 1.6; const w = Math.max( 0, Math.sin( ( y + .5 ) * Math.PI ) ) ** .55 * ( .55 + .45 * ( .5 - y ) ) + .03; P.setXYZ( i, x * w * 1.25 + y * y * .22, P.getY( i ), Math.abs( x ) * .55 * w - y * y * .38 ); } g.computeVertexNormals(); return g;
 
 }
 
@@ -94,6 +94,7 @@ export class Cacos {
 	prepara( ...nomes ) { for ( const n of nomes ) this.l[ n ] ??= new Lote( this.pai, TIPOS[ n ], this.altura ); }
 	solta( nome, o ) { this.prepara( nome ); if ( this.movel ) o.n = Math.ceil( ( o.n ?? 10 ) * .5 ); this.l[ nome ].solta( o ); }
 	atualiza( dt ) { for ( const n in this.l ) this.l[ n ].atualiza( dt ); }
+	limpa() { for ( const n in this.l ) { const x = this.l[ n ]; for ( let i = 12; i < x.a.length; i += 14 ) if ( x.a[ i ] ) x.a[ i ] = Math.min( x.a[ i ], x.a[ i - 1 ] + .15 ); } }
 	descarta() { for ( const n in this.l ) this.l[ n ].descarta(); this.l = {}; }
 
 }

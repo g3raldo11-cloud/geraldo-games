@@ -1,0 +1,20 @@
+INIMIGOS: de onde vem cada coisa
+
+Corpos dos haters e dos chefes (public/assets/jogo/haters/*.glb, os mesmos da multidão do jogo)
+  Microsoft Rocketbox Avatar Library, © 2020 Microsoft, licença MIT
+  https://github.com/microsoft/Microsoft-Rocketbox
+  As roupas foram repintadas aqui (public/assets/inimigos/*.webp, feitas por src/inimigos/oficina/roupas.py).
+
+Letras das roupas, dos cartões e das placas
+  Archivo, de Omnibus-Type, licença SIL Open Font License 1.1
+  https://github.com/Omnibus-Type/Archivo
+
+Movimentos (public/assets/jogo/haters/movimentos.bin)
+  Os mesmos do jogo: ver jogo.txt.
+
+Simplificação das malhas no celular
+  meshoptimizer, de Arseny Kapoulkine, licença MIT, que já vem dentro do three.js
+  https://github.com/zeux/meshoptimizer
+
+Máscaras, coroa, escudo, capacetes, carimbo, celular gigante, paredão de som, caixas-surpresa e cartões
+  Feitos em código neste projeto (src/inimigos/pecas.js, trecos.js e chefes.js).

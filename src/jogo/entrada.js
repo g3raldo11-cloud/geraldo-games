@@ -1,4 +1,6 @@
 // Teclado e mouse, controle e toque viram as mesmas ações. Cada aperto guarda a hora exata: é por ela que a música julga.
+import { CELULAR } from '../elenco/aparelho.js';
+
 const TECLAS = { KeyW: 'frente', ArrowUp: 'frente', KeyS: 'tras', ArrowDown: 'tras', KeyA: 'esq', ArrowLeft: 'esq', KeyD: 'dir', ArrowRight: 'dir', Space: 'pulo', ShiftLeft: 'esquiva', ShiftRight: 'esquiva', KeyF: 'defesa', KeyJ: 'leve', KeyK: 'pesado', KeyL: 'defesa', Digit1: 'p1', Digit2: 'p2', Digit3: 'p3', Digit4: 'p4', Digit5: 'p5', KeyR: 'especial', KeyQ: 'parceiro1', KeyE: 'parceiro2', KeyV: 'mic', KeyT: 'trava', Tab: 'trava', KeyP: 'pausa', Escape: 'pausa', KeyC: 'usa' };
 const PAD = { 0: 'pulo', 1: 'esquiva', 2: 'leve', 3: 'pesado', 4: 'defesa', 7: 'mic', 8: 'trava', 9: 'pausa', 12: 'usa', 14: 'parceiro1', 15: 'parceiro2' }, PADRB = { 0: 'p1', 1: 'p2', 2: 'p3', 3: 'p4', 4: 'p5' };
 const lim = ( x, a, b ) => Math.min( b, Math.max( a, x ) );
@@ -7,7 +9,7 @@ export class Entrada {
 
 	constructor( palco ) {
 
-		this.palco = palco; this.fila = []; this.segura = {}; this.move = { x: 0, y: 0 }; this.olha = { x: 0, y: 0 }; this.modo = matchMedia( '(pointer: coarse)' ).matches ? 'toque' : 'teclado'; this.ouve = null; this.ligada = false; this.umBotao = false; this.sens = 1; this.pad = {}; this.manche = null; this.dedoCam = null; this.trocou = null; this.antesDe = null;
+		this.palco = palco; this.fila = []; this.segura = {}; this.move = { x: 0, y: 0 }; this.olha = { x: 0, y: 0 }; this.modo = CELULAR ? 'toque' : 'teclado'; this.ouve = null; this.ligada = false; this.umBotao = false; this.sens = 1; this.pad = {}; this.manche = null; this.dedoCam = null; this.trocou = null; this.antesDe = null;
 		const pe = ( alvo, tipo, f, o ) => alvo.addEventListener( tipo, f, o );
 		pe( window, 'keydown', e => { const a = TECLAS[ e.code ]; if ( ! a || e.ctrlKey || e.metaKey || e.altKey ) return; if ( this.ligada ) e.preventDefault(); if ( e.repeat ) return; this.troca( 'teclado' ); this.aperta( a, e.timeStamp ); } );
 		pe( window, 'keyup', e => { const a = TECLAS[ e.code ]; if ( a ) this.solta( a, e.timeStamp ); } ); pe( window, 'blur', () => this.soltaTudo() );

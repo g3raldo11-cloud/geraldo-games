@@ -54,7 +54,7 @@ export class Corpos {
 			o.name = 'inimigos_' + nome; o.layers.set( CAMADA ); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.count = 0; o.visible = false; if ( geo.sombra ) { const { nitido, sombra } = geo; o.onBeforeShadow = () => geo.setDrawRange( nitido, sombra ); o.onAfterShadow = () => geo.setDrawRange( 0, nitido ); } this.cena.add( o ); const P = new Float32Array( NO * 3 ); H.forEach( ( v, i ) => P.set( v, i * 3 ) ); const d = ( a, b ) => Math.hypot( ...[ 0, 1, 2 ].map( c => H[ this.I[ a ] ][ c ] - H[ this.I[ b ] ][ c ] ) );
 			return this.malhas[ nome ] = { malha: o, base, P, perna: d( 'thigh_l', 'calf_l' ) + d( 'calf_l', 'foot_l' ), altura: m.userData.altura };
 
-		} )();
+		} )().catch( e => { delete this.espera[ nome ]; delete this.arquivos[ ROUPAS[ nome ].corpo ]; throw e; } );
 
 	}
 

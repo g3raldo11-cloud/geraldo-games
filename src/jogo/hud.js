@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { ritmo } from '../elenco/ritmo.js';
 import { RAIZ } from '../elenco/comum.js';
+import { TELA, caixa } from './tela.js';
 import { ELENCO } from '../elenco/dados.js';
 import { Chat } from '../elenco/chat.js';
 import { NOTAS, JANELA, janelaPerfeita, tintaDeLuta } from './contas.js';
@@ -91,7 +92,7 @@ export class Hud {
 	tapado( x, y, w, h ) {
 
 		const U = this.u; if ( this.modoAtual !== 'toque' ) return x < 640 * U && y < 210 * U || x > this.w - 330 * U && y < 390 * U; const k = U / .5625; if ( x - w / 2 < 236 * k && y < 172 * k || Math.abs( x - this.w / 2 ) < 122 * k + w / 2 && y < 46 * k ) return true;
-		const C = this.discos ??= [ ...this.toque.querySelectorAll( '[data-acao]' ) ].map( b => { const r = b.getBoundingClientRect(); return [ r.left + r.width / 2, r.top + r.height / 2, r.width / 2 ]; } ); for ( const [ a, b, r ] of C ) { const dx = Math.max( 0, Math.abs( a - x ) - w / 2 ), dy = Math.max( 0, y - b, b - y - h ); if ( dx * dx + dy * dy < r * r ) return true; } return false;
+		const C = this.discos ??= [ ...this.toque.querySelectorAll( '[data-acao]' ) ].map( b => { const r = caixa( b.getBoundingClientRect() ); return [ r.left + r.width / 2, r.top + r.height / 2, r.width / 2 ]; } ); for ( const [ a, b, r ] of C ) { const dx = Math.max( 0, Math.abs( a - x ) - w / 2 ), dy = Math.max( 0, y - b, b - y - h ); if ( dx * dx + dy * dy < r * r ) return true; } return false;
 
 	}
 	etiquetas() {
@@ -110,7 +111,7 @@ export class Hud {
 
 	// ───────────── recados
 
-	grande( t, sub = '', dur = 1.6, cls = '' ) { this.grandeAte = this.m.t + dur * .95; if ( this.modoAtual === 'toque' ) this.toque.classList.toggle( 'falando', this.falando = true ); const g = this.e.grande; g.className = 'grande ' + cls; g.innerHTML = ''; const b = el( 'b', '', g ); b.textContent = t; if ( sub ) el( 'span', '', g ).textContent = sub; this.grandeL = Math.max( b.scrollWidth, 10 ) / 2 + 160 * this.u; { const r = document.createRange(); r.selectNodeContents( g ); this.grandeL = r.getBoundingClientRect().width / 2 + 130 * this.u; } g.getAnimations( { subtree: true } ).forEach( a => a.cancel() ); g.animate( [ { opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .10 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .86 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1)' } ], { duration: dur * 1000, fill: 'forwards', easing: 'cubic-bezier(.2,.8,.2,1)' } ); }
+	grande( t, sub = '', dur = 1.6, cls = '' ) { this.grandeAte = this.m.t + dur * .95; if ( this.modoAtual === 'toque' ) this.toque.classList.toggle( 'falando', this.falando = true ); const g = this.e.grande; g.className = 'grande ' + cls; g.innerHTML = ''; const b = el( 'b', '', g ); b.textContent = t; if ( sub ) el( 'span', '', g ).textContent = sub; this.grandeL = Math.max( b.scrollWidth, 10 ) / 2 + 160 * this.u; { const r = document.createRange(); r.selectNodeContents( g ); this.grandeL = caixa( r.getBoundingClientRect() ).width / 2 + 130 * this.u; } g.getAnimations( { subtree: true } ).forEach( a => a.cancel() ); g.animate( [ { opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .10 }, { opacity: 1, transform: 'translate(-50%,-50%) scale(1)', offset: .86 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1)' } ], { duration: dur * 1000, fill: 'forwards', easing: 'cubic-bezier(.2,.8,.2,1)' } ); }
 	legenda( t, quem ) { const l = this.e.legenda; l.innerHTML = ''; if ( ! t ) return; if ( this.semLegenda ) return; if ( quem ) { el( 'b', '', l ).textContent = quem + ': '; } l.append( t ); clearTimeout( this.legT ); this.legT = setTimeout( () => { l.innerHTML = ''; }, 1800 + t.length * 55 ); }
 	/** retratos dos parceiros com a tecla e a recarga da chamada */
 	amigos( turma ) {
@@ -136,7 +137,7 @@ export class Hud {
 	/** uma vez por quadro */
 	atualiza( dt ) {
 
-		if ( this.wEra !== innerWidth + ',' + innerHeight || ! this.u ) { this.wEra = innerWidth + ',' + innerHeight; this.w = innerWidth; this.h = innerHeight; this.u = parseFloat( getComputedStyle( this.raiz ).getPropertyValue( '--px' ) ) || Math.max( innerHeight / 1080, .5 ); const t = el( 'i', '', this.raiz ); t.style.cssText = 'position:absolute;width:calc(100 * var(--u));visibility:hidden'; this.u = t.offsetWidth / 100 || this.u; t.remove(); this.meiaRegua = this.e.regua.offsetWidth / 2 / this.u; this.jpEra = null; this.discos = null; }
+		if ( this.wEra !== TELA.w + ',' + TELA.h || ! this.u ) { this.wEra = TELA.w + ',' + TELA.h; this.w = TELA.w; this.h = TELA.h; this.u = parseFloat( getComputedStyle( this.raiz ).getPropertyValue( '--px' ) ) || Math.max( TELA.h / 1080, .5 ); const t = el( 'i', '', this.raiz ); t.style.cssText = 'position:absolute;width:calc(100 * var(--u));visibility:hidden'; this.u = t.offsetWidth / 100 || this.u; t.remove(); this.meiaRegua = this.e.regua.offsetWidth / 2 / this.u; this.jpEra = null; this.discos = null; }
 		const f = ritmo.fase, W = this.meiaRegua * this.u, a = 1 - f, T = this.tics; T[ 0 ].style.transform = `translateX(${- a * W}px)`; T[ 1 ].style.transform = `translateX(${a * W}px)`; const op = Math.min( 1, f * 3 ); if ( f < .06 !== this.pisca ) { this.pisca = f < .06; this.e.regua.classList.toggle( 'bate', this.pisca ); }
 		T[ 2 ].style.transform = `translateX(${- ( f < .24 ? f : 0 ) * W}px)`; T[ 3 ].style.opacity = 0; T[ 2 ].style.opacity = 0; T[ 0 ].style.opacity = T[ 1 ].style.opacity = op;
 		const gp = ritmo.golpe.toFixed( 2 ); this.raiz.style.setProperty( '--g', gp ); if ( this.modoAtual === 'toque' ) this.toque.style.setProperty( '--g', gp ); this.etiquetas(); this.gente += ( this.genteAlvo - this.gente ) * Math.min( 1, dt * 2 ); const g = Math.round( this.gente ); if ( g !== this.genteEra ) { this.genteEra = g; this.e.gente.textContent = g.toLocaleString( 'pt-BR' ); } const c = Math.round( this.m.calor ); if ( c !== this.calorEra ) { this.calorEra = c; this.e.calor.style.scale = c / 100 + ' 1'; }

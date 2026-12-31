@@ -1,5 +1,6 @@
 // A porta dos inimigos para o jogo: carrega os corpos, faz nascer hater e chefe, dá a vez de atacar e desenha todo mundo.
 import * as THREE from 'three/webgpu';
+import { CELULAR } from '../elenco/aparelho.js';
 import { ritmo } from '../elenco/ritmo.js';
 import { Corpos } from './corpos.js';
 import { TIPOS, CHEFES, TIPO, tipoDoNivel } from './dados.js';
@@ -13,14 +14,17 @@ const R = Math.random;
 export class Inimigos {
 
 	/** carrega os corpos; aviso( 0 a 1 ) */
-	static async cria( mundo, aviso ) { const e = new Inimigos( mundo ); e.corpos = await Corpos.cria( mundo.cena, { luz: mundo.cidade.luz ?? 4, aviso } ); e.trecos = new Trecos( mundo ); e.aquece(); return e; }
+	static async cria( mundo, aviso ) { const e = new Inimigos( mundo ); e.corpos = await Corpos.cria( mundo.cena, { luz: mundo.cidade.luz ?? 4, aviso, ...( CELULAR ? { roupas: TIPOS[ 0 ].corpos } : {} ) } ); e.trecos = new Trecos( mundo ); e.aquece(); return e; }
 	constructor( mundo ) { this.mundo = mundo; this.L = []; this.naLuz = null; this.para = mundo.escuta( ( n, d ) => this.sinal( n, d ) ); }
 	/** desenha cada roupa uma vez embaixo do chão, para o jogo não engasgar quando o primeiro de cada tipo aparece */
-	aquece() { this.frio = Object.keys( this.corpos.malhas ).map( roupa => { const b = this.corpos.nasce( { roupa } ); b.pos.set( 0, - 40, 0 ); return b; } ); this.quadros = 0; this.corpos.atualiza( 0 ); }
+	aquece( roupas = Object.keys( this.corpos.malhas ) ) { this.frio = [ ...( this.frio ?? [] ), ...roupas.map( roupa => { const b = this.corpos.nasce( { roupa } ); b.pos.set( 0, - 40, 0 ); return b; } ) ]; this.quadros = 0; this.corpos.atualiza( 0 ); }
+	tem( T ) { return T.corpos.every( c => this.corpos.malhas[ c ] ); }
+	/** no celular cada tipo só é baixado quando o nível dele está chegando. Enquanto não chega, aparece um tipo que já está pronto */
+	chama( T ) { if ( T.vem || this.tem( T ) ) return; T.vem = Promise.all( T.corpos.map( c => this.corpos.prepara( c ) ) ).then( () => { if ( ! this.morto ) this.aquece( T.corpos ); }, e => { console.warn( 'hater ' + T.id + ' não chegou:', e ); } ).finally( () => { T.vem = null; } ); }
 
 	/** faz nascer um hater do nível pedido. Devolve o lutador, que já entra em mundo.lutadores */
-	nasce( nivel, pos, { verificado = false, nick } = {} ) { return this.cria( tipoDoNivel( nivel ), nivel, pos, { verificado, nick } ); }
-	cria( T, nivel, pos, opc = {} ) { if ( typeof T === 'string' ) T = TIPO[ T ]; const h = this.entra( new Hater( this.mundo, T, nivel, pos, opc ) ), M = this.mundo; if ( ! opc.copiaDe ) { M.fx.marca( 0, { x: h.pos.x, y: h.pos.y + .04, z: h.pos.z }, [ 0, 1, 0 ], .1, 1.2, .6, h.cor, .2 ); M.fx.pixels( h.pos, 1.7, h.cor, 18 ); } return h; }
+	nasce( nivel, pos, { verificado = false, nick } = {} ) { this.chama( tipoDoNivel( nivel + 5 ) ); return this.cria( tipoDoNivel( nivel ), nivel, pos, { verificado, nick } ); }
+	cria( T, nivel, pos, opc = {} ) { if ( typeof T === 'string' ) T = TIPO[ T ]; if ( ! this.tem( T ) ) { this.chama( T ); T = TIPOS.slice( 0, TIPOS.indexOf( T ) ).reverse().find( t => this.tem( t ) ) ?? TIPOS[ 0 ]; } const h = this.entra( new Hater( this.mundo, T, nivel, pos, opc ) ), M = this.mundo; if ( ! opc.copiaDe ) { M.fx.marca( 0, { x: h.pos.x, y: h.pos.y + .04, z: h.pos.z }, [ 0, 1, 0 ], .1, 1.2, .6, h.cor, .2 ); M.fx.pixels( h.pos, 1.7, h.cor, 18 ); } return h; }
 	entra( h ) { this.L.push( h ); this.mundo.lutadores.push( h ); return h; }
 	/** baixa o que o chefe precisa antes da luta */
 	async prepara( id ) { await preparaChefe( this, id ); }
@@ -47,7 +51,7 @@ export class Inimigos {
 	}
 	tira( h, i = this.L.indexOf( h ) ) { h.descarta?.(); this.corpos.some( h.bon ); if ( i >= 0 ) this.L.splice( i, 1 ); const k = this.mundo.lutadores.indexOf( h ); if ( k >= 0 ) this.mundo.lutadores.splice( k, 1 ); }
 	limpa() { for ( let i = this.L.length - 1; i >= 0; i -- ) { this.L[ i ].vivo = false; this.tira( this.L[ i ], i ); } this.trecos.limpa(); this.desembaralha(); this.mundo.hud?.chefe( null ); }
-	descarta() { this.limpa(); this.para(); this.trecos.descarta(); this.corpos.descarta(); }
+	descarta() { this.morto = true; this.limpa(); this.para(); this.trecos.descarta(); this.corpos.descarta(); }
 
 	/** o Hacker embaralha a tela: os poderes trocam de lugar e os painéis falham por umas batidas */
 	embaralha( batidas ) { const e = this.mundo.hud?.e; if ( ! e?.poderes ) return; this.baguncado = this.mundo.bat + batidas; const P = [ ...e.poderes.children ]; P.forEach( ( x, i ) => { x.style.order = ( i * 3 + 2 ) % P.length; } ); this.falhas?.forEach( a => a.cancel() ); if ( matchMedia( '(prefers-reduced-motion: reduce)' ).matches ) return; const q = k => ( { duration: 420 + k * 90, iterations: Infinity, easing: 'steps(1)' } ); this.falhas = [ e.poderes, e.eu, e.hype ].filter( Boolean ).map( ( x, k ) => x.animate( [ { translate: '0 0', filter: 'none' }, { translate: '7px -3px', filter: 'hue-rotate(90deg)', offset: .2 }, { translate: '-5px 2px', filter: 'none', offset: .35 }, { translate: '0 0', filter: 'none', offset: .5 } ], q( k ) ) ); }

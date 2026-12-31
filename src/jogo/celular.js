@@ -1,7 +1,7 @@
 // O que o celular precisa para virar um videogame: tela cheia deitada, som mesmo no silencioso e tela que não apaga.
 import { CELULAR } from '../elenco/aparelho.js';
 
-const IPHONE = /iPhone|iPod/.test( navigator.userAgent ); let vela = null, dentro = false;
+let vela = null, dentro = false;
 
 async function acesa() {
 
@@ -14,7 +14,7 @@ async function acesa() {
 export async function telaCheia() {
 
 	const r = document.documentElement, pede = r.requestFullscreen ?? r.webkitRequestFullscreen; if ( ! pede || matchMedia( '(display-mode: fullscreen), (display-mode: standalone)' ).matches ) return;
-	try { if ( ! document.fullscreenElement ) await pede.call( r, { navigationUI: 'hide' } ); await screen.orientation?.lock?.( 'landscape' ); } catch { /* sem tela cheia ou sem trava: o aviso de deitar resolve */ }
+	try { if ( ! document.fullscreenElement ) await pede.call( r, { navigationUI: 'hide' } ); await screen.orientation?.lock?.( 'landscape' ); } catch { /* sem tela cheia ou sem trava: a página já vira sozinha */ }
 
 }
 
@@ -26,11 +26,10 @@ export function aoEntrar() {
 
 }
 
-/** O aviso de deitar o aparelho. emPe: chamado quando a pessoa levanta o celular no meio do jogo */
+/** Com o celular em pé o jogo já aparece virado: este aviso só passa e some. emPe: chamado quando a pessoa levanta o celular no meio do jogo */
 export function vigia( emPe ) {
 
-	document.addEventListener( 'visibilitychange', () => { if ( dentro ) acesa(); } ); if ( ! CELULAR ) return; const g = document.createElement( 'button' ), b = document.createElement( 'b' ), s = document.createElement( 'span' ), i = document.createElement( 'i' ); g.type = 'button'; g.className = 'girar'; b.textContent = 'Deite o celular para jogar';
-	s.textContent = IPHONE ? 'Não virou? Solte a trava de rotação na Central de Controle.' : 'Ou toque aqui para virar sozinho.'; g.append( i, b, s ); g.addEventListener( 'click', () => { if ( ! IPHONE ) telaCheia(); } ); document.body.append( g );
-	matchMedia( '(orientation: portrait)' ).addEventListener( 'change', e => { if ( e.matches ) emPe?.(); } );
+	document.addEventListener( 'visibilitychange', () => { if ( dentro ) acesa(); } ); if ( ! CELULAR ) return; const avisa = () => { const g = document.createElement( 'div' ); g.className = 'girar'; g.setAttribute( 'role', 'status' ); g.append( document.createElement( 'i' ), 'Vire o celular' ); document.documentElement.append( g ); setTimeout( () => g.remove(), 2500 ); };
+	const m = matchMedia( '(orientation: portrait)' ); if ( m.matches ) avisa(); m.addEventListener( 'change', e => { if ( ! e.matches ) return; avisa(); if ( dentro ) emPe?.(); } );
 
 }

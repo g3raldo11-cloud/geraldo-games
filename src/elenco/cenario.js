@@ -33,11 +33,11 @@ export const HORAS = {
 
 const E = { noite: uniform( 0 ), janela: uniform( 0 ), ceuF: uniform( 1 ), giro: uniform( 0 ), pes: uniformArray( Array.from( { length: 6 }, () => new THREE.Vector4( 0, - 9, 0, .01 ) ), 'vec4' ) };
 
-const FUNDO = CELULAR ? LADO / 2 : LADO; // o cenário fica desfocado: no celular ele leva metade do tamanho
+const MIUDO = CELULAR ? 'p/' : '', FUNDO = CELULAR ? LADO / 2 : LADO; // o cenário fica desfocado: no celular ele leva metade do tamanho
 const imagem = new THREE.TextureLoader(), carregaG = new GLTFLoader(), carregaImg = { load: u => imagem.load( u, t => encolheJa( t, FUNDO ) ) }, SOMBRA = CELULAR ? .5 : 1;
 function tex( nome ) {
 
-	const T = ( f, srgb ) => { const t = carregaImg.load( `${RAIZ}assets/tex/${nome}/${f}.webp` ); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if ( srgb ) t.colorSpace = THREE.SRGBColorSpace; return t; };
+	const T = ( f, srgb ) => { const t = carregaImg.load( `${RAIZ}assets/tex/${MIUDO}${nome}/${f}.webp` ); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if ( srgb ) t.colorSpace = THREE.SRGBColorSpace; return t; };
 	return { cor: T( 'cor', true ), normal: T( 'normal' ), arm: T( 'arm' ) };
 
 }
@@ -122,9 +122,9 @@ export class Cenario {
 	async monta( aviso ) {
 
 		const C = this.cena; let feito = 0; const conta = p => p.then( x => { aviso?.( ++ feito / 9 ); return x; } );
-		const G = n => conta( carregaG.loadAsync( `${RAIZ}assets/mod/${n}/${n}.gltf` ).then( g => encolhe( g.scene, FUNDO ) ) );
+		const G = n => conta( carregaG.loadAsync( `${RAIZ}assets/mod/${MIUDO}${n}/${n}.${CELULAR ? 'glb' : 'gltf'}` ).then( g => encolhe( g.scene, FUNDO ) ) );
 		this.luzes(); this.ceuMalha(); this.chao(); this.casas();
-		const [ arv, poste, banco, vaso, moita, planta, cad, som ] = await Promise.all( [ conta( carregaG.loadAsync( `${RAIZ}assets/mod/jacaranda/jacaranda.glb` ).then( g => encolhe( g.scene, FUNDO ) ) ), G( 'street_lamp_01' ), G( 'painted_wooden_bench' ), G( 'planter_box_01' ), G( 'shrub_02' ), G( 'pachira_aquatica_01' ), G( 'plastic_monobloc_chair_01' ), G( 'boombox' ) ] );
+		const [ arv, poste, banco, vaso, moita, planta, cad, som ] = await Promise.all( [ conta( carregaG.loadAsync( `${RAIZ}assets/mod/${MIUDO}jacaranda/jacaranda.glb` ).then( g => encolhe( g.scene, FUNDO ) ) ), G( 'street_lamp_01' ), G( 'painted_wooden_bench' ), G( 'planter_box_01' ), G( 'shrub_02' ), G( 'pachira_aquatica_01' ), G( 'plastic_monobloc_chair_01' ), G( 'boombox' ) ] );
 		this.arvores( arv ); this.moveis( { poste, banco, vaso, moita, planta, cad, som } ); this.varal(); this.petalas();
 		C.traverse( o => { if ( o.isMesh && ! o.userData.semSombra ) { o.receiveShadow = true; o.castShadow = ! o.userData.chao; } } );
 
@@ -271,7 +271,7 @@ export class Cenario {
 
 	arvores( arv ) {
 
-		const T = ( f, s ) => { const t = carregaImg.load( `${RAIZ}assets/mod/jacaranda/${f}` ); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if ( s ) t.colorSpace = THREE.SRGBColorSpace; return t; };
+		const T = ( f, s ) => { const t = carregaImg.load( `${RAIZ}assets/mod/${MIUDO}jacaranda/${f}` ); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if ( s ) t.colorSpace = THREE.SRGBColorSpace; return t; };
 		const tr = new THREE.MeshStandardNodeMaterial( { map: T( 'jacaranda_tree_trunk_diff_1k.webp', true ), normalMap: T( 'jacaranda_tree_trunk_nor_gl_1k.webp' ) } ); const a = T( 'jacaranda_tree_trunk_arm_1k.webp' ); tr.roughnessMap = a; tr.metalness = 0;
 		const fo = new THREE.MeshStandardNodeMaterial( { side: THREE.DoubleSide, roughness: .62, metalness: 0 } ), tf = texture( T( 'folha.webp', true ), uv() );
 		// parte da copa florida: roxo de jacarandá

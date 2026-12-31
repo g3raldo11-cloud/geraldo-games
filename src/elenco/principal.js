@@ -33,7 +33,7 @@ function baixa( id, aviso ) {
 		for ( const [ k, x ] of arquivos ) if ( arquivos.size > 6 && x.f === 1 && k !== est.id ) arquivos.delete( k ); // guarda só os últimos
 		a.p = ( async () => {
 
-			const q = await fetch( `${RAIZ}assets/elenco/${id}.glb` ); if ( ! q.ok ) throw new Error( `${id}: ${q.status}` );
+			const q = await fetch( `${RAIZ}assets/${CELULAR ? 'jogo/leves' : 'elenco'}/${id}.glb` ); if ( ! q.ok ) throw new Error( `${id}: ${q.status}` );
 			const total = + q.headers.get( 'content-length' ) || 2.1e7, partes = []; let n = 0; for ( const l = q.body.getReader(); ; ) { const { done, value } = await l.read(); if ( done ) break; partes.push( value ); n += value.length; a.f = Math.min( 1, n / total ); for ( const f of a.ouve ) f( a.f ); }
 			const b = new Uint8Array( n ); let i = 0; for ( const p of partes ) { b.set( p, i ); i += p.length; } a.f = 1; return b.buffer;
 

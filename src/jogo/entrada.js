@@ -1,5 +1,6 @@
 // Teclado e mouse, controle e toque viram as mesmas ações. Cada aperto guarda a hora exata: é por ela que a música julga.
 import { CELULAR, vibra } from '../elenco/aparelho.js';
+import { TELA, ponto } from './tela.js';
 
 const TECLAS = { KeyW: 'frente', ArrowUp: 'frente', KeyS: 'tras', ArrowDown: 'tras', KeyA: 'esq', ArrowLeft: 'esq', KeyD: 'dir', ArrowRight: 'dir', Space: 'pulo', ShiftLeft: 'esquiva', ShiftRight: 'esquiva', KeyF: 'defesa', KeyJ: 'leve', KeyK: 'pesado', KeyL: 'defesa', Digit1: 'p1', Digit2: 'p2', Digit3: 'p3', Digit4: 'p4', Digit5: 'p5', KeyR: 'especial', KeyQ: 'parceiro1', KeyE: 'parceiro2', KeyV: 'mic', KeyT: 'trava', Tab: 'trava', KeyP: 'pausa', Escape: 'pausa', KeyC: 'usa', Enter: 'pula' };
 const PAD = { 0: 'pulo', 1: 'esquiva', 2: 'leve', 3: 'pesado', 4: 'defesa', 7: 'mic', 8: 'trava', 9: 'pausa', 12: 'usa', 13: 'baixo', 14: 'parceiro1', 15: 'parceiro2' }, PADRB = { 0: 'p1', 1: 'p2', 2: 'p3', 3: 'p4', 4: 'p5' };
@@ -26,17 +27,17 @@ export class Entrada {
 		const B = new Map(), bola = manche.firstElementChild; const R = () => Math.max( 34, manche.offsetWidth * .36 );
 		raiz.addEventListener( 'pointerdown', e => {
 
-			if ( e.pointerType !== 'touch' && ! this.testaToque ) return; this.troca( 'toque' ); const b = e.target.closest( '[data-acao]' ); if ( e.cancelable ) e.preventDefault();
-			if ( b ) { B.set( e.pointerId, b ); b.__x = e.clientX; b.__y = e.clientY; b.__cam = false; b.classList.add( 'apertado' ); this.aperta( b.dataset.acao, e.timeStamp ); return; }
-			if ( e.clientX < innerWidth * .45 && ! this.manche ) { this.manche = { id: e.pointerId, x: e.clientX, y: e.clientY }; manche.style.translate = `${e.clientX}px ${e.clientY}px`; manche.classList.add( 'vivo' ); bola.style.translate = '0 0'; }
-			else if ( ! this.dedoCam ) this.dedoCam = { id: e.pointerId, x: e.clientX, y: e.clientY };
+			if ( e.pointerType !== 'touch' && ! this.testaToque ) return; this.troca( 'toque' ); const b = e.target.closest( '[data-acao]' ); if ( e.cancelable ) e.preventDefault(); const P = ponto( e );
+			if ( b ) { B.set( e.pointerId, b ); b.__x = P.x; b.__y = P.y; b.__cam = false; b.classList.add( 'apertado' ); this.aperta( b.dataset.acao, e.timeStamp ); return; }
+			if ( P.x < TELA.w * .45 && ! this.manche ) { this.manche = { id: e.pointerId, x: P.x, y: P.y }; manche.style.translate = `${P.x}px ${P.y}px`; manche.classList.add( 'vivo' ); bola.style.translate = '0 0'; }
+			else if ( ! this.dedoCam ) this.dedoCam = { id: e.pointerId, x: P.x, y: P.y };
 
 		} );
 		addEventListener( 'pointermove', e => {
 
-			const m = this.manche, c = this.dedoCam; if ( m?.id === e.pointerId ) { const r = R(); let x = ( e.clientX - m.x ) / r, y = ( e.clientY - m.y ) / r; const d = Math.hypot( x, y ); if ( d > 1 ) { x /= d; y /= d; if ( d > 1.6 ) { m.x = e.clientX - x * r * 1.6; m.y = e.clientY - y * r * 1.6; manche.style.translate = `${m.x}px ${m.y}px`; } } m.vx = x; m.vy = - y; bola.style.translate = `${x * r}px ${y * r}px`; }
-			else if ( c?.id === e.pointerId ) { this.olha.x += ( e.clientX - c.x ) * .0062 * this.sens; this.olha.y += ( e.clientY - c.y ) * .0046 * this.sens; c.x = e.clientX; c.y = e.clientY; }
-			else { const b = B.get( e.pointerId ); if ( ! b ) return; const dx = e.clientX - b.__x, dy = e.clientY - b.__y; if ( ! b.__cam && Math.hypot( dx, dy ) < 14 ) return; if ( b.__cam ) { this.olha.x += dx * .0062 * this.sens; this.olha.y += dy * .0046 * this.sens; } b.__cam = true; b.__x = e.clientX; b.__y = e.clientY; } // o dedo que apertou também arrasta a câmera
+			const P = ponto( e ), m = this.manche, c = this.dedoCam; if ( m?.id === e.pointerId ) { const r = R(); let x = ( P.x - m.x ) / r, y = ( P.y - m.y ) / r; const d = Math.hypot( x, y ); if ( d > 1 ) { x /= d; y /= d; if ( d > 1.6 ) { m.x = P.x - x * r * 1.6; m.y = P.y - y * r * 1.6; manche.style.translate = `${m.x}px ${m.y}px`; } } m.vx = x; m.vy = - y; bola.style.translate = `${x * r}px ${y * r}px`; }
+			else if ( c?.id === e.pointerId ) { this.olha.x += ( P.x - c.x ) * .0062 * this.sens; this.olha.y += ( P.y - c.y ) * .0046 * this.sens; c.x = P.x; c.y = P.y; }
+			else { const b = B.get( e.pointerId ); if ( ! b ) return; const dx = P.x - b.__x, dy = P.y - b.__y; if ( ! b.__cam && Math.hypot( dx, dy ) < 14 ) return; if ( b.__cam ) { this.olha.x += dx * .0062 * this.sens; this.olha.y += dy * .0046 * this.sens; } b.__cam = true; b.__x = P.x; b.__y = P.y; } // o dedo que apertou também arrasta a câmera
 
 		} );
 		const fim = e => { if ( this.manche?.id === e.pointerId ) { this.manche = null; manche.classList.remove( 'vivo' ); manche.style.translate = ''; bola.style.translate = '0 0'; } if ( this.dedoCam?.id === e.pointerId ) this.dedoCam = null; const b = B.get( e.pointerId ); if ( b ) { B.delete( e.pointerId ); b.classList.remove( 'apertado' ); this.solta( b.dataset.acao, e.timeStamp ); } }; addEventListener( 'pointerup', fim ); addEventListener( 'pointercancel', fim );

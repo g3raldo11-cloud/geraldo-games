@@ -17,7 +17,7 @@ let comuns = null;
 function tecidosComuns() {
 
 	if ( comuns ) return comuns;
-	const T = n => { const t = imagens.load( `${RAIZ}assets/elenco/tecido/${n}.webp`, t => encolheJa( t, LADO / 2 ) ); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+	const T = n => { const t = imagens.load( `${RAIZ}assets/elenco/tecido/${CELULAR ? 'p/' : ''}${n}.webp`, t => encolheJa( t, LADO / 2 ) ); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 	comuns = Object.fromEntries( [ 'micropele', 'suor', 'la', 'sarja', 'popeline', 'jeans', 'poliester', 'malha', 'couro', 'hexa', 'pelo' ].map( n => [ n, T( n ) ] ) );
 	return comuns;
 

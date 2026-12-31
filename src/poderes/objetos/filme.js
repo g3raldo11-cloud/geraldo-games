@@ -2,8 +2,8 @@
 import * as THREE from 'three/webgpu';
 import { Fn, vec2, vec3, vec4, float, uv, abs, floor, fract, max, min, mix, smoothstep, step, texture, sin, time, mx_noise_float } from 'three/tsl';
 import { CAMADA, VOLTA, clima, doObjeto } from '../comum.js';
-import { desenho, letra, chapa } from '../../elenco/armas.js';
-import { tinta } from './tinta.js';
+import { letra, chapa } from '../../elenco/armas.js';
+import { tinta, papel } from './tinta.js';
 import { junta } from './junta.js';
 
 const mistura = { transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
@@ -12,7 +12,7 @@ const olha = ( g, m, v ) => { const o = new THREE.Mesh( g, m ); o.v = { forca: 1
 /** Visor da câmera: quatro cantos, mira, REC e bateria. Fica de frente para quem olha */
 export function visor() {
 
-	const t = desenho( 1024, 640, ( x, w, h ) => { x.clearRect( 0, 0, w, h ); x.strokeStyle = x.fillStyle = '#ffffff'; x.lineWidth = 14; x.lineCap = 'round'; for ( const [ X, Y, a, b ] of [ [ 24, 24, 1, 1 ], [ w - 24, 24, - 1, 1 ], [ 24, h - 24, 1, - 1 ], [ w - 24, h - 24, - 1, - 1 ] ] ) { x.beginPath(); x.moveTo( X + a * 120, Y ); x.lineTo( X, Y ); x.lineTo( X, Y + b * 120 ); x.stroke(); } x.lineWidth = 6; x.beginPath(); x.moveTo( w / 2 - 26, h / 2 ); x.lineTo( w / 2 + 26, h / 2 ); x.moveTo( w / 2, h / 2 - 26 ); x.lineTo( w / 2, h / 2 + 26 ); x.stroke(); letra( x, 'REC', 148, 84, 64, '#ffffff', { a: 'left' } ); x.strokeRect( w - 170, 60, 86, 44 ); x.fillRect( w - 162, 68, 50, 28 ); x.fillRect( w - 82, 72, 8, 20 ); x.fillStyle = '#ff0000'; x.beginPath(); x.arc( 104, 84, 26, 0, 7 ); x.fill(); } );
+	const t = papel( 1024, 640, ( x, w, h ) => { x.clearRect( 0, 0, w, h ); x.strokeStyle = x.fillStyle = '#ffffff'; x.lineWidth = 14; x.lineCap = 'round'; for ( const [ X, Y, a, b ] of [ [ 24, 24, 1, 1 ], [ w - 24, 24, - 1, 1 ], [ 24, h - 24, 1, - 1 ], [ w - 24, h - 24, - 1, - 1 ] ] ) { x.beginPath(); x.moveTo( X + a * 120, Y ); x.lineTo( X, Y ); x.lineTo( X, Y + b * 120 ); x.stroke(); } x.lineWidth = 6; x.beginPath(); x.moveTo( w / 2 - 26, h / 2 ); x.lineTo( w / 2 + 26, h / 2 ); x.moveTo( w / 2, h / 2 - 26 ); x.lineTo( w / 2, h / 2 + 26 ); x.stroke(); letra( x, 'REC', 148, 84, 64, '#ffffff', { a: 'left' } ); x.strokeRect( w - 170, 60, 86, 44 ); x.fillRect( w - 162, 68, 50, 28 ); x.fillRect( w - 82, 72, 8, 20 ); x.fillStyle = '#ff0000'; x.beginPath(); x.arc( 104, 84, 26, 0, 7 ); x.fill(); } );
 	const m = new THREE.MeshBasicNodeMaterial( { ...mistura, depthTest: false } ); m.colorNode = Fn( () => { const k = texture( t, uv() ), verm = smoothstep( .3, .6, k.r.sub( k.g ) ), f = doObjeto( 'forca', 1 ), c1 = doObjeto( 'c1', new THREE.Color() ), a = k.a.mul( f ).mul( mix( 1, step( .45, fract( doObjeto( 'tempo', 0 ) ) ), verm ) ); return vec4( mix( c1, vec3( 1, .03, .02 ), verm ).mul( clima.tinta ).mul( a ).mul( 1.15 ), a ); } )(); return olha( new THREE.PlaneGeometry( 1.6, 1 ), m );
 
 }

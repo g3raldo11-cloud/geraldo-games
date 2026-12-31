@@ -1,8 +1,9 @@
 // Cascas em volta de alguém ou de um lugar: bolha de timeout, cúpula de seguidores, parede com letreiro.
 import * as THREE from 'three/webgpu';
+import { papel } from './tinta.js';
 import { Fn, vec2, vec3, vec4, float, uv, abs, dot, sin, normalView, positionViewDirection, positionLocal, positionWorld, mx_noise_float, smoothstep, mix, texture, atan, acos, fract, floor, length, max, normalize } from 'three/tsl';
 import { CAMADA, VOLTA, clima, doObjeto } from '../comum.js';
-import { desenho, letra } from '../../elenco/armas.js';
+import { letra } from '../../elenco/armas.js';
 import { FORMA } from '../formas.js';
 
 const mistura = { transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }, mats = {};
@@ -24,7 +25,7 @@ export const cupula = ( forma = 'octogono' ) => olha( new THREE.SphereGeometry( 
 /** Letreiro que corre em volta de um círculo */
 export function letreiro( txt, voltas = 3 ) {
 
-	const t = desenho( 1024, 96, ( x, w, h ) => { x.fillStyle = '#000'; x.fillRect( 0, 0, w, h ); letra( x, txt, w / 2, h / 2 + 4, 74, '#fff' ); } ); t.wrapS = THREE.RepeatWrapping;
+	const t = papel( 1024, 96, ( x, w, h ) => { x.fillStyle = '#000'; x.fillRect( 0, 0, w, h ); letra( x, txt, w / 2, h / 2 + 4, 74, '#fff' ); } ); t.wrapS = THREE.RepeatWrapping;
 	const m = new THREE.MeshBasicNodeMaterial( mistura ); m.colorNode = Fn( () => { const { f, t: tt, c1, c2, nasce } = nos(), u = uv(), k = texture( t, vec2( u.x.mul( voltas ).sub( tt.mul( .06 ) ), u.y ) ).r, borda = smoothstep( .10, .04, abs( abs( u.y.sub( .5 ) ).sub( .46 ) ) ), chuva = sin( u.y.mul( 95 ) ).mul( .12 ).add( .88 ), s = smoothstep( 0, .02, nasce.sub( abs( u.x.sub( .5 ) ).mul( 2 ) ) ), a = k.mul( .9 ).add( borda.mul( .6 ) ).add( .26 ).mul( f ).mul( s ).clamp( 0, 1 ); return vec4( mix( vec3( .012, .02, .016 ), c1, k.mul( chuva ).max( borda ) ).mul( clima.tinta ).mul( a ).add( c1.mul( clima.luz ).mul( k.mul( .10 ).add( borda.mul( .16 ) ) ).mul( a ) ).add( c2.mul( 0 ) ), a ); } )();
 	return olha( new THREE.CylinderGeometry( 1, 1, 1, 120, 1, true ), m, { nasce: 0 } );
 

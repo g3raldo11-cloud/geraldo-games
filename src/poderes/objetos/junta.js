@@ -23,6 +23,8 @@ export class Varios {
 	/** Lugar, giro e tamanho sem montar matriz fora */
 	em( i, pos, q, s = 1 ) { this.poe( i, N.compose( pos, q, E.setScalar( Math.max( s, 1e-4 ) ) ) ); }
 	some( i ) { this.poe( i, ZERO ); }
+	/** Cor de uma cópia (o molde precisa ser branco) */
+	cor( i, c ) { for ( const x of this.l ) { x.setColorAt( i, c ); x.instanceColor.needsUpdate = true; } }
 	descarta() { this.g.removeFromParent(); for ( const x of this.l ) x.dispose(); }
 
 }

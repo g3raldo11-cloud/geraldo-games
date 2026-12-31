@@ -1,9 +1,9 @@
 // Fitas de luz: o rastro que o punho, o pé, a arma ou o objeto deixa no ar, e os feixes retos (jatos, raios, garras).
 import * as THREE from 'three/webgpu';
 import { Fn, uv, attribute, uniform, vec2, vec3, vec4, float, mix, smoothstep, abs, sin, fract, normalize, cross, length, cameraPosition, positionLocal, positionGeometry, mx_noise_float, hash } from 'three/tsl';
-import { CAMADA, clima, doObjeto, lim } from './comum.js';
+import { CAMADA, clima, doObjeto, lim, CAPRICHO } from './comum.js';
 
-const FITAS = 14, PONTOS = 36, NP = PONTOS * 2, v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), ant = new THREE.Vector3();
+const FITAS = 14, PONTOS = Math.max( 11, Math.round( 36 * CAPRICHO ) ), NP = PONTOS * 2, v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), ant = new THREE.Vector3();
 const mistura = { transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
 
 /** Todas as fitas moram numa malha só: uma chamada de desenho */

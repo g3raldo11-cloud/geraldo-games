@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { vec2, vec3, float, uv, mix, smoothstep, positionLocal, normalLocal, mx_noise_float, mx_fractal_noise_float, abs, sin, attribute } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cx, torno, chapa, metal, plastico, cor3, aceso } from '../elenco/armas.js';
-import { CAMADA, VOLTA, sorte, lim } from './comum.js';
+import { CAMADA, VOLTA, sorte, lim, CELULAR, CAPRICHO } from './comum.js';
 
 /** Pedra lascada: poucas faces, quinas vivas */
 export function pedra( semente = 1, achata = .62 ) {
@@ -39,6 +39,7 @@ const TIPOS = {
 	pena: { n: 60, geo: penaGeo, mat: () => { const m = new THREE.MeshPhysicalNodeMaterial( { side: THREE.DoubleSide, roughness: .85, sheen: .4 } ), u = uv(), x = abs( u.x.sub( .5 ) ).mul( 2 ), barba = sin( u.y.mul( 150 ).add( x.mul( 26 ) ) ).mul( .5 ).add( .5 ); m.colorNode = mix( vec3( .20, .19, .21 ), vec3( .62, .58, .60 ), smoothstep( .15, .8, u.y ) ).mul( barba.mul( .22 ).add( .82 ) ).mul( mix( 1, .72, smoothstep( .09, .03, x ) ) ); return m; }, quica: 0, castiga: .5, plana: true },
 	bloco: { n: 64, geo: () => cx( 1.7, 1.7, 1.7, .16 ), mat: () => plastico( '#ffffff', .30, .6 ), quica: .42, castiga: .8, cor: true },
 	pixel: { n: 160, geo: () => new THREE.BoxGeometry( 1.6, 1.6, 1.6 ), mat: () => { const m = new THREE.MeshStandardNodeMaterial( { roughness: .55 } ); return m; }, quica: .45, castiga: .82, cor: true },
+	botao: { n: 50, geo: () => { const s = new THREE.Shape(); s.absarc( 0, 0, 1, 0, VOLTA, false ); for ( const [ x, y ] of [ [ - .3, - .3 ], [ .3, - .3 ], [ - .3, .3 ], [ .3, .3 ] ] ) { const h = new THREE.Path(); h.absarc( x, y, .15, 0, VOLTA, true ); s.holes.push( h ); } return chapa( s, .34, .08, 2 ); }, mat: () => plastico( '#ffffff', .28, .7 ), quica: .5, castiga: .8, cor: true },
 	papel: { n: 60, geo: () => { const g = new THREE.PlaneGeometry( 1.5, 1, 5, 3 ), P = g.attributes.position; for ( let i = 0; i < P.count; i ++ ) P.setZ( i, Math.sin( P.getX( i ) * 2.6 + P.getY( i ) ) * .13 ); g.computeVertexNormals(); return g; }, mat: () => new THREE.MeshStandardNodeMaterial( { side: THREE.DoubleSide, roughness: .8 } ), quica: 0, castiga: .5, plana: true, cor: true }
 
 };
@@ -48,8 +49,8 @@ class Lote {
 
 	constructor( pai, T, altura ) {
 
-		this.T = T; this.altura = altura; const n = this.n = T.n, o = this.malha = new THREE.InstancedMesh( T.geo(), T.mat(), n ); o.instanceMatrix.setUsage( THREE.DynamicDrawUsage ); if ( T.cor ) { o.setColorAt( 0, new THREE.Color( 1, 1, 1 ) ); }
-		o.layers.set( CAMADA ); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.visible = false; o.count = n; for ( let i = 0; i < n; i ++ ) o.setMatrixAt( i, nada ); pai.add( o );
+		this.T = T; this.altura = altura; const n = this.n = Math.ceil( T.n * CAPRICHO ), o = this.malha = new THREE.InstancedMesh( T.geo(), T.mat(), n ); o.instanceMatrix.setUsage( THREE.DynamicDrawUsage ); if ( T.cor ) { o.setColorAt( 0, new THREE.Color( 1, 1, 1 ) ); }
+		o.layers.set( CAMADA ); o.castShadow = ! CELULAR; o.receiveShadow = true; o.frustumCulled = false; o.visible = false; o.count = n; for ( let i = 0; i < n; i ++ ) o.setMatrixAt( i, nada ); pai.add( o );
 		this.a = new Float32Array( n * 14 ); this.Q = Array.from( { length: n }, () => new THREE.Quaternion() ); this.prox = 0; this.vivos = 0;
 
 	}
@@ -89,10 +90,10 @@ class Lote {
 
 export class Cacos {
 
-	constructor( pai, altura, movel ) { this.pai = pai; this.altura = altura; this.movel = movel; this.l = {}; }
+	constructor( pai, altura ) { this.pai = pai; this.altura = altura; this.l = {}; }
 	/** Cria o lote com antecedência, para não travar no meio da luta */
 	prepara( ...nomes ) { for ( const n of nomes ) this.l[ n ] ??= new Lote( this.pai, TIPOS[ n ], this.altura ); }
-	solta( nome, o ) { this.prepara( nome ); if ( this.movel ) o.n = Math.ceil( ( o.n ?? 10 ) * .5 ); this.l[ nome ].solta( o ); }
+	solta( nome, o ) { this.prepara( nome ); if ( CELULAR ) o.n = Math.ceil( ( o.n ?? 10 ) * CAPRICHO ); this.l[ nome ].solta( o ); }
 	atualiza( dt ) { for ( const n in this.l ) this.l[ n ].atualiza( dt ); }
 	limpa() { for ( const n in this.l ) { const x = this.l[ n ]; for ( let i = 12; i < x.a.length; i += 14 ) if ( x.a[ i ] ) x.a[ i ] = Math.min( x.a[ i ], x.a[ i - 1 ] + .15 ); } }
 	descarta() { for ( const n in this.l ) this.l[ n ].descarta(); this.l = {}; }

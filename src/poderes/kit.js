@@ -1,6 +1,6 @@
 // A caixa de peças: tudo o que um poder pode usar. Criada uma vez, reaproveitada sempre.
 import * as THREE from 'three/webgpu';
-import { CAMADA, clima, batida, ritmo, lim } from './comum.js';
+import { CAMADA, CELULAR, CAPRICHO, clima, batida, ritmo, lim } from './comum.js';
 import { Luzes } from './luzes.js';
 import { Particulas } from './particulas.js';
 import { Estouros } from './estouros.js';
@@ -17,10 +17,10 @@ export class Kit {
 	constructor( mundo ) {
 
 		this.mundo = mundo; const g = this.grupo = new THREE.Group(); g.name = 'poderes'; mundo.cena.add( g );
-		this.movel = mundo.qualidade !== undefined ? mundo.qualidade < .6 : typeof matchMedia === 'function' && matchMedia( '(pointer: coarse)' ).matches; const q = this.movel ? .4 : 1;
+		this.movel = CELULAR; const q = CAPRICHO;
 		this.altura = ( x, z, y ) => mundo.cidade?.chao?.( x, z, y ) ?? 0;
-		this.luzes = new Luzes( g, this.movel ); this.po = new Particulas( g, Math.round( 1400 * q ), { lit: true, luzes: { no: this.luzes.no, quantas: this.luzes.quantas }, ordem: 5 } ); this.faisca = new Particulas( g, Math.round( 5200 * q ), { ordem: 8 } ); this.po.ganho = this.faisca.ganho = this.movel ? .5 : 1;
-		this.estouros = new Estouros( g ); this.chao = new Chao( g, this.altura ); this.fitas = new Fitas( g ); this.feixes = new Feixes( g ); this.vultos = new Vultos( g ); this.cacos = new Cacos( g, this.altura, this.movel ); this.letras = new Letras( g ); this.tela = new Tela( g, mundo.tela ); this.corpo = new Corpo();
+		this.luzes = new Luzes( g ); this.po = new Particulas( g, Math.round( 1400 * q ), { lit: true, luzes: { no: this.luzes.no, quantas: this.luzes.quantas }, ordem: 5 } ); this.faisca = new Particulas( g, Math.round( 5200 * q ), { ordem: 8 } ); this.po.ganho = this.faisca.ganho = q;
+		this.estouros = new Estouros( g ); this.chao = new Chao( g, this.altura ); this.fitas = new Fitas( g ); this.feixes = new Feixes( g ); this.vultos = new Vultos( g ); this.cacos = new Cacos( g, this.altura ); this.letras = new Letras( g ); this.tela = new Tela( g, mundo.tela ); this.corpo = new Corpo();
 		this.perto = []; this.objetos = []; this.rapidez = 1; this.r = mundo.renderer ?? null; // rapidez 0: poeira e cacos param no ar
 		if ( ! this.r ) { const o = this.sonda = new THREE.Mesh( new THREE.PlaneGeometry( 1e-4, 1e-4 ), new THREE.MeshBasicNodeMaterial( { transparent: true, opacity: 0 } ) ); o.frustumCulled = false; o.layers.set( CAMADA ); o.onBeforeRender = r => { this.r = r; o.visible = false; }; g.add( o ); }
 
@@ -42,7 +42,7 @@ export class Kit {
 	atualiza( dt, camera, lutadores ) {
 
 		const b0 = this.b0 ?? batida.b, b = batida.b, db = lim( b - b0, 0, 1 ), golpe = Math.exp( - ritmo.fase * 5 ); this.b0 = b; clima.le( this.mundo.cena, this.r, dt );
-		this.luzes.atualiza( db, lutadores, this.perto ); this.estouros.atualiza( db, camera ); this.chao.atualiza( db, golpe ); this.fitas.atualiza( dt ); this.feixes.atualiza( db, dt ); this.vultos.atualiza( db, dt ); this.letras.atualiza( db, dt, camera ); this.tela.atualiza( db, dt, camera );
+		this.esquenta(); this.luzes.atualiza( db, lutadores, this.perto ); this.estouros.atualiza( db, camera ); this.chao.atualiza( db, golpe ); this.fitas.atualiza( dt ); this.feixes.atualiza( db, dt ); this.vultos.atualiza( db, dt ); this.letras.atualiza( db, dt, camera ); this.tela.atualiza( db, dt, camera );
 		for ( let i = this.objetos.length - 1; i >= 0; i -- ) { const x = this.objetos[ i ]; if ( ! x.vivo || x.passo( x.o, dt, db ) ) { x.vivo = false; x.o.visible = false; x.o.removeFromParent(); this.objetos.splice( i, 1 ); } }
 		const d = dt * this.rapidez; this.cacos.atualiza( d ); if ( d > 0 || this.po.fila || this.faisca.fila ) { this.po.atualiza( d, this.r ); this.faisca.atualiza( d, this.r ); }
 
@@ -51,10 +51,26 @@ export class Kit {
 	/** Some com tudo o que ficou de um poder. em batidas: quanto demora para apagar */
 	limpa( em = .25 ) { for ( const o of this.chao.l ) this.chao.some( o, em ); for ( const o of this.feixes.l ) this.feixes.apaga( o, em ); for ( const o of this.vultos.l ) this.vultos.some( o, em ); this.letras.some( this.letras.l, em ); for ( const o of this.estouros.l ) { o.v.preso = false; } for ( const x of this.objetos ) { x.vivo = false; } for ( const x of this.luzes.l ) if ( x.fixa ) this.luzes.apaga( { x, id: x.id }, em ); this.tela.limpa(); this.cacos.limpa(); this.rapidez = 1; }
 
-	/** Desenha uma vez, escondido, tudo o que este personagem usa: a placa prepara os programas na tela de carregar */
-	aquece( liga ) { for ( const o of [ this.po.malha, this.faisca.malha, this.fitas.malha ] ) o.visible = o.visible || liga; }
+	/**
+	 * Prepara a placa de vídeo antes da luta: cada material que o personagem usa é desenhado uma vez, do tamanho de um grão, um pouco por quadro.
+	 * Assim nenhum programa é montado no meio de um golpe. Os objetos da ficha entram junto.
+	 */
+	aquece( ficha, S ) {
+
+		const f = this.frio ??= [], poe = o => { if ( o && ! o.quente ) { o.quente = true; f.push( { o } ); } }; for ( const p of [ this.estouros, this.chao, this.feixes, this.vultos ] ) for ( const n in p.mats ) { const m = p.mats[ n ], id = p === this.vultos ? S?.geo.uuid : 'q'; if ( ( m.quente ??= {} )[ id ] || p === this.vultos && ! S ) continue; m.quente[ id ] = true; f.push( { p, m, S } ); }
+		for ( const n in this.cacos.l ) poe( this.cacos.l[ n ].malha ); for ( const o of [ this.po.malha, this.faisca.malha, this.fitas.malha, this.tela.escuro, this.tela.pb, this.tela.claro, this.tela.riscos ] ) poe( o ); if ( this.letras.l[ 0 ].geometry?.attributes.position || this.letras.modelo( this.letras.l[ 0 ] ) ) poe( this.letras.l[ 0 ] );
+		for ( const x of Object.values( ficha ?? {} ) ) { const o = x?.isObject3D ? x : x?.l?.[ 0 ]?.isObject3D && x.pega ? x.l[ 0 ] : x?.g?.isObject3D ? x.g : null; poe( o ); } this.porQuadro = Math.max( 1, Math.ceil( f.length / 40 ) );
+
+	}
+	esquenta() {
+
+		for ( const x of this.morno ?? [] ) { const o = x.o; if ( x.escala ) o.scale.copy( x.escala ); if ( x.fora && ! this.objetos.some( y => y.o === o ) ) o.removeFromParent(); if ( ! x.fora && ! o.v?.vivo ) o.visible = x.via; } this.morno = null; if ( ! this.frio?.length ) return; this.morno = [];
+		for ( let i = 0; i < this.porQuadro && this.frio.length; i ++ ) { const x = this.frio.shift(); let o = x.o; if ( x.p === this.vultos ) { o = this.vultos.pega( x.S ); o.material = x.m; o.bind( x.S.esqueleto, PARADA ); } else if ( x.p ) { const z = x.p.l[ 0 ]; o = new THREE.Mesh( z.geometry, x.m ); o.v = {}; o.frustumCulled = false; o.layers.mask = z.layers.mask; o.renderOrder = z.renderOrder; } else if ( this.objetos.some( y => y.o === o ) ) continue; const fora = ! o.parent, via = o.visible; if ( fora ) this.grupo.add( o ); const m = { o, fora, via, escala: x.o && ! fora ? null : o.scale.clone() }; if ( m.escala ) o.scale.setScalar( 1e-4 ); o.visible = true; this.morno.push( m ); }
+
+	}
 
 	descarta() { for ( const p of [ this.luzes, this.po, this.faisca, this.estouros, this.chao, this.fitas, this.feixes, this.vultos, this.cacos, this.letras, this.tela ] ) p.descarta(); this.sonda?.geometry.dispose(); this.grupo.removeFromParent(); }
 
 }
+const PARADA = new THREE.Matrix4();
 export const TERRA = new THREE.Color( .50, .27, .17 ), CINZA = new THREE.Color( .46, .43, .40 ), FUMACA = new THREE.Color( .30, .29, .30 ), FUMACA2 = new THREE.Color( .55, .54, .55 ), BRANCO = new THREE.Color( 1, 1, 1 );

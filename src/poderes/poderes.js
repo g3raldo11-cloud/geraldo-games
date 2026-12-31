@@ -3,18 +3,18 @@
 // e `atualiza( dt )` em todo quadro, depois de `pers.atualiza( dt )` de todo mundo.
 import * as THREE from 'three/webgpu';
 import { ELENCO } from '../elenco/dados.js';
-import { batida, tintas, CAMADA } from './comum.js';
+import { batida, tintas } from './comum.js';
 import { chapa, metal } from '../elenco/armas.js';
-import { Estoque } from './objetos/junta.js';
+import { Estoque, junta } from './objetos/junta.js';
 import { Kit } from './kit.js';
 import { Ato } from './ato.js';
 import { esqueceSilhueta, silhueta } from './vultos.js';
 
 const FICHA = {
 	joseph: () => import( './joseph.js' ), b3nny: () => import( './b3nny.js' ), bennet: () => import( './bennet.js' ), omnimark: () => import( './omnimark.js' ), stef: () => import( './stef.js' ),
-	geraldo: () => import( './geraldo.js' ), ripduck: () => import( './ripduck.js' ), nexus: () => import( './nexus.js' )
+	geraldo: () => import( './geraldo.js' ), ripduck: () => import( './ripduck.js' ), nexus: () => import( './nexus.js' ), dollzita: () => import( './dollzita.js' ), souza: () => import( './souza.js' ), neex: () => import( './neex.js' ), cavalo: () => import( './cavalo.js' )
 };
-const idDe = q => q.pers?.nome ?? q.id, cor = {};
+const aqui = new THREE.Vector3(), idDe = q => q.pers?.nome ?? q.id, cor = {};
 const estrela5 = () => { const s = new THREE.Shape(); for ( let i = 0; i < 10; i ++ ) { const a = i / 10 * Math.PI * 2, r = i % 2 ? .034 : .078; s[ i ? 'lineTo' : 'moveTo' ]( Math.sin( a ) * r, Math.cos( a ) * r ); } s.closePath(); return s; };
 
 export class Poderes {
@@ -33,7 +33,7 @@ export class Poderes {
 
 	}
 
-	tontura() { this.tontos ??= new Estoque( 6, () => { const g = new THREE.Group(), m = this.ouro ??= metal( '#ffc21f', .22 ); this.geoEstrela ??= chapa( estrela5(), .035, .012, 2 ); for ( let i = 0; i < 4; i ++ ) { const o = new THREE.Mesh( this.geoEstrela, m ), a = i / 4 * Math.PI * 2; o.position.set( Math.cos( a ) * .24, 0, Math.sin( a ) * .24 ); o.rotation.y = - a; o.layers.set( CAMADA ); o.castShadow = true; g.add( o ); } return g; } ); return this.tontos.pega(); }
+	tontura() { this.tontos ??= new Estoque( 6, () => { const g = new THREE.Group(), m = this.ouro ??= metal( '#ffc21f', .22 ); this.geoEstrela ??= chapa( estrela5(), .035, .012, 2 ); for ( let i = 0; i < 4; i ++ ) { const o = new THREE.Mesh( this.geoEstrela, m ), a = i / 4 * Math.PI * 2; o.position.set( Math.cos( a ) * .24, 0, Math.sin( a ) * .24 ); o.rotation.y = - a; g.add( o ); } return junta( g ); } ); return this.tontos.pega(); }
 	tintas( quem ) { const id = idDe( quem ); return cor[ id ] ??= tintas( ELENCO[ id ] ?? { tinta: [ '#ffffff', '#ffe500', '#ff7a1a' ] } ); }
 	recursos( quem ) { return this.fichas[ idDe( quem ) ] ?? {}; }
 
@@ -41,7 +41,7 @@ export class Poderes {
 	async prepara( id, pers ) {
 
 		if ( ! this.fichas[ id ] ) { if ( ! FICHA[ id ] ) throw new Error( 'personagem sem poderes: ' + id ); const m = await FICHA[ id ](), r = { ...m.default }; for ( const f of [ r.forma, 'estrela' ] ) if ( f ) { this.kit.estouros.mat( f ); this.kit.chao.mat( 'onda', f ); } await r.prepara?.call( r, this.kit, this ); this.fichas[ id ] = r; }
-		if ( pers ) { this.kit.corpo.ator( pers ); silhueta( pers ); } return this.fichas[ id ];
+		const S = pers ? ( this.kit.corpo.ator( pers ), silhueta( pers ) ) : null; this.kit.aquece( this.fichas[ id ], S ); return this.fichas[ id ];
 
 	}
 
@@ -82,16 +82,24 @@ export class Poderes {
 
 	atualiza( dt ) {
 
-		const b = batida.anda(), db = Math.min( 1, Math.max( 0, b - ( this.b ?? b ) ) ); this.b = b; const m = this.mundo;
-		this.kit.corpo.atualiza( dt ); for ( let i = 0; i < this.atos.length; i ++ ) if ( ! this.atos[ i ].passo( dt, db ) ) this.atos.splice( i --, 1 ); this.kit.atualiza( dt, m.camera, m.lutadores ?? [] ); if ( ! m.demo ) m.telaPresa = this.kit.tela.u.pb.value > .004; // o jogo não mexe na cor enquanto um poder manda nela
+		const b = batida.anda(), db = Math.min( 1, Math.max( 0, b - ( this.b ?? b ) ) ); this.b = b; const m = this.mundo; this.voz?.atualiza( dt ); this._pressa();
+		this.kit.corpo.atualiza( dt ); for ( let i = 0; i < this.atos.length; i ++ ) if ( ! this.atos[ i ].passo( dt, db ) ) this.atos.splice( i --, 1 ); this.kit.atualiza( dt, m.camera, m.lutadores ?? [] ); this._guardaPasso(); if ( ! m.demo ) m.telaPresa = this.kit.tela.u.pb.value > .004; // o jogo não mexe na cor enquanto um poder manda nela
 
 	}
+
+	/** Efeito `rapido`: o passo que o jogo deu neste quadro vale mais. O jogo não precisa saber disso */
+	_pressa() {
+
+		for ( const q of this.mundo.lutadores ?? [] ) { const e = q.efeitos?.get?.( 'rapido' ); if ( ! e || e.ate <= batida.b ) { if ( q._passo ) q._passo = null; continue; } const f = ( e.fator ?? e.dados?.fator ?? 1.5 ) - 1, a = q._passo; if ( a ) { const x = q.pos.x - a.x, z = q.pos.z - a.z, l = Math.hypot( x, z ); if ( l > 1e-4 && l < .5 && this.kit.rapidez ) { aqui.set( q.pos.x + x * f, q.pos.y, q.pos.z + z * f ); this.mundo.cidade?.empurra?.( aqui, q.raio ?? .35, q.altura ?? 1.7 ); q.pos.x = aqui.x; q.pos.z = aqui.z; q.grupo?.position.copy( q.pos ); } } else q._passo = new THREE.Vector3(); }
+
+	}
+	_guardaPasso() { for ( const q of this.mundo.lutadores ?? [] ) q._passo?.copy( q.pos ); }
 
 	/** Para tudo de alguém (saiu de cena, trocou de personagem) */
 	limpa( quem ) { for ( const a of [ ...this.atos ] ) if ( ! quem || a.quem === quem ) a.acaba(); this.atos = this.atos.filter( a => a.vivo ); if ( ! quem ) { this.filtros.clear(); this.parados.clear(); this.kit.limpa(); } if ( quem?.pers ) { this.kit.corpo.esquece( quem.pers ); } this.espera.delete( quem ); }
 	esquece( pers ) { this.kit.corpo.esquece( pers ); esqueceSilhueta( pers ); }
 
-	descarta() { this.limpa(); this.tontos?.descarta(); for ( const id in this.fichas ) this.fichas[ id ].descarta?.(); this.kit.descarta(); this.mundo.dano = this.dano0; this.fichas = {}; }
+	descarta() { this.limpa(); this.voz?.desliga(); this.voz = null; this.tontos?.descarta(); for ( const id in this.fichas ) this.fichas[ id ].descarta?.(); this.kit.descarta(); this.mundo.dano = this.dano0; this.fichas = {}; }
 
 }
 

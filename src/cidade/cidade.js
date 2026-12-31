@@ -1,20 +1,22 @@
 // O Centro da Perdizes, em tamanho de verdade, dançando na batida.
 import * as THREE from 'three/webgpu';
-import { lights } from 'three/tsl';
+import { lights, reflector } from 'three/tsl';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { ritmo } from '../elenco/ritmo.js';
-import { RAIZ } from '../elenco/comum.js';
+import { RAIZ, CAMADA } from '../elenco/comum.js';
 import { carregaTexturas, PASSOS } from './texturas.js';
 import { C, Ceu, HORAS, nevoa } from './luz.js';
 import { SombraCidade } from './sombra.js';
-import { materialPredio, materialChao, materialPintura, materialFolha, materialVidro, preparaPostes } from './material.js';
+import { materialPredio, materialChao, materialPintura, materialFolha, materialVidro, preparaPostes, ponto } from './material.js';
 import { Soltos } from './soltos.js';
 import { fios } from './fios.js';
+import { halos, poeira, materialVaza } from './noite.js';
 import { Chao } from './chao.js';
 
 export { HORAS };
 export const CHAO = 2; // camada do chão com espelho
-const PASTA = `${RAIZ}assets/cidade/`, V = new THREE.Vector3(), baixa = async ( u, como ) => { const r = await fetch( PASTA + u ); if ( ! r.ok ) throw Error( `não baixou ${u} (${r.status})` ); return como === 'json' ? r.json() : new Uint8Array( await r.arrayBuffer() ); };
+const REFLEXO = 3; // o que o espelho das poças enxerga (só versões leves)
+const PASTA = `${RAIZ}assets/cidade/`, V = new THREE.Vector3(), FRENTE = new THREE.Vector3( 0, 0, 1 ), baixa = async ( u, como ) => { const r = await fetch( PASTA + u ); if ( ! r.ok ) throw Error( `não baixou ${u} (${r.status})` ); return como === 'json' ? r.json() : new Uint8Array( await r.arrayBuffer() ); };
 
 /** abre um pedaço comprimido: dois blocos de dados por ponto e a lista de triângulos */
 export function abrePedaco( b, i, q ) {
@@ -41,8 +43,9 @@ export class Cidade {
 		let feito = 0; const total = PASSOS + 5, passo = () => aviso?.( Math.min( 1, ++ feito / total ) ), conta = p => p.then( x => { passo(); return x; } ), h = HORAS[ hora ]; this.ceu = new Ceu();
 		const [ dados, base, sol, tx, tCeu ] = await Promise.all( [ conta( baixa( 'cidade.json', 'json' ) ), conta( baixa( 'base.bin' ) ), conta( baixa( 'solidos.bin' ) ), carregaTexturas( this.q, passo ), conta( this.ceu.baixa( h.ceu ) ), MeshoptDecoder.ready ] );
 		this.dados = dados; this.tx = tx; this.chaoC = new Chao( { relevo: dados.relevo, quadras: dados.quadras, limites: dados.limites, solidos: new Float32Array( sol.buffer ), circulos: dados.circulos } );
-		this.luzes(); preparaPostes( dados.lampadas, dados.limites ); const so = lights( [ this.sol ] ); this.mat = { predio: materialPredio( tx, so ), chao: materialChao( tx, so ), pintura: materialPintura( tx, so ), solto: materialPredio( tx, so, true ), folha: materialFolha( tx, so ), vidro: materialVidro() };
-		this.pedacos( dados, base ); this.quebraveis = new Soltos( this, dados, this.modelos ); this.vivos.push( this.quebraveis ); this.cena.add( fios( dados, this.chaoC ) ); this.cena.add( this.ceu.malha ); this.cena.fogNode = nevoa(); this.lugaresDe( dados ); this.mapaDe( dados ); this.jogador.copy( this.lugares.inicio.pos );
+		this.luzes(); preparaPostes( dados.lampadas, dados.limites ); const so = lights( [ this.sol ] ); this.mat = { predio: materialPredio( tx, so ), chao: materialChao( tx, so ), pintura: materialPintura( tx, so ), solto: materialPredio( tx, so, true ), folha: materialFolha( tx, so ), vidro: materialVidro(), vaza: materialVaza( ponto ) };
+		const refl = this.refl = reflector( { resolutionScale: this.q >= .9 ? .5 : this.q >= .6 ? .35 : .22, bounces: false, generateMipmaps: true } ); this.cena.add( refl.target ); this.mat.molhado = materialChao( tx, so, refl );
+		this.pedacos( dados, base ); this.quebraveis = new Soltos( this, dados, this.modelos ); this.vivos.push( this.quebraveis ); this.cena.add( fios( dados, this.chaoC ), halos( dados.lampadas ), poeira( Math.round( 700 * this.q ) ) ); this.cena.add( this.ceu.malha ); this.ceu.malha.layers.enable( REFLEXO ); this.cena.fogNode = nevoa(); this.lugaresDe( dados ); this.mapaDe( dados ); this.jogador.copy( this.lugares.inicio.pos );
 		this.hora = hora; this.h = { ...h }; this.ceu.poe( 'A', h, tCeu ); this.ceu.k = 0; this.poeLuz( h ); await this.carregaPerto( this.jogador ); passo();
 
 	}
@@ -53,11 +56,11 @@ export class Cidade {
 
 	pedacos( d, base ) {
 
-		this.celas = []; this.modelos = {}; const longe = new Map(), M = this.mat; for ( const q of d.pecas ) {
+		this.celas = []; this.pisos = []; this.modelos = {}; const longe = new Map(), M = this.mat; for ( const q of d.pecas ) {
 
 			if ( q.k === 'm' ) { this.modelos[ q.c ] = { g: abrePedaco( base, q.i, q ), q }; continue; }
 			if ( q.k === 'p' ) { this.celas.push( { q, caixa: new THREE.Box3( new THREE.Vector3( ...q.mn ), new THREE.Vector3( ...q.mx ) ), malha: null, usada: 0 } ); continue; }
-			const o = this.malha( abrePedaco( base, q.i, q ), q, q.k === 'c' ? M.chao : q.k === 'd' ? M.pintura : M.predio, q.k === 'c' ? CHAO : q.k === 'd' ? CHAO : 0 ); if ( q.k === 'c' || q.k === 'd' ) o.castShadow = false; if ( q.k === 'd' ) o.renderOrder = 1; if ( q.k === 'l' ) longe.set( q.c, o ); o.name = q.k + ( q.c || '' ); this.cena.add( o );
+			const o = this.malha( abrePedaco( base, q.i, q ), q, q.k === 'c' ? M.chao : q.k === 'd' ? M.pintura : q.k === 'g' ? M.vaza : M.predio, q.k === 'l' ? 0 : CHAO ); if ( q.k !== 'l' ) o.castShadow = false; if ( q.k === 'd' ) o.renderOrder = 1; if ( q.k === 'g' ) { o.renderOrder = 2; o.receiveShadow = false; } if ( q.k === 'c' ) this.pisos.push( o ); if ( q.k === 'l' ) { longe.set( q.c, o ); o.layers.enable( REFLEXO ); } o.name = q.k + ( q.c || '' ); this.cena.add( o );
 
 		}
 		for ( const c of this.celas ) c.longe = longe.get( c.q.c );
@@ -72,7 +75,7 @@ export class Cidade {
 	/** troca longe por perto conforme a câmera anda */
 	niveis( olho ) {
 
-		const agora = performance.now(); for ( const c of this.celas ) { const d = c.caixa.distanceToPoint( olho ), R = this.raioPerto; if ( d < R + 40 && ! c.malha && ! c.vem && this.pedidos < 3 ) this.pega( c ).catch( () => {} ); const v = c.malha && d < ( c.malha.visible ? R + 6 : R ); if ( c.malha ) { c.malha.visible = !! v; if ( v ) c.usada = agora; else if ( d > 230 && agora - c.usada > 2e4 ) { this.cena.remove( c.malha ); c.malha.geometry.dispose(); c.malha = null; } } if ( c.longe ) c.longe.visible = ! v; }
+		const agora = performance.now(); for ( const c of this.celas ) { const d = c.caixa.distanceToPoint( olho ), R = this.raioPerto; if ( d < R + 40 && ! c.malha && ! c.vem && this.pedidos < 3 ) this.pega( c ).catch( () => {} ); const v = c.malha && d < ( c.malha.visible ? R + 6 : R ); if ( c.malha ) { c.malha.visible = !! v; if ( v ) c.usada = agora; else if ( d > 230 && agora - c.usada > 2e4 ) { this.cena.remove( c.malha ); c.malha.geometry.dispose(); c.malha = null; } } if ( c.longe ) v ? c.longe.layers.disable( 0 ) : c.longe.layers.enable( 0 ); }
 
 	}
 
@@ -114,7 +117,15 @@ export class Cidade {
 
 		C.batida.value = ( ritmo.n % 4096 ) + ritmo.fase; C.golpe.value = ritmo.golpe; C.tempo.value = ( C.tempo.value + dt ) % 7200; if ( this.troca ) this.passaHora( dt );
 		if ( this.alvo ) this.jogador.copy( this.alvo ); else if ( camera ) { camera.getWorldPosition( this.jogador ); this.jogador.y = Math.min( this.jogador.y, this.chaoC.piso( this.jogador.x, this.jogador.z ) + 1 ); }
-		C.centro.value.copy( this.jogador ); this.sombra.anda( this.jogador, C.sol.value ); this.niveis( camera ? camera.getWorldPosition( V ) : this.jogador ); for ( const v of this.vivos ) v.atualiza( dt, camera );
+		C.centro.value.copy( this.jogador ); this.espelha( camera ); this.sombra.anda( this.jogador, C.sol.value ); this.niveis( camera ? camera.getWorldPosition( V ) : this.jogador ); for ( const v of this.vivos ) v.atualiza( dt, camera );
+
+	}
+
+	/** o espelho das poças acompanha a ladeira onde o jogador está; de dia ele nem é desenhado */
+	espelha( camera ) {
+
+		const mo = C.molhado.value > .001; if ( mo !== this.estaMolhado ) { this.estaMolhado = mo; for ( const o of this.pisos ) o.material = mo ? this.mat.molhado : this.mat.chao; } if ( ! mo || ! camera ) return;
+		const t = this.refl.target, p = this.jogador, c = this.chaoC, y = c.terreno( p.x, p.z ), e = 6; V.set( ( c.terreno( p.x - e, p.z ) - c.terreno( p.x + e, p.z ) ) / ( 2 * e ), 1, ( c.terreno( p.x, p.z - e ) - c.terreno( p.x, p.z + e ) ) / ( 2 * e ) ).normalize(); t.position.set( p.x, y + .02, p.z ); t.quaternion.setFromUnitVectors( FRENTE, V ); t.updateMatrixWorld(); this.refl.reflector.getVirtualCamera( camera ).layers.mask = 1 << REFLEXO | 1 << CAMADA;
 
 	}
 

@@ -24,7 +24,7 @@ export const danca = ( tipo, fase, pw ) => {
 };
 
 /** abre os dados do ponto; serve para todos os materiais da malha pronta */
-function ponto( solto ) {
+export function ponto( solto ) {
 
 	const A = attribute( 'posao', 'vec4' ), D = attribute( 'dado', 'vec4' ), T = attribute( 'tinta', 'vec4' ), NN = attribute( 'norma', 'vec4' ), Q = attribute( 'dir', 'vec4' ), J = attribute( 'jeito', 'vec4' );
 	const v8 = a => a.xyz.mul( 255 ).sub( 128 ).div( 127 ), esc = modelWorldMatrix.element( 0 ).x, o = modelWorldMatrix.element( 3 ).xyz, I = solto && attribute( 'iPos', 'vec4' ), G = solto && attribute( 'iGiro', 'vec4' ), K = solto && attribute( 'iCor', 'vec4' ), vira = v => solto ? v.add( cross( G.xyz, cross( G.xyz, v ).add( v.mul( G.w ) ) ).mul( 2 ) ) : v;
@@ -61,10 +61,10 @@ export function materialPredio( tx, luzes, solto ) {
 	// o que acende
 	const g = golpeEm( C.batida.add( step( .5, p.alt.w ).mul( .5 ) ) ), g2 = golpeEm( C.batida.mul( .5 ).add( step( .5, p.alt.w ).mul( .5 ) ), 7 ), J = C.janela, sorte = hash( p.alt.w.mul( 97 ).add( 3 ).floor() ), acesa = step( .42, sorte ), quente = mix( vec3( 1, .66, .33 ), vec3( .80, .92, 1 ), step( .82, sorte ) );
 	m.emissiveNode = alb.mul( e( 1 ) ).mul( J.mul( J ).mul( 2.7 ).add( .10 ) ).mul( g.mul( .85 ).add( .62 ) )
-		.add( alb.mul( vec3( 1, .84, .62 ) ).mul( e( 2 ) ).mul( J.mul( 2.1 ).add( .30 ) ).mul( g.mul( .22 ).add( .88 ) ) )
+		.add( alb.mul( vec3( 1, .84, .62 ) ).mul( e( 2 ) ).mul( J.mul( .95 ).add( .30 ) ).mul( g.mul( .22 ).add( .88 ) ) )
 		.add( vec3( 1, .80, .55 ).mul( e( 3 ) ).mul( C.poste.mul( 13 ).add( .5 ) ) )
 		.add( p.tinta.rgb.mul( e( 4 ) ).mul( sinal( p.alt.w ) ).mul( g.mul( 1.5 ).add( 5 ) ) )
-		.add( alb.mul( e( 5 ).add( e( 6 ).mul( 6 ) ) ).mul( g2 ).mul( C.noite.mul( 3 ).add( .7 ) ) )
+		.add( alb.mul( e( 5 ).add( e( 6 ).mul( 1.6 ) ) ).mul( g2 ).mul( C.noite.mul( 3 ).add( .7 ) ) )
 		.add( quente.mul( vidro ).mul( acesa ).mul( J.mul( J ) ).mul( g2.mul( .5 ).add( .7 ) ).mul( smoothstep( 1.3, .1, abs( p.uv.y.mul( 1.4 ).sub( .55 ) ) ) ).mul( .9 ) )
 		.add( postes( N, alb.mul( vidro.oneMinus() ), ao ) );
 	return m;
@@ -84,7 +84,7 @@ export function materialFolha( tx, luzes ) {
 /** vidro de vitrine: quase invisível de frente, espelha o céu de lado */
 export function materialVidro() { const m = new THREE.MeshStandardNodeMaterial( { transparent: true, depthWrite: false, side: THREE.DoubleSide } ); m.colorNode = vec4( vec3( .05, .075, .08 ), .16 ); m.roughnessNode = float( .04 ); m.metalnessNode = float( .1 ); return m; }
 
-export function materialChao( tx, luzes ) {
+export function materialChao( tx, luzes, refl ) {
 
 	const p = ponto(), m = new THREE.MeshStandardNodeMaterial(); m.positionNode = p.posicao; if ( luzes ) m.lightsNode = luzes;
 	const iB = p.tinta.w.add( .5 ).toInt(), uvS = vec2( p.uv.x, p.uv.y.negate() ), c = texture( tx.cor, uvS ).depth( iB ), r = texture( tx.rel, uvS ).depth( iB ), X = positionWorld.xz, q = floor( p.baixo.add( .5 ) ), rua = step( abs( q.sub( 1 ) ), .1 ), mato = step( abs( q.sub( 3 ) ), .1 ), agua = step( abs( q.sub( 4 ) ), .1 );
@@ -95,7 +95,13 @@ export function materialChao( tx, luzes ) {
 	alb = alb.mul( trilho.mul( .17 ).oneMinus() ).mul( remendo.mul( .34 ).oneMinus() ); const po = max( sarjeta.mul( .60 ), smoothstep( .56, .92, ru.r.mul( .6 ).add( r2.a.mul( .4 ) ) ).mul( mix( .40, .16, rua ) ).mul( mato.oneMinus() ) ); alb = mix( alb, TERRA.mul( r2.b.mul( .5 ).add( .75 ) ), po.mul( agua.oneMinus() ) );
 	alb = mix( alb, alb.mul( vec3( 1.45, 1.05, .55 ) ), smoothstep( .45, .8, ru.a ).mul( mato ).mul( .55 ) );
 	const N = p.n.normalize(), par = step( abs( N.y ), .5 ), f = FORCA.element( iB ), nr = r.xy.mul( 2 ).sub( 1 ).mul( f ).mul( agua.oneMinus() ); m.colorNode = alb; m.normalNode = comRelevo( N, p.uv.xy, nr.x, nr.y ).transformDirection( cameraViewMatrix );
-	m.roughnessNode = mix( r.z.mul( trilho.mul( .16 ).oneMinus() ), .06, agua ).clamp( .06, 1 ); m.metalnessNode = float( 0 ); const ao = p.alt.z.mul( r.w ).mul( mix( 1, .8, par ) ); m.aoNode = ao; m.emissiveNode = postes( N, alb, ao );
+	m.roughnessNode = mix( r.z.mul( trilho.mul( .16 ).oneMinus() ), .06, agua ).clamp( .06, 1 ); m.metalnessNode = float( 0 ); const ao = p.alt.z.mul( r.w ).mul( mix( 1, .8, par ) ); m.aoNode = ao; if ( ! refl ) { m.emissiveNode = postes( N, alb, ao ); return m; }
+
+	// noite molhada: poças onde o ruído manda e na sarjeta; o golpe da música faz anel na água
+	const M = C.molhado, liso = par.oneMinus().mul( mato.mul( .8 ).oneMinus() ), poca = smoothstep( .53, .66, ru.a.mul( .55 ).add( r2.r.mul( .45 ) ).add( sarjeta.mul( .16 ) ).sub( r2.b.mul( .06 ) ) ).mul( liso ).toVar(), umido = M.mul( poca.mul( .45 ).add( .55 ) ).mul( mix( .5, 1, liso ) ), cel = X.mul( .42 ), dc = fract( cel ).sub( .5 ), on = fract( C.batida ), rd = dc.length(), anel = sin( rd.sub( on.mul( .55 ) ).mul( 62 ) ).mul( exp( abs( rd.sub( on.mul( .55 ) ) ).mul( - 16 ) ) ).mul( exp( on.mul( - 2.4 ) ) ).mul( step( .55, hash( floor( cel.x ).add( floor( cel.y ).mul( 57 ) ).add( 900 ) ) ) ).mul( poca );
+	const cor = alb.mul( mix( 1, .40, umido ) ), V = cameraPosition.sub( positionWorld ).normalize(), F = V.y.clamp( 0, 1 ).oneMinus().pow( 5 ).mul( .96 ).add( .04 ), nm = nr.mul( mix( 1, .05, poca.mul( M ) ) ).add( dc.div( rd.max( .01 ) ).mul( anel ).mul( .22 ).mul( M ) ); m.colorNode = cor; m.normalNode = comRelevo( N, p.uv.xy, nm.x, nm.y ).transformDirection( cameraViewMatrix ); m.roughnessNode = mix( r.z, mix( .40, .05, poca ), M.mul( liso ) ).clamp( .05, 1 );
+	const uvR = refl.uvNode.add( nm.mul( mix( .030, .010, poca ) ) ).add( dc.mul( anel ).mul( .05 ) ), passo = mix( .017, .0040, poca ), nivel = mix( 3.2, 1.0, poca ); let soma = vec3( 0 ), peso = 0; for ( let i = - 3; i <= 3; i ++ ) { const g = Math.exp( - i * i / 5 ); soma = soma.add( refl.sample( uvR.add( vec2( 0, passo.mul( i ) ) ) ).level( nivel ).rgb.min( 12 ).mul( g ) ); peso += g; }
+	m.emissiveNode = postes( N, cor, ao ).add( soma.div( peso ).mul( F ).mul( mix( .30, 1, poca ) ).mul( M ).mul( liso ) );
 	return m;
 
 }
@@ -129,7 +135,7 @@ function postes( N, alb, ao ) {
 
 			const g = texture( L.mapa, positionWorld.xz.sub( vec2( L.x0, L.z0 ) ).div( vec2( L.n * L.passo, L.m * L.passo ) ) ).level( 0 ), E = float( 0 ).toVar();
 			for ( const k of [ 'x', 'y', 'z', 'w' ] ) { const q = L.lista.element( g[ k ].add( .5 ).toInt() ), v = q.xyz.sub( positionWorld ), d2 = dot( v, v ).max( .5 ), d = d2.sqrt(), j = smoothstep( 26, 9, d ), cone = smoothstep( .05, .55, v.y.div( d ) ); E.addAssign( dot( N, v ).div( d ).add( .12 ).max( 0 ).div( d2 ).mul( j ).mul( cone ).mul( q.w ) ); }
-			s.assign( corPoste.mul( alb ).mul( E ).mul( C.poste ).mul( 62 ).mul( ao ) );
+			s.assign( corPoste.mul( alb ).mul( E ).mul( C.poste ).mul( 88 ).mul( ao ) );
 
 		} ); return s;
 

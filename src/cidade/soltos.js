@@ -16,7 +16,7 @@ class Copias {
 	constructor( geos, mats, n, movel ) {
 
 		const at = k => { const a = new THREE.InstancedBufferAttribute( new Float32Array( n * k ), k ); a.setUsage( THREE.DynamicDrawUsage ); return a; }; this.pos = at( 4 ); this.giro = at( 4 ); this.cor = at( 4 ); this.n = 0; this.max = n;
-		this.malhas = geos.map( ( { g, q }, i ) => { const o = new THREE.InstancedBufferGeometry(); for ( const [ k, a ] of Object.entries( g.attributes ) ) o.setAttribute( k, a ); o.setIndex( g.index ); o.setAttribute( 'iPos', this.pos ); o.setAttribute( 'iGiro', this.giro ); o.setAttribute( 'iCor', this.cor ); o.instanceCount = 0; const m = new THREE.Mesh( o, mats[ i ] ), e = 65535 / q.un; m.position.fromArray( q.o ); m.scale.setScalar( e ); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; m.name = q.c; return m; } ); void movel;
+		this.malhas = geos.map( ( { g, q }, i ) => { const o = new THREE.InstancedBufferGeometry(); for ( const [ k, a ] of Object.entries( g.attributes ) ) o.setAttribute( k, a ); o.setIndex( g.index ); o.setAttribute( 'iPos', this.pos ); o.setAttribute( 'iGiro', this.giro ); o.setAttribute( 'iCor', this.cor ); o.instanceCount = 0; const m = new THREE.Mesh( o, mats[ i ] ), e = 65535 / q.un; m.position.fromArray( q.o ); m.scale.setScalar( e ); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; m.name = q.c; m.layers.enable( 3 ); return m; } ); void movel;
 
 	}
 

@@ -41,32 +41,29 @@ export function pegaFiguras() {
 
 /** 4 tufos de poeira com volume: vermelho = densidade, verde e azul = para onde a superfície olha */
 let tufos = null;
-function pegaTufos() {
+export function pintaTufos() {
 
-	if ( tufos ) return tufos;
-	const L = 128, d = new Uint8Array( L * L * 16 ), h = new Float32Array( L * L );
+	const L = 128, d = new Uint8Array( L * L * 16 ), h = new Float32Array( L * L ), g = Float32Array.from( { length: 1024 }, () => Math.random() * 2 - 1 );
+	const ruido = ( x, y ) => { const X = Math.floor( x ), Y = Math.floor( y ), a = x - X, b = y - Y, u = a * a * ( 3 - 2 * a ), v = b * b * ( 3 - 2 * b ), G = ( i, j ) => g[ ( ( X + i & 31 ) + ( Y + j & 31 ) * 32 ) ]; return ( G( 0, 0 ) * ( 1 - u ) + G( 1, 0 ) * u ) * ( 1 - v ) + ( G( 0, 1 ) * ( 1 - u ) + G( 1, 1 ) * u ) * v; }, fbm = ( x, y ) => ruido( x, y ) * .55 + ruido( x * 2.1 + 7, y * 2.1 + 3 ) * .3 + ruido( x * 4.3 + 1, y * 4.3 + 9 ) * .15;
+	const bola = ( cx, cy, cz, R ) => { for ( let y = Math.max( 0, cy - R | 0 ); y < Math.min( L, cy + R ); y ++ ) for ( let x = Math.max( 0, cx - R | 0 ); x < Math.min( L, cx + R ); x ++ ) { const q = R * R - ( x - cx ) ** 2 - ( y - cy ) ** 2; if ( q > 0 ) { const z = Math.sqrt( q ) + cz; if ( z > h[ y * L + x ] ) h[ y * L + x ] = z; } } };
 	for ( let v = 0; v < 4; v ++ ) {
 
-		h.fill( 0 );
-		for ( let b = 0; b < 46; b ++ ) { // bolas empilhadas, as maiores no meio
-
-			const a = Math.random() * VOLTA, l = Math.sqrt( Math.random() ) * .60, r = ( .15 + Math.random() * .20 ) * ( 1.18 - l ), cx = ( .5 + Math.cos( a ) * l * .5 ) * L, cy = ( .5 + Math.sin( a ) * l * .5 ) * L, R = r * L * .5 * 1.55, cz = ( .55 - l ) * L * .22;
-			for ( let y = Math.max( 1, cy - R | 0 ); y < Math.min( L - 1, cy + R ); y ++ ) for ( let x = Math.max( 1, cx - R | 0 ); x < Math.min( L - 1, cx + R ); x ++ ) { const q = R * R - ( x - cx ) ** 2 - ( y - cy ) ** 2; if ( q > 0 ) { const z = Math.sqrt( q ) + cz; if ( z > h[ y * L + x ] ) h[ y * L + x ] = z; } }
-
-		}
-		const ox = v % 2 * L, oy = ( v >> 1 ) * L, H = ( x, y ) => h[ lim( y, 0, L - 1 ) * L + lim( x, 0, L - 1 ) ];
+		h.fill( 0 ); const G = []; // bolas grandes fora de centro, bolinhas em cima delas, e um empenado para nada ficar redondo
+		for ( let b = 0; b < 9; b ++ ) { const a = b * 2.4 + Math.random(), l = .10 + .23 * Math.sqrt( b / 9 ), r = ( .22 - .10 * b / 9 ) * ( .8 + Math.random() * .4 ), B = [ ( .5 + Math.cos( a ) * l ) * L, ( .5 + Math.sin( a ) * l * .85 ) * L, 0, r * L ]; G.push( B ); bola( ...B ); }
+		for ( let b = 0; b < 120; b ++ ) { const B = G[ b % G.length ], a = Math.random() * VOLTA, l = Math.sqrt( Math.random() ) * 1.02; bola( B[ 0 ] + Math.cos( a ) * l * B[ 3 ], B[ 1 ] + Math.sin( a ) * l * B[ 3 ], Math.sqrt( Math.max( 0, 1 - l * l ) ) * B[ 3 ] * .92, L * ( .025 + Math.random() * .055 ) ); }
+		const s = v * 11, H = ( x, y ) => { const X = x + fbm( x * .055 + s, y * .055 ) * 15, Y = y + fbm( x * .055, y * .055 + s + 5 ) * 15; return h[ lim( Math.round( Y ), 0, L - 1 ) * L + lim( Math.round( X ), 0, L - 1 ) ]; }, w = Float32Array.from( { length: L * L }, ( _, i ) => H( i % L, i / L | 0 ) ), W = ( x, y ) => w[ lim( y, 0, L - 1 ) * L + lim( x, 0, L - 1 ) ], ox = v % 2 * L, oy = ( v >> 1 ) * L;
 		for ( let y = 0; y < L; y ++ ) for ( let x = 0; x < L; x ++ ) {
 
-			const c = H( x, y ), nx = H( x - 2, y ) - H( x + 2, y ), ny = H( x, y - 2 ) - H( x, y + 2 ), n = Math.hypot( nx, ny, 5 ), i = ( ( oy + y ) * L * 2 + ox + x ) * 4, e = lim( 1.12 - Math.hypot( x / L - .5, y / L - .5 ) * 2.3 );
-			let m = 0; for ( let j = - 2; j <= 2; j ++ ) for ( let k = - 2; k <= 2; k ++ ) m += H( x + k * 2, y + j * 2 );
-			d[ i ] = lim( m / 25 / ( L * .26 ) ) ** .8 * Math.min( 1, e * 2.2 ) * 255; d[ i + 1 ] = ( nx / n * .5 + .5 ) * 255; d[ i + 2 ] = ( ny / n * .5 + .5 ) * 255; d[ i + 3 ] = 255;
+			let m = 0, nx = 0, ny = 0; for ( let j = - 2; j <= 2; j ++ ) for ( let k = - 2; k <= 2; k ++ ) { const q = W( x + k, y + j ); m += q; nx -= q * k; ny -= q * j; } const n = Math.hypot( nx, ny, 62 ), i = ( ( oy + y ) * L * 2 + ox + x ) * 4, e = lim( ( .5 - Math.hypot( x / L - .5, y / L - .5 ) ) * 7 ), f = .80 + .45 * fbm( x * .11 + s, y * .11 + 2 );
+			d[ i ] = lim( ( m / 25 / ( L * .24 ) ) ** .85 * f ) * e * 255; d[ i + 1 ] = ( nx / n * .5 + .5 ) * 255; d[ i + 2 ] = ( ny / n * .5 + .5 ) * 255; d[ i + 3 ] = 255;
 
 		}
 
 	}
-	tufos = new THREE.DataTexture( d, L * 2, L * 2 ); tufos.magFilter = tufos.minFilter = THREE.LinearFilter; tufos.minFilter = THREE.LinearMipmapLinearFilter; tufos.generateMipmaps = true; tufos.needsUpdate = true; return tufos;
+	return { d, L };
 
 }
+function pegaTufos() { if ( tufos ) return tufos; const { d, L } = pintaTufos(); tufos = new THREE.DataTexture( d, L * 2, L * 2 ); tufos.magFilter = THREE.LinearFilter; tufos.minFilter = THREE.LinearMipmapLinearFilter; tufos.generateMipmaps = true; tufos.needsUpdate = true; return tufos; }
 
 /** O desenho das que brilham: faísca, bolinha, pixel, fogo, figura e gota */
 function desenhaLuz( { tipo, figura, idade, sem, cor, q } ) {
@@ -109,9 +106,9 @@ function desenhaPo( { tipo, idade, sem, cor, q, giro, luz, perto } ) {
 
 	const c = vec2( sem.mul( 97 ).mod( 2 ).floor(), sem.mul( 53 ).mod( 2 ).floor() ), t = texture( pegaTufos(), q.mul( .25 ).add( .25 ).add( c.mul( .5 ) ) );
 	const n = t.yz.mul( 2 ).sub( 1 ), g = vec2( n.x.mul( giro.x ).sub( n.y.mul( giro.y ) ), n.x.mul( giro.y ).add( n.y.mul( giro.x ) ) ), N = vec3( g.x, g.y.negate(), max( float( 1 ).sub( dot( g, g ) ), .02 ).sqrt() );
-	const sol = dot( N, clima.dirTela ).mul( .55 ).add( .45 ).clamp( 0, 1 ), come = smoothstep( idade.mul( .72 ).sub( .1 ), idade.mul( .72 ).add( .34 ), t.x );
-	const a = come.mul( smoothstep( 1, .45, idade ) ).mul( smoothstep( 0, .06, idade ) ).mul( select( tipo.lessThan( 6.5 ), .52, .66 ) ).mul( perto );
-	return vec4( cor.mul( clima.sol.mul( sol ).mul( .85 ).add( clima.amb.mul( N.y.mul( .25 ).add( .85 ) ) ).add( luz ) ).mul( a ), a );
+	const sol = dot( N, clima.dirTela ).mul( .55 ).add( .45 ).clamp( 0, 1 ), come = smoothstep( idade.mul( .62 ).add( .06 ), idade.mul( .62 ).add( .58 ), t.x );
+	const a = come.mul( smoothstep( 1, .45, idade ) ).mul( smoothstep( 0, .06, idade ) ).mul( select( tipo.lessThan( 6.5 ), .46, .62 ) ).mul( perto );
+	return vec4( cor.mul( clima.sol.mul( sol ).mul( .85 ).add( clima.amb.mul( N.y.mul( .25 ).add( .85 ) ) ).add( luz.mul( .6 ) ) ).mul( a ), a );
 
 }
 

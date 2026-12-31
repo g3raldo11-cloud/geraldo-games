@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { batida, clima, tintas, lim, F, CIMA, volta, sorte } from './comum.js';
 
-const v = new THREE.Vector3(), w = new THREE.Vector3();
+const v = new THREE.Vector3(), w = new THREE.Vector3(), BREU = new THREE.Color( '#141018' ), QUENTE = [ new THREE.Color( '#ff9a3a' ), new THREE.Color( '#ff4a1a' ), new THREE.Color( '#fff0c0' ) ];
 export const NOTA = n => typeof n === 'number' ? lim( Math.round( n ), 0, 2 ) : /perf/i.test( n ?? '' ) ? 2 : /bom|boa/i.test( n ?? '' ) ? 1 : 0;
 
 export class Ato {
@@ -79,6 +79,28 @@ export class Ato {
 		if ( luz ) k.luzes.acende( { pos: p, cor: cor[ 1 ], forca: luz * f, dura: .55, mestra } ); if ( this.perf && carimbo ) k.chao.marca( 'onda', { pos: em.pos, raio: 1.5 * f, dura: .8, cor, forma, forca: .8 } ); k.corpo.baque( em.pers, .7 ); return d;
 
 	}
+	/** Dano em todo mundo num raio, cada um jogado para fora */
+	area( pos, raio, base, { forca = 4, sobe = 3, ...op } = {} ) { const l = this.alvos( pos, raio ); for ( const x of l ) this.acerta( x, base, { luz: 0, treme: 0, congela: 2, tam: .5, som: null, faisca: 12, empurra: this.longe( x, pos, forca, sobe ), ...op } ); return l; }
+	/** Explosão inteira: luz, fogo, fumaça, pedaços e chão queimado. t = 1 é uma bomba de mão */
+	explode( pos, t = 1, { cor = QUENTE, forma = this.rec.forma, pedaco = 'asfalto', som = 'explosao', chao = true, onda = true, fumo = 1, carimbo = .9 } = {} ) {
+
+		const { k } = this, y = this.piso( pos.x, pos.z, pos.y + .3 ), g = t * this.f, p = new THREE.Vector3( pos.x, Math.max( pos.y, y + .25 ), pos.z ), solo = new THREE.Vector3( pos.x, y, pos.z ), perto = chao && p.y - y < 1.6 * t; k.luzes.acende( { pos: p.clone().setY( p.y + .4 ), cor: cor[ 0 ], forca: 1.7 * g, dura: .85, mestra: true, alcance: 14 + 10 * t } ); if ( carimbo ) k.estouros.estoura( { pos: p, tam: carimbo * g, forma, cor, dura: .8 } );
+		k.fogo( p, cor[ 0 ], cor[ 1 ], { n: 26 * t, raio: .30 * t, vel: [ .8 * t, 3.6 * t ], tam: [ .18 * t, .55 * t ], vida: [ .25, .7 ] } ); if ( fumo ) k.fumaca( p, { n: 15 * t * fumo, raio: .35 * t, vel: [ .5, 2.2 * t ], tam: [ .4 * t, 1.1 * t ], vida: [ .9, 2 ] } ); k.faiscas( p, cor[ 0 ], { n: 44 * t, cor2: cor[ 1 ], vel: [ 3, 9 * Math.sqrt( t ) ], raio: .2 * t } );
+		if ( perto ) { k.poeira( solo, { n: 34 * t, raio: .4 * t, vel: [ 2, 5 * Math.sqrt( t ) ], tam: [ .3, .8 * t ], forma: 2, radial: .94 } ); k.cacos.solta( pedaco, { n: 14 * t, pos: solo, raio: .4 * t, vel: [ 2, 6 * Math.sqrt( t ) ], tam: [ .03, .11 * Math.sqrt( t ) ], vida: [ 1.2, 2.2 ] } ); k.chao.marca( 'queimado', { pos: solo, raio: 1.2 * t, dura: 7, entra: .08, sai: 2, forca: .8, cor } ); if ( onda ) k.chao.marca( 'onda', { pos: solo, raio: 2.6 * g, dura: .9, cor, forma } ); }
+		this.mundo.treme?.( .55 * g ); if ( som ) this.som( som, { pos: p, tom: 1.2 - .2 * t } ); this.mundo.cidade?.quebra?.( pos, 1.5 * t, t );
+
+	}
+	/** Palavra em 3D de frente para a câmera. jeito: pula, cai, sobe */
+	palavra( txt, pos, { tam = .3, cor = this.T[ 0 ], cor2 = BREU, luz = .1, dura = 1.4, jeito = 'pula', some = .25 } = {} ) {
+
+		const c = this.mundo.camera, r = c ? Math.atan2( c.position.x - pos.x, c.position.z - pos.z ) : 0, J = { pula: ( o, i, n, t ) => { o.scale.multiplyScalar( Math.max( .01, F.passa( lim( t * 4.5 - i * .14 ) ) ) ); o.position.y = o.v.casa.y + Math.sin( t * 6 + i * .7 ) * .03 * tam + t * .10; }, cai: ( o, i, n, t ) => { const q = lim( t * 4 - i * .10 ), b = 1 - F.entra( q ); o.position.y = o.v.casa.y + b * 2.4 + ( q >= 1 ? Math.abs( Math.sin( ( t * 4 - i * .1 - 1 ) * 4 ) ) * Math.exp( - ( t * 4 - i * .1 - 1 ) * 2.4 ) * .4 * tam : 0 ); o.rotation.z = b * ( i % 2 ? .6 : - .6 ); }, sobe: ( o, i, n, t ) => { o.scale.multiplyScalar( Math.max( .01, F.sai( lim( t * 5 - i * .1 ) ) ) ); o.position.y = o.v.casa.y + F.sai( lim( t / dura ) ) * .5; } };
+		this.ate( Math.max( 0, this.b ) + dura ); return this.k.letras.escreve( txt, { pos, rumo: r, tam, cor, cor2, luz, dura, some, passo: J[ jeito ] } );
+
+	}
+	/** Ponta da arma que está na mão direita: L metros acima do punho, no eixo do cabo */
+	arma( L = .6, saida = new THREE.Vector3() ) { const g = this.quem.pers?.osso?.hand_r?.children.find( o => ! o.isBone ); if ( ! g ) return this.osso( 'hand_r', saida ); g.updateWorldMatrix( true, false ); return saida.set( 0, L, 0 ).applyMatrix4( g.matrixWorld ); }
+	/** Rastro largo entre dois pontos da arma enquanto ela passa */
+	lamina( t, z, L0, L1, cor = this.T[ 0 ], op = {} ) { const f = this.k.fitas.nova( { cor, vida: .24, forca: 1, ...op } ), A = new THREE.Vector3(), B = new THREE.Vector3(); return this.de( t, z, () => this.k.fitas.ponto( f, this.arma( L1, A ), this.arma( L0, B ) ) ); }
 	/** Empurrão para longe de um ponto, com altura */
 	longe( em, de = this.quem.pos, forca = 5, sobe = 1.5 ) { const e = new THREE.Vector3( em.pos.x - de.x, 0, em.pos.z - de.z ); if ( e.lengthSq() < 1e-4 ) e.copy( this.dir ); return e.normalize().multiplyScalar( forca ).setY( sobe ); }
 	/** Rastro de luz atrás de quem saiu voando */
@@ -96,7 +118,7 @@ export class Ato {
 	corte( jeito, { foco = null, dist = 4, batidas = 1, alto, vira: g = 0, sobe = 0 } = {} ) {
 
 		const alvo = foco ?? this.frente( .5, 0, ( this.quem.altura ?? 1.8 ) * .6 ), r = this.rumo + g, L = { lado: [ r + Math.PI / 2 - .35, .95 ], outro: [ r - Math.PI / 2 + .35, .95 ], frente: [ r + .45, 1.15 ], baixo: [ r + .75, .28 ], costas: [ r + Math.PI - .5, 1.9 ], alto: [ r + 2.4, 5 ] }[ jeito ] ?? [ r, 1.2 ];
-		const pos = new THREE.Vector3( alvo.x + Math.sin( L[ 0 ] ) * dist, this.quem.pos.y + ( alto ?? L[ 1 ] ), alvo.z + Math.cos( L[ 0 ] ) * dist ), d = v.copy( pos ).sub( alvo ), l = d.length(), bate = this.mundo.cidade?.raio?.( alvo, d.normalize(), l ); if ( bate ) pos.copy( alvo ).addScaledVector( d, Math.max( .8, bate.dist - .25 ) );
+		const pos = new THREE.Vector3( alvo.x + Math.sin( L[ 0 ] ) * dist, this.piso( alvo.x, alvo.z, alvo.y + .5 ) + ( alto ?? L[ 1 ] ), alvo.z + Math.cos( L[ 0 ] ) * dist ), d = v.copy( pos ).sub( alvo ), l = d.length(), bate = this.mundo.cidade?.raio?.( alvo, d.normalize(), l ); if ( bate ) pos.copy( alvo ).addScaledVector( d, Math.max( .8, bate.dist - .25 ) );
 		this.mundo.corte?.( { pos, olha: alvo.clone().setY( alvo.y + sobe ), batidas: Math.min( batidas, 4 ) } ); return this;
 
 	}

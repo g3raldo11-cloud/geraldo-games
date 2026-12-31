@@ -121,7 +121,7 @@ export class Chao {
 	 */
 	marca( desenho, { pos, raio = 2, dura = 1, entra = .15, sai = .5, giro = 0, forma, cor, forca = 1, brasa = 0, segue = null, alto = .012, curva = F.sai, extra = null } ) {
 
-		let o = null; for ( const x of this.l ) if ( ! x.v.vivo ) { o = x; break; } o ??= this.l.reduce( ( a, b ) => b.v.falta < a.v.falta ? b : a );
+		if ( ! Number.isFinite( pos.x + pos.y + pos.z + raio ) ) { console.warn( `marca sem lugar: ${desenho} ${pos.x} ${pos.y} ${pos.z} ${raio}` ); return { v: {}, position: pos }; } let o = null; for ( const x of this.l ) if ( ! x.v.vivo ) { o = x; break; } o ??= this.l.reduce( ( a, b ) => b.v.falta < a.v.falta ? b : a );
 		const v = o.v = { vivo: true, t: 0, b: 0, s: Math.random(), giro, raio, forca: 0, base: forca, brasa, brasa0: brasa, entra1: 0, entra, sai, dura, falta: dura, pulso: 0, segue, alto, curva, c1: cor[ 0 ], c2: cor[ 1 ], c3: cor[ 2 ], largo: 1, ...extra };
 		o.material = this.mat( desenho, forma ); o.visible = true; this.deita( o, pos ); return o;
 

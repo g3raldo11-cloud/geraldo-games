@@ -6,8 +6,8 @@ import { ritmo } from '../elenco/ritmo.js';
 import { RAIZ, CAMADA } from '../elenco/comum.js';
 import { carregaTexturas, PASSOS } from './texturas.js';
 import { C, Ceu, HORAS, nevoa } from './luz.js';
-import { SombraCidade } from './sombra.js';
-import { materialPredio, materialChao, materialPintura, materialFolha, materialVidro, preparaPostes, ponto } from './material.js';
+import { SombraCidade, PosteDePerto } from './sombra.js';
+import { materialPredio, materialChao, materialPintura, materialFolha, materialVidro, preparaPostes, ponto, POTENCIA, COR_POSTE } from './material.js';
 import { Soltos } from './soltos.js';
 import { fios } from './fios.js';
 import { halos, poeira, materialVaza } from './noite.js';
@@ -43,7 +43,7 @@ export class Cidade {
 		let feito = 0; const total = PASSOS + 5, passo = () => aviso?.( Math.min( 1, ++ feito / total ) ), conta = p => p.then( x => { passo(); return x; } ), h = HORAS[ hora ]; this.ceu = new Ceu();
 		const [ dados, base, sol, tx, tCeu ] = await Promise.all( [ conta( baixa( 'cidade.json', 'json' ) ), conta( baixa( 'base.bin' ) ), conta( baixa( 'solidos.bin' ) ), carregaTexturas( this.q, passo ), conta( this.ceu.baixa( h.ceu ) ), MeshoptDecoder.ready ] );
 		this.dados = dados; this.tx = tx; this.chaoC = new Chao( { relevo: dados.relevo, quadras: dados.quadras, limites: dados.limites, solidos: new Float32Array( sol.buffer ), circulos: dados.circulos } );
-		this.luzes(); preparaPostes( dados.lampadas, dados.limites ); const so = lights( [ this.sol ] ); this.mat = { predio: materialPredio( tx, so ), chao: materialChao( tx, so ), pintura: materialPintura( tx, so ), solto: materialPredio( tx, so, true ), folha: materialFolha( tx, so ), vidro: materialVidro(), vaza: materialVaza( ponto ) };
+		this.luzes(); this.postes = new PosteDePerto( dados.lampadas, this.cena, COR_POSTE, POTENCIA * Math.PI, this.q ); preparaPostes( dados.lampadas, dados.limites, this.postes.no ); const so = lights( [ this.sol ] ); this.mat = { predio: materialPredio( tx, so ), chao: materialChao( tx, so ), pintura: materialPintura( tx, so ), solto: materialPredio( tx, so, true ), folha: materialFolha( tx, so ), vidro: materialVidro(), vaza: materialVaza( ponto ) };
 		const refl = this.refl = reflector( { resolutionScale: this.q >= .9 ? .5 : this.q >= .6 ? .35 : .22, bounces: false, generateMipmaps: true } ); this.cena.add( refl.target ); this.mat.molhado = materialChao( tx, so, refl );
 		this.pedacos( dados, base ); this.quebraveis = new Soltos( this, dados, this.modelos ); this.vivos.push( this.quebraveis ); this.cena.add( fios( dados, this.chaoC ), halos( dados.lampadas ), poeira( Math.round( 700 * this.q ) ) ); this.cena.add( this.ceu.malha ); this.ceu.malha.layers.enable( REFLEXO ); this.cena.fogNode = nevoa(); this.lugaresDe( dados ); this.mapaDe( dados ); this.jogador.copy( this.lugares.inicio.pos );
 		this.hora = hora; this.h = { ...h }; this.ceu.poe( 'A', h, tCeu ); this.ceu.k = 0; this.poeLuz( h ); await this.carregaPerto( this.jogador ); passo();
@@ -117,7 +117,7 @@ export class Cidade {
 
 		C.batida.value = ( ritmo.n % 4096 ) + ritmo.fase; C.golpe.value = ritmo.golpe; C.tempo.value = ( C.tempo.value + dt ) % 7200; if ( this.troca ) this.passaHora( dt );
 		if ( this.alvo ) this.jogador.copy( this.alvo ); else if ( camera ) { camera.getWorldPosition( this.jogador ); this.jogador.y = Math.min( this.jogador.y, this.chaoC.piso( this.jogador.x, this.jogador.z ) + 1 ); }
-		C.centro.value.copy( this.jogador ); this.espelha( camera ); this.sombra.anda( this.jogador, C.sol.value ); this.niveis( camera ? camera.getWorldPosition( V ) : this.jogador ); for ( const v of this.vivos ) v.atualiza( dt, camera );
+		C.centro.value.copy( this.jogador ); this.espelha( camera ); this.sombra.anda( this.jogador, C.sol.value ); this.postes.atualiza( dt, this.jogador, C.poste.value ); this.niveis( camera ? camera.getWorldPosition( V ) : this.jogador ); for ( const v of this.vivos ) v.atualiza( dt, camera );
 
 	}
 
@@ -134,6 +134,6 @@ export class Cidade {
 	raio( origem, dir, dist ) { return this.chaoC.raio( origem, dir, dist ); }
 	quebra( pos, raio, forca = 1 ) { return this.quebraveis ? this.quebraveis.quebra( pos, raio, forca ) : 0; }
 
-	descarta() { this.morta = true; for ( const v of this.vivos ) v.descarta?.(); this.sombra.dispose(); this.cena.traverse( o => { o.geometry?.dispose(); if ( o.material ) for ( const m of [ o.material ].flat() ) m.dispose(); } ); for ( const t of [ this.tx.cor, this.tx.rel, this.tx.art, this.tx.ruido, this.tx.folha, ...Object.values( this.ceu.ceus ) ] ) t.dispose(); this.rtAmb.dispose(); this.pmrem.dispose(); this.cena.clear(); }
+	descarta() { this.morta = true; for ( const v of this.vivos ) v.descarta?.(); this.sombra.dispose(); this.postes.descarta(); this.cena.traverse( o => { o.geometry?.dispose(); if ( o.material ) for ( const m of [ o.material ].flat() ) m.dispose(); } ); for ( const t of [ this.tx.cor, this.tx.rel, this.tx.art, this.tx.ruido, this.tx.folha, ...Object.values( this.ceu.ceus ) ] ) t.dispose(); this.rtAmb.dispose(); this.pmrem.dispose(); this.cena.clear(); }
 
 }

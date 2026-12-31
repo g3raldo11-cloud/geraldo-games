@@ -2,10 +2,33 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, float, vec2, uniform, shadow, texture, positionWorld, max, min, mix, smoothstep, abs, select } from 'three/tsl';
 import { CAMADA } from '../elenco/comum.js';
+import { C } from './luz.js';
 
 const filtro = n => Fn( ( { depthTexture, shadowCoord, shadow } ) => { const r = shadow.radius / shadow.mapSize.x; let s = float( 0 ); for ( let i = 0; i < n; i ++ ) { const d = Math.sqrt( ( i + .5 ) / n ) * r, t = i * 2.399963; s = s.add( texture( depthTexture, shadowCoord.xy.add( vec2( Math.cos( t ) * d, Math.sin( t ) * d ) ) ).compare( shadowCoord.z ) ); } return s.div( n ); } );
 class Luzinha extends THREE.Object3D { constructor() { super(); this.target = new THREE.Object3D(); this.castShadow = true; } }
 const M = new THREE.Matrix4(), O = new THREE.Vector3(), CIMA = new THREE.Vector3( 0, 1, 0 ), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), P = new THREE.Vector3();
+
+/** à noite, o poste mais perto do jogador é uma luz de verdade: faz sombra na rua e em quem passa por baixo */
+export class PosteDePerto {
+
+	constructor( lampadas, cena, cor, forca, qualidade ) {
+
+		this.lampadas = lampadas; const luz = () => { const p = new THREE.PointLight( new THREE.Color( ...cor ), 0, 27, 2 ); p.layers.enableAll(); cena.add( p ); return p; }; this.a = luz(); this.b = luz(); this.forca = forca; this.qual = - 1; this.k = 0; this.a.name = 'poste com sombra'; this.b.name = 'poste vizinho';
+		const L = this.luz = new Luzinha(), s = L.shadow = new THREE.LightShadow( new THREE.PerspectiveCamera( 132, 1, .45, 30 ) ), n = qualidade >= .9 ? 2048 : qualidade >= .6 ? 1024 : 512; s.camera.up.set( 0, 0, 1 ); s.camera.layers.mask = 1 | 1 << CAMADA; s.mapSize.set( n, n ); s.radius = 2.6; s.bias = - .0012; s.normalBias = .03; s.filterNode = filtro( qualidade >= .6 ? 9 : 5 ); s.autoUpdate = false; s.needsUpdate = true; s.intensity = 0; cena.add( L, L.target ); this.no = shadow( L, s ); this.a.castShadow = true; this.a.shadow.shadowNode = this.no;
+
+	}
+
+	atualiza( dt, p, ligado ) {
+
+		const l = this.lampadas; if ( ligado < .02 ) { this.a.intensity = this.b.intensity = 0; this.a.visible = this.b.visible = false; this.qual = - 1; return; } let i = - 1, j = - 1, di = 1e9, dj = 1e9; for ( let k = 0; k < l.length; k ++ ) { const d = ( l[ k ][ 0 ] - p.x ) ** 2 + ( l[ k ][ 2 ] - p.z ) ** 2; if ( d < di ) { j = i; dj = di; i = k; di = d; } else if ( d < dj ) { j = k; dj = d; } }
+		const troca = this.qual !== i && this.qual !== - 1; this.k = Math.max( 0, Math.min( 1, this.k + ( troca ? - dt : dt ) * 5 ) ); if ( this.qual === - 1 || troca && this.k === 0 ) { this.qual = i; const q = l[ i ]; this.luz.position.set( ...q ); this.luz.target.position.set( q[ 0 ], q[ 1 ] - 5, q[ 2 ] ); this.luz.updateMatrixWorld(); this.luz.target.updateMatrixWorld(); C.lampada.value.set( ...q ); }
+		const outro = this.qual === i ? j : i; this.a.position.set( ...l[ this.qual ] ); this.b.position.set( ...l[ outro ] ); this.a.visible = this.b.visible = true; this.a.intensity = this.b.intensity = this.forca * ligado; this.luz.shadow.intensity = this.k; this.luz.shadow.needsUpdate = true;
+
+	}
+
+	descarta() { this.no.dispose(); for ( const o of [ this.a, this.b, this.luz, this.luz.target ] ) o.removeFromParent(); }
+
+}
 
 export class SombraCidade extends THREE.ShadowBaseNode {
 
@@ -26,7 +49,7 @@ export class SombraCidade extends THREE.ShadowBaseNode {
 		const virou = this.dir.distanceToSquared( dir ) > 1e-7; this.dir.copy( dir ); M.lookAt( dir, O, CIMA ); M.extractBasis( X, Y, Z ); this.eixoX.value.copy( X ); this.eixoY.value.copy( Y ); this.quadro = ( this.quadro || 0 ) + 1;
 		for ( const n of this.niveis ) {
 
-			const largo = n.cada === 0; if ( largo && ! virou && ! forca && n.pos.distanceTo( centro ) < 22 ) continue; const t = n.raio * 2 / n.lado, x = Math.round( centro.dot( X ) / t ) * t, y = Math.round( centro.dot( Y ) / t ) * t, z = centro.dot( Z ); n.pos.copy( centro );
+			const largo = n.cada === 0; if ( ! largo && C.noite.value > .5 ) continue; if ( largo && ! virou && ! forca && n.pos.distanceTo( centro ) < 22 ) continue; const t = n.raio * 2 / n.lado, x = Math.round( centro.dot( X ) / t ) * t, y = Math.round( centro.dot( Y ) / t ) * t, z = centro.dot( Z ); n.pos.copy( centro );
 			P.copy( X ).multiplyScalar( x ).addScaledVector( Y, y ).addScaledVector( Z, z ); n.meio.value.copy( P ); n.luz.target.position.copy( P ); n.luz.position.copy( P ).addScaledVector( Z, n.longe * .55 ); n.luz.updateMatrixWorld(); n.luz.target.updateMatrixWorld(); n.luz.shadow.needsUpdate = true;
 
 		}
@@ -40,9 +63,9 @@ export class SombraCidade extends THREE.ShadowBaseNode {
 		return Fn( b => {
 
 			this.setupShadowPosition( b ); const N = this.niveis, s = float( 1 ).toVar(), fora = n => { const d = positionWorld.sub( n.meio ); return max( abs( d.dot( this.eixoX ) ), abs( d.dot( this.eixoY ) ) ).div( n.raio ); }, a = N[ N.length - 2 ], c = N[ N.length - 1 ], fa = fora( a ).toVar(), fc = fora( c ).toVar();
-			If( fc.lessThan( 1 ).and( fa.greaterThan( .86 ) ), () => { s.assign( mix( c.no, 1, smoothstep( .9, 1, fc ) ) ); } );
-			If( fa.lessThan( 1 ), () => { s.assign( mix( a.no, s, smoothstep( .88, .99, fa ) ) ); } );
-			if ( N.length > 2 ) If( fora( N[ 0 ] ).lessThan( .98 ), () => { s.assign( min( s, N[ 0 ].no ) ); } );
+			If( fc.lessThan( 1 ).and( fa.greaterThan( .86 ).or( C.noite.greaterThan( .5 ) ) ), () => { s.assign( mix( c.no, 1, smoothstep( .9, 1, fc ) ) ); } );
+			If( fa.lessThan( 1 ).and( C.noite.lessThan( .5 ) ), () => { s.assign( mix( a.no, s, smoothstep( .88, .99, fa ) ) ); } );
+			if ( N.length > 2 ) If( fora( N[ 0 ] ).lessThan( .98 ).and( C.noite.lessThan( .5 ) ), () => { s.assign( min( s, N[ 0 ].no ) ); } );
 			return s;
 
 		} )();

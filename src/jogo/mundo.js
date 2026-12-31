@@ -23,8 +23,33 @@ export class Mundo {
 	adia( n ) { for ( const h of this.haters ) h.adia?.( n ); for ( const g of this.golpesVindo ) { g.bate += n; g.op.adia?.( n ); } for ( const t of this.tiros ) if ( t.de?.lado === 'hater' && t.chega ) { t.chega += n; t.saiu += n; } }
 	parado( l ) { return this.paradoAte > this.bat && ! this.exceto?.has( l ) || l.tem( 'travado' ); }
 
-	/** ponto livre a uns tantos metros do jogador, de preferência na frente da câmera */
-	ponto( raio = 7, saida = new THREE.Vector3() ) { const J = this.jogador; for ( let t = 0; t < 14; t ++ ) { const a = this.camera3.giro + ( Math.random() - .5 ) * ( 1.6 + t * .35 ), r = raio * ( .85 + Math.random() * .4 ) * ( 1 - t * .03 ); saida.set( J.pos.x + Math.sin( a ) * r, J.pos.y, J.pos.z + Math.cos( a ) * r ); v.copy( saida ); if ( ! this.cidade.empurra( v, .5, 1.8 ) ) break; saida.copy( v ); if ( Math.hypot( v.x - J.pos.x, v.z - J.pos.z ) > Math.min( 3.4, raio * .7 ) ) break; } saida.y = this.cidade.chao( saida.x, saida.z, J.pos.y + 1.5 ); return saida; }
+	/** ponto livre a uns tantos metros do jogador, de preferência na frente da câmera e sem parede no meio */
+	ponto( raio = 7, saida = new THREE.Vector3() ) {
+
+		const J = this.jogador, C = this.cidade; w.set( J.pos.x, J.pos.y + 1, J.pos.z ); for ( let t = 0; t < 16; t ++ ) {
+
+			const a = this.camera3.giro + ( Math.random() - .5 ) * ( 1.6 + t * .32 ), r = raio * ( .85 + Math.random() * .4 ) * ( 1 - t * .035 ); v.set( Math.sin( a ), 0, Math.cos( a ) ); const h = C.raio( w, v, r + .6 ), q = h ? Math.max( 0, h.dist - .8 ) : r; saida.set( J.pos.x + v.x * q, J.pos.y, J.pos.z + v.z * q );
+			if ( q > Math.min( 3.2, raio * .7 ) ) { v.copy( saida ); if ( ! C.empurra( v, .5, 1.8 ) && Math.abs( C.chao( saida.x, saida.z, J.pos.y + 1.5 ) - J.pos.y ) < 1.4 ) break; }
+
+		}
+		saida.y = C.chao( saida.x, saida.z, J.pos.y + 1.5 ); return saida;
+
+	}
+	/** onde uma missão acontece: o ponto mais aberto perto do lugar, olhando para ele. Devolve { pos, rumo } */
+	casa( id ) {
+
+		const C = this.cidade, L = C.lugares[ id ] ?? C.lugares.inicio, feitas = this.casas ??= new Map(); if ( feitas.has( L ) ) return feitas.get( L ); const R = L.raio ?? 6, mx = L.pos.x + Math.sin( L.rumo ) * R, mz = L.pos.z + Math.cos( L.rumo ) * R, o = new THREE.Vector3(), d = new THREE.Vector3(); let m = { pos: L.pos.clone(), rumo: L.rumo }, n = - 1;
+		for ( let r = 0; r <= 24; r += 4 ) for ( let k = 0; k < ( r ? 14 : 1 ); k ++ ) {
+
+			const a = k / 14 * Math.PI * 2, x = L.pos.x + Math.sin( a ) * r, z = L.pos.z + Math.cos( a ) * r, y = C.chao( x, z, L.pos.y + 2 ); if ( Math.abs( y - L.pos.y ) > 2.2 ) continue; v.set( x, y, z ); if ( C.empurra( v, .5, 1.8 ) ) continue; let s = 0, menor = 16; o.set( x, y + 1, z ); for ( let i = 0; i < 16; i ++ ) { d.set( Math.sin( i * Math.PI / 8 ), 0, Math.cos( i * Math.PI / 8 ) ); const q = C.raio( o, d, 16 )?.dist ?? 16; s += q; menor = Math.min( menor, q ); }
+			const q = s / 16 + menor * .5 - r * .12; if ( q > n ) { n = q; m = { pos: new THREE.Vector3( x, y, z ), rumo: r ? Math.atan2( mx - x, mz - z ) : L.rumo }; }
+
+		}
+		feitas.set( L, m ); return m;
+
+	}
+	/** leva o jogador, os parceiros e a câmera para um lugar */
+	vai( { pos, rumo } ) { const J = this.jogador; J.pos.copy( pos ); J.rumo = rumo; J.vel.set( 0, 0, 0 ); J.empurrao.set( 0, 0, 0 ); J.voo = 0; J.noAr = false; J.trava = J.alvo = null; this.camera3.vai( pos, rumo, J.altura ); this.cidade.segue( pos ); this.cidade.carregaPerto?.( pos ); for ( const p of this.parceiros ) { p.lugar( v ); p.presa = null; p.pos.copy( v ); p.rumo = rumo; p.vel.set( 0, 0, 0 ); } }
 	/** recado de luta: 'golpe', 'pancada', 'defesaPerfeita', 'esquivaPerfeita', 'poder', 'especial', 'batata'. Missão, figurinhas e inimigos escutam */
 	ligado( nome, d ) { this.roteiro?.sinal?.( nome, d ); for ( const f of this.escutas ) f( nome, d ); }
 	/** escuta( ( nome, dados ) => … ) devolve função que cancela */
@@ -59,12 +84,12 @@ export class Mundo {
 
 		if ( ! em?.vivo || em.tem( 'invencivel' ) ) return 0; let d; const viewer = de && de.lado !== 'hater';
 		if ( viewer ) { d = danoGolpe( base, de.status, { arma: de.arma, ritmo: nota ?? 'fora', nota: this.nota, fraco } ) * de.mult * ( this.bonus?.( de, em, tipo, nota ) ?? 1 ); }
-		else d = base; if ( de?.tem?.( 'mogado' ) ) d *= EFEITOS.mogado.causa; if ( em.tem( 'raiva' ) ) d *= EFEITOS.raiva.recebe; if ( em.lado !== 'hater' ) d *= recebe( em.status );
+		else d = base; if ( de?.tem?.( 'mogado' ) ) d *= EFEITOS.mogado.causa; for ( const k of em.efeitos.keys() ) d *= EFEITOS[ k ]?.recebe ?? 1; if ( em.lado !== 'hater' ) d *= recebe( em.status );
 		if ( de && em.tem( 'medo' ) && Math.abs( volta( em.rumoPara( de.pos ) - em.rumo ) ) > 1.6 ) d *= EFEITOS.medo.costas;
 		d = Math.max( 1, Math.round( d ) ); const tirou = em.leva( d, { tipo, empurra, de, nota } ) ?? d; if ( viewer && tirou > 0 ) { this.hud?.numero( em, Math.round( tirou ), tipo === 'leve' ? nota : 'forte' ); if ( em.lado === 'hater' ) em.marcado = this.bat + 8; } return tirou;
 
 	}
-	efeito( em, nome, batidas, dados = {} ) { if ( ! em?.vivo ) return; const b = batidas ?? EFEITOS[ nome ]?.batidas ?? 4; if ( em.chefe && [ 'travado', 'medo' ].includes( nome ) ) { nome = 'lento'; } em.efeitos.set( nome, { ate: this.bat + b, dura: b, ...dados } ); if ( em === this.jogador ) this.hud?.efeitos(); if ( nome === 'travado' && em.adia ) em.adia( Math.ceil( b ) ); }
+	efeito( em, nome, batidas, dados = {} ) { if ( ! em?.vivo ) return; const b = batidas ?? EFEITOS[ nome ]?.batidas ?? 4; if ( em.chefe && [ 'travado', 'medo' ].includes( nome ) ) { nome = 'lento'; } em.efeitos.set( nome, { ate: this.bat + b, dura: b, ...dados } ); if ( em === this.jogador ) this.hud?.efeitos(); if ( ( nome === 'travado' || nome === 'arrastado' ) && em.adia ) em.adia( Math.ceil( b ) ); if ( nome === 'caido' ) em.derruba?.( b ); if ( nome === 'sem_defesa' && em.escudo ) em.escudo = 0; }
 	cura( em, q ) { if ( ! em?.vivo ) return; em.cura( q ); if ( em === this.jogador ) this.hud?.vida(); this.hud?.numero( em, '+' + Math.round( q ), 'cura' ); em.osso( 'spine_02', w ); for ( let i = 0; i < 10; i ++ ) this.fx.faisca( w.x + ( Math.random() - .5 ) * .7, w.y + ( Math.random() - .7 ) * .8, w.z + ( Math.random() - .5 ) * .7, 0, 1 + Math.random(), 0, .7, [ .3, 1.3, .4 ], .05, 1, - 1, 1 ); }
 	hype( em, q ) { if ( em !== this.jogador ) { em.hype = lim( ( em.hype ?? 0 ) + q, 0, 100 ); return; } const antes = em.hype; em.hype = lim( em.hype + q, 0, 100 ); if ( antes < 100 && em.hype >= 100 ) { this.som( 'hype', { volume: .9 } ); this.hud?.hypeCheio(); } this.hud?.hype(); }
 	esquenta( q ) { this.calor = lim( this.calor + q, 0, 100 ); let n = 0; for ( let i = 0; i < NOTAS.length; i ++ ) if ( this.calor >= NOTAS[ i ].calor - ( i <= this.nota ? 5 : 0 ) ) n = i; if ( n !== this.nota ) { const subiu = n > this.nota; this.nota = n; this.musica.poeNivel( n ); this.hud?.nota( n, subiu ); this.som( subiu ? 'sobe' : 'desce', { volume: subiu ? .7 : .4 } ); this.melhorNota = Math.max( this.melhorNota ?? 0, n ); } }
@@ -75,7 +100,7 @@ export class Mundo {
 	treme( f ) { this.camera3.treme( f ); }
 	dor( f ) { this.valor.dor = Math.max( this.valor.dor, f ); }
 	pulso( f ) { this.valor.pulso = Math.max( this.valor.pulso, f ); }
-	som( nome, { pos, tom = 0, volume = 1, bat = null, sala } = {} ) { let lado = 0; if ( pos ) { const c = this.camera3, a = Math.atan2( pos.x - this.camera.position.x, pos.z - this.camera.position.z ), d = Math.hypot( pos.x - this.camera.position.x, pos.z - this.camera.position.z ); lado = - Math.sin( volta( a - c.giro ) ) * .6 * Math.min( 1, d / 6 ); volume *= Math.min( 1, 8 / Math.max( 6, d ) ); } this.sons.toca( nome, { tom, volume, bat, lado, sala: sala ?? ( nome === 'pancada' || nome === 'pesado' ) } ); }
+	som( nome, { pos, tom = 0, volume = 1, bat = null, sala, razao } = {} ) { let lado = 0; if ( pos ) { const c = this.camera3, a = Math.atan2( pos.x - this.camera.position.x, pos.z - this.camera.position.z ), d = Math.hypot( pos.x - this.camera.position.x, pos.z - this.camera.position.z ); lado = - Math.sin( volta( a - c.giro ) ) * .6 * Math.min( 1, d / 6 ); volume *= Math.min( 1, 8 / Math.max( 6, d ) ); } this.sons.toca( nome, { tom, volume, bat, lado, razao, sala: sala ?? ( nome === 'pancada' || nome === 'pesado' ) } ); }
 	emBatidas( n, fn ) { const e = { b: this.bat + n, fn }; this.fila.push( e ); return () => { e.fn = null; }; }
 	fala( t, quem ) { this.hud?.legenda( t, quem ); }
 	anima( q, nome, bate ) { q.luta?.toca( golpes.tem( q.pers, nome ) ? nome : 'poder', { ini: this.bat, bate, mistura: .08 } ); }

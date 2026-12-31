@@ -10,6 +10,7 @@ export class CameraAcao {
 	/** Corte de cinema: { pos, olha, batidas }. olha pode ser um Vector3 que se mexe */
 	corte( c, bat ) { this.cena = { pos: c.pos.clone(), olha: c.olha, ate: bat + Math.min( 4, c.batidas ?? 2 ), fov: c.fov ?? 38, segue: c.segue }; }
 	atras( rumo ) { this.giro = rumo; this.sobe = .20; }
+	vai( pos, rumo, altura = 1.8 ) { this.atras( rumo ); this.foco.copy( pos ); this.foco.y += altura * .74; this.distReal = this.dist; this.cena = null; }
 
 	/** j: jogador; olha: movimento pedido na câmera; trava: lutador em mira; briga: { n, x, z } centro dos inimigos perto */
 	atualiza( dt, bat, j, olha, trava, briga, golpe ) {

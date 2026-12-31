@@ -63,10 +63,12 @@ export class Hud {
 		E.julgou.textContent = texto ?? ( q === 'perfeito' ? 'PERFEITO' : q === 'bom' ? 'BOM' : ms < 0 ? 'CEDO' : 'TARDE' ); E.julgou.className = 'julgou ' + q; E.julgou.getAnimations().forEach( a => a.cancel() ); E.julgou.animate( [ { scale: 1.35, opacity: 1 }, { scale: 1, opacity: 1, offset: .18 }, { scale: 1, opacity: 1, offset: .7 }, { scale: 1, opacity: 0 } ], { duration: texto ? 1100 : 620, fill: 'forwards' } );
 
 	}
+	/** a live caiu: a tela some por n batidas, só a régua fica */
+	apagao( n ) { this.apagadoAte = n ? this.m.bat + n : 0; this.raiz.classList.toggle( 'apagado', n > 0 ); }
 	dica( t ) { this.julgou( 'fora', 0, t ); }
 	batida( n ) {
 
-		const M = this.m; this.recargas(); this.amigosBate(); this.chat.batida(); this.genteAlvo += ( 3 + M.nota * 14 ) * ( M.briga.n ? 1 : .3 ) - ( M.nota === 0 ? 1 : 0 ); if ( M.nota > 2 && Math.random() < .06 ) this.chat.manda( [ '+LENDA DEMAIS', '+CLIPA ISSO', '+que combo é esse', '-tá, essa foi boa' ][ Math.random() * 4 | 0 ] );
+		const M = this.m; if ( this.apagadoAte && M.bat > this.apagadoAte ) this.apagao( 0 ); this.recargas(); this.amigosBate(); this.chat.batida(); this.genteAlvo += ( 3 + M.nota * 14 ) * ( M.briga.n ? 1 : .3 ) - ( M.nota === 0 ? 1 : 0 ); if ( M.nota > 2 && Math.random() < .06 ) this.chat.manda( [ '+LENDA DEMAIS', '+CLIPA ISSO', '+que combo é esse', '-tá, essa foi boa' ][ Math.random() * 4 | 0 ] );
 		const luta = M.briga.n > 0 || M.bat - M.jogador.ultimoAcerto < 6 || M.jogador.vida < M.jogador.vidaMax; if ( luta !== this.luta ) { this.luta = luta; this.raiz.classList.toggle( 'calmo', ! luta ); } this.raiz.style.setProperty( '--n', n % 4 );
 
 	}

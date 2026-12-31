@@ -22,7 +22,8 @@ export class Lutador {
 
 		if ( dt <= 0 ) return; const p = this.pos, c = this.mundo.cidade, e = this.empurrao; p.x += ( this.vel.x + e.x ) * dt; p.z += ( this.vel.z + e.z ) * dt; const f = Math.exp( - ( this.noAr ? 1.6 : 7 ) * dt ); e.x *= f; e.z *= f;
 		this.bateu = c.empurra( p, this.raio, this.altura ); const y = c.chao( p.x, p.z, p.y + .5 ); this.solo = y;
-		if ( this.noAr || p.y > y + .35 ) { this.noAr = true; this.vel.y -= gravidade * dt; p.y += this.vel.y * dt; if ( p.y <= y && this.vel.y <= 0 ) { p.y = y; this.quedaV = this.vel.y; this.vel.y = 0; this.noAr = false; this.pousou = true; } } else { p.y += ( y - p.y ) * ( 1 - Math.exp( - 22 * dt ) ); this.vel.y = 0; }
+		if ( this.voo > 0 ) { this.noAr = false; this.vel.y = 0; } // voando: quem cuida da altura é o poder
+		else if ( this.noAr || p.y > y + .35 ) { this.noAr = true; this.vel.y -= gravidade * dt; p.y += this.vel.y * dt; if ( p.y <= y && this.vel.y <= 0 ) { p.y = y; this.quedaV = this.vel.y; this.vel.y = 0; this.noAr = false; this.pousou = true; } } else { p.y += ( y - p.y ) * ( 1 - Math.exp( - 22 * dt ) ); this.vel.y = 0; }
 		this.alturaAr = Math.max( 0, p.y - y );
 
 	}

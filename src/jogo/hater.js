@@ -72,6 +72,9 @@ export class Hater extends Lutador {
 
 	}
 
+	/** fica no chão por n batidas */
+	derruba( n ) { if ( ! this.vivo || this.chefe ) return; this.atk?.g?.cancela(); this.atk = null; this.bon.aviso = 0; this.caidoAte = this.mundo.bat + n; if ( this.estado !== 'voa' ) { this.muda( 'voa' ); this.bon.toca( 'voa', { mistura: .06 } ); } }
+
 	cai( empurra, tipo, de ) {
 
 		const M = this.mundo; this.vivo = false; this.atk = null; this.bon.aviso = 0; this.vida = 0; if ( empurra ) this.empurrao.set( empurra.x * .8, 0, empurra.z * .8 ); this.muda( 'banido' ); if ( this.copiaDe ) { this.bon.toca( 'dano1', { mistura: .03 } ); this.rapidoFim = true; } else { if ( tipo !== 'leve' ) { this.noAr = true; this.vel.y = Math.max( 2.6, ( empurra?.y ?? 2 ) * .8 ); } this.bon.toca( 'voa', { mistura: .05 } ); if ( de ) this.rumo = this.rumoPara( de.pos ); }
@@ -101,7 +104,7 @@ export class Hater extends Lutador {
 
 		} else if ( this.estado === 'ataca' ) { const r = this.golpe( dt, bat, alvo ); vx = r.x; vz = r.z; acel = r.a; olha = this.atk?.travou ? null : alvo.pos; }
 		else if ( this.estado === 'dano' ) { if ( T > .42 ) { this.muda( 'cerca' ); } }
-		else if ( this.estado === 'voa' ) { if ( T > .85 && ! this.noAr ) { this.muda( 'levanta' ); B.toca( 'levantar', { mistura: .10, vel: 1.25 } ); } }
+		else if ( this.estado === 'voa' ) { if ( T > .85 && ! this.noAr && bat > ( this.caidoAte ?? 0 ) ) { this.muda( 'levanta' ); B.toca( 'levantar', { mistura: .10, vel: 1.25 } ); } }
 		else if ( this.estado === 'levanta' ) { if ( T > .85 ) this.muda( 'cerca' ); }
 		else if ( this.estado === 'banido' ) { const dur = this.rapidoFim ? .3 : 1.05; B.fim = lim( ( T - ( this.rapidoFim ? 0 : .28 ) ) / dur, 0, 1 ); B.falha = 1 + T * 5; if ( ! this.estourou && T > ( this.rapidoFim ? .02 : .42 ) ) { this.estourou = true; this.osso( 'pelvis', w ); w.y = Math.max( .05, w.y - .5 ); if ( ! this.rapidoFim ) { M.fx.pixels( w, this.altura * .8, this.cor ); M.som( 'banido', { pos: this.pos } ); M.hud?.carimbo( w.setY( w.y + 1.0 ) ); } else M.fx.pixels( w, this.altura * .8, this.cor, 16 ); } if ( B.fim >= 1 ) { this.sumiu = true; } }
 		if ( olha ) this.vira( this.rumoPara( olha ), 8, dt ); const k = 1 - Math.exp( - acel * dt ); this.vel.x += ( vx - this.vel.x ) * k; this.vel.z += ( vz - this.vel.z ) * k; this.corpo( dt ); this.T.passo?.( this, dt, bat ); this.chefe?.passo?.( this, dt, bat );

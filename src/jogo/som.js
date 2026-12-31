@@ -41,11 +41,11 @@ export class Som {
 	aquece() { for ( const n in RECEITA ) this.faz( n ); }
 
 	/** tom em graus da escala da música; bat: batida em que deve soar; lado: de -1 a 1 */
-	toca( nome, { tom = 0, volume = 1, bat = null, lado = 0, sala = false } = {} ) {
+	toca( nome, { tom = 0, volume = 1, bat = null, lado = 0, sala = false, razao = 1 } = {} ) {
 
-		const c = this.m.ctx, b = this.faz( nome ); if ( ! b || c.state !== 'running' ) return; const agora = c.currentTime, em = bat === null ? agora : Math.max( agora, this.m.quando( bat ) );
+		const c = this.m.ctx, b = this.faz( nome ); tom = Math.round( tom ) || 0; if ( ! b || c.state !== 'running' ) return; const agora = c.currentTime, em = bat === null ? agora : Math.max( agora, this.m.quando( bat ) );
 		if ( bat === null && this.vezes[ nome ] > agora - .025 ) return; this.vezes[ nome ] = agora; // vinte iguais no mesmo instante viram um só
-		const f = c.createBufferSource(), g = c.createGain(); f.buffer = b; f.playbackRate.value = Math.pow( 2, ( ESCALA[ ( ( tom % 7 ) + 7 ) % 7 ] + 12 * Math.floor( tom / 7 ) ) / 12 ); g.gain.value = volume * RECEITA[ nome ][ 1 ]; f.connect( g );
+		const f = c.createBufferSource(), g = c.createGain(); f.buffer = b; f.playbackRate.value = Math.pow( 2, ( ESCALA[ ( ( tom % 7 ) + 7 ) % 7 ] + 12 * Math.floor( tom / 7 ) ) / 12 ) * ( razao > 0 ? razao : 1 ); g.gain.value = volume * RECEITA[ nome ][ 1 ]; f.connect( g );
 		let s = g; if ( lado && c.createStereoPanner ) { s = c.createStereoPanner(); s.pan.value = Math.max( - 1, Math.min( 1, lado ) ); g.connect( s ); } s.connect( this.m.gEfeitos ); if ( sala ) s.connect( this.m.sala ); f.start( em ); return f;
 
 	}

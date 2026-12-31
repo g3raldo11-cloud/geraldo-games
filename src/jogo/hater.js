@@ -63,7 +63,8 @@ export class Hater extends Lutador {
 		this.vida -= d; this.bon.clarao = 1; if ( this.copiaDe ) { this.vida = 0; }
 		if ( this.vida <= 0 ) { this.cai( empurra, tipo, de ); return d; }
 		if ( this.chefe && ! this.chefe.sente( forte, tipo ) ) { this.chefe.levou?.( d, tipo ); return d; }
-		const era = this.estado; if ( ! ( era === 'ataca' && ! forte && this.atk && this.atk.bate - M.bat < .35 && this.golpeN % 2 ) ) { this.atk?.g?.cancela(); this.atk = null; this.bon.aviso = 0; }
+		const era = this.estado, A = this.atk; if ( era === 'ataca' && ! forte && A && ! A.bateu && ( M.turno.firme || A.avisou && A.bate - M.bat < .35 && this.golpeN % 2 ) ) return d; // já está batendo: aguenta e termina o golpe
+		A?.g?.cancela(); this.atk = null; this.bon.aviso = 0;
 		if ( empurra ) this.empurrao.set( empurra.x, 0, empurra.z );
 		if ( forte && empurra?.y > 0 && ! this.chefe ) { this.noAr = true; this.vel.y = empurra.y; this.muda( 'voa' ); this.bon.toca( 'voa', { mistura: .05 } ); if ( de ) this.rumo = this.rumoPara( de.pos ); }
 		else { if ( era !== 'voa' ) { this.muda( 'dano' ); this.bon.toca( ( this.golpeN ++ ) % 2 ? 'dano1' : 'dano2', { mistura: .04 } ); if ( de ) this.vira( this.rumoPara( de.pos ), 60, .05 ); } }
@@ -82,7 +83,7 @@ export class Hater extends Lutador {
 
 	passo( dt, bat ) {
 
-		const M = this.mundo, B = this.bon, J = M.jogador, T = M.t - this.desde, spb = M.spb, alvo = this.alvo?.vivo ? this.alvo : J; B.clarao *= Math.exp( - 14 * dt ); let vx = 0, vz = 0, acel = 9, olha = null;
+		const M = this.mundo, B = this.bon, J = M.jogador, T = M.t - this.desde, spb = M.spb, alvo = this.alvo?.vivo ? this.alvo : J; if ( this.alvo && ! this.alvo.vivo ) this.alvo = null; B.clarao *= Math.exp( - 14 * dt ); let vx = 0, vz = 0, acel = 9, olha = null;
 		if ( this.estado === 'chega' ) { B.fim = Math.max( 0, 1 - T / .7 ); if ( T > .75 ) { B.fim = 0; this.muda( 'cerca' ); } olha = alvo.pos; }
 		else if ( this.estado === 'cerca' ) {
 
@@ -150,7 +151,7 @@ export class InimigosReserva {
 	batida( n ) {
 
 		const M = this.mundo, J = M.jogador, V = M.turno; for ( const h of this.L ) h.chefe?.batida?.( h, n ); if ( ! V.livre || ! J.vivo || M.t < J.intocavel - .6 || ( n + 2 ) % V.compasso !== 0 ) return;
-		let vagas = V.juntos; const P = this.L.filter( h => h.pronto && ! h.chefe ).sort( ( a, b ) => ( a.ultimaVez ?? - 99 ) - ( b.ultimaVez ?? - 99 ) || a.distancia( J ) - b.distancia( J ) ); for ( const h of P ) { if ( ! vagas ) break; const D = h.distancia( J ); if ( h.T.longe ? D > 13 : D > 6.5 ) continue; h.ultimaVez = n; h.ataca( n + 2 ); vagas --; }
+		let vagas = V.juntos; const P = this.L.filter( h => h.pronto && ! h.chefe ).sort( ( a, b ) => ( a.ultimaVez ?? - 99 ) - ( b.ultimaVez ?? - 99 ) || a.distancia( J ) - b.distancia( J ) ); for ( const h of P ) { if ( ! vagas ) break; const D = h.distancia( J ); if ( h.T.longe ? D > 13 : D > 6.5 ) continue; h.ultimaVez = n; h.alvo = M.parceiros.length && M.briga.n > 2 && Math.random() < .25 ? M.parceiros[ Math.random() * M.parceiros.length | 0 ] : null; if ( h.alvo && h.distancia( h.alvo ) > 4.5 ) h.alvo = null; h.ataca( n + 2 ); vagas --; }
 
 	}
 	atualiza( dt ) { const bat = this.mundo.bat, L = this.L; for ( let i = 0; i < L.length; i ++ ) L[ i ].passo( dt * L[ i ].tempo, bat ); for ( let i = L.length - 1; i >= 0; i -- ) if ( L[ i ].sumiu ) this.tira( L[ i ], i ); this.multidao.atualiza(); }

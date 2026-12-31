@@ -2,7 +2,7 @@
 import { ELENCO } from '../elenco/dados.js';
 import { nivelDoXp, PONTOS_POR_NIVEL, TETO } from './contas.js';
 
-const CHAVE = 'hate-rush-perdizes', NOVO = () => ( { v: 1, xp: 0, moedas: 0, missao: 1, gente: {}, figurinhas: {}, usadas: [], recordes: {}, opcoes: { musica: .8, efeitos: .9, tremor: 1, borrao: 1, calibra: 0, sens: 1, umBotao: false, daltonico: false, legenda: true, metronomo: false, streamer: false, vibra: true, qualidade: 'auto' } } );
+const CHAVE = 'hate-rush-perdizes', NOVO = () => ( { v: 1, xp: 0, moedas: 0, missao: 1, gente: {}, figurinhas: {}, usadas: [], dupla: [], recordes: {}, opcoes: { musica: .8, efeitos: .9, tremor: 1, borrao: 1, calibra: 0, sens: 1, umBotao: false, daltonico: false, legenda: true, metronomo: false, streamer: false, vibra: true, qualidade: 'auto' } } );
 let d = null; const junta = ( a, b ) => { for ( const k in b ) if ( b[ k ] && typeof b[ k ] === 'object' && ! Array.isArray( b[ k ] ) && a[ k ] && typeof a[ k ] === 'object' ) junta( a[ k ], b[ k ] ); else if ( typeof a[ k ] === typeof b[ k ] || a[ k ] === undefined ) a[ k ] = b[ k ]; return a; };
 
 export const progresso = {

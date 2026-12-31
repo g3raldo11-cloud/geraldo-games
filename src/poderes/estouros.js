@@ -43,10 +43,10 @@ export class Estouros {
 	mat( forma ) { return this.mats[ forma ] ??= material( forma, this.preto ); }
 
 	/** Estoura. tam = raio em metros; dura em batidas; gira = quanto roda até sumir; vem = metros na direção da câmera */
-	estoura( { pos, tam = .8, forma = 'estrela', cor, dura = .8, giro = sorte( - .4, .4 ), gira = 0, forca = 1, vem = .28, cresce = 0, sobe = 0 } ) {
+	estoura( { pos, tam = .8, forma = 'estrela', cor, dura = .8, giro = sorte( - .4, .4 ), gira = 0, forca = 1, vem = .28, cresce = 0, sobe = 0, preso = false } ) {
 
 		let o = this.l[ 0 ]; for ( const x of this.l ) if ( x.v.t > o.v.t ) o = x;
-		Object.assign( o.v, { t: 0, s: Math.random(), forca, giro, gira, dura, vem, cresce, sobe, raio: .86, tam, c1: cor[ 0 ], c2: cor[ 1 ], c3: cor[ 2 ] } ); ( o.v.pos ??= new THREE.Vector3() ).copy( pos ); o.material = this.mat( forma ); o.visible = true; return o;
+		Object.assign( o.v, { t: 0, s: Math.random(), forca, giro, gira, dura, vem, cresce, sobe, preso, raio: .86, tam, c1: cor[ 0 ], c2: cor[ 1 ], c3: cor[ 2 ] } ); ( o.v.pos ??= new THREE.Vector3() ).copy( pos ); o.material = this.mat( forma ); o.visible = true; return o;
 
 	}
 
@@ -54,7 +54,7 @@ export class Estouros {
 
 		for ( const o of this.l ) if ( o.visible ) {
 
-			const v = o.v; v.t += db / v.dura; if ( v.t >= 1 ) { o.visible = false; v.t = 2; continue; }
+			const v = o.v; v.t += db / v.dura; if ( v.preso ) v.t = Math.min( v.t, .20 ); if ( v.t >= 1 ) { o.visible = false; v.t = 2; continue; }
 			if ( v.gira ) v.giro += v.gira * db; olho.setFromMatrixPosition( camera.matrixWorld ).sub( v.pos ); const l = olho.length(); o.position.copy( v.pos ).addScaledVector( olho.divideScalar( l || 1 ), Math.min( v.vem, l * .3 ) ); o.position.y += v.sobe * v.t; camera.getWorldQuaternion( o.quaternion ); o.scale.setScalar( v.tam * ( 1 + v.cresce * F.sai( lim( v.t ) ) ) );
 
 		}

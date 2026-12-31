@@ -7,7 +7,9 @@ import { RAIZ } from '../elenco/comum.js';
 import { carregaTexturas, PASSOS } from './texturas.js';
 import { C, Ceu, HORAS, nevoa } from './luz.js';
 import { SombraCidade } from './sombra.js';
-import { materialPredio, materialChao, materialPintura, preparaPostes } from './material.js';
+import { materialPredio, materialChao, materialPintura, materialFolha, materialVidro, preparaPostes } from './material.js';
+import { Soltos } from './soltos.js';
+import { fios } from './fios.js';
 import { Chao } from './chao.js';
 
 export { HORAS };
@@ -39,8 +41,8 @@ export class Cidade {
 		let feito = 0; const total = PASSOS + 5, passo = () => aviso?.( Math.min( 1, ++ feito / total ) ), conta = p => p.then( x => { passo(); return x; } ), h = HORAS[ hora ]; this.ceu = new Ceu();
 		const [ dados, base, sol, tx, tCeu ] = await Promise.all( [ conta( baixa( 'cidade.json', 'json' ) ), conta( baixa( 'base.bin' ) ), conta( baixa( 'solidos.bin' ) ), carregaTexturas( this.q, passo ), conta( this.ceu.baixa( h.ceu ) ), MeshoptDecoder.ready ] );
 		this.dados = dados; this.tx = tx; this.chaoC = new Chao( { relevo: dados.relevo, quadras: dados.quadras, limites: dados.limites, solidos: new Float32Array( sol.buffer ), circulos: dados.circulos } );
-		this.luzes(); preparaPostes( dados.lampadas, dados.limites ); const so = lights( [ this.sol ] ); this.mat = { predio: materialPredio( tx, so ), chao: materialChao( tx, so ), pintura: materialPintura( tx, so ) };
-		this.pedacos( dados, base ); this.cena.add( this.ceu.malha ); this.cena.fogNode = nevoa(); this.lugaresDe( dados ); this.mapaDe( dados ); this.jogador.copy( this.lugares.inicio.pos );
+		this.luzes(); preparaPostes( dados.lampadas, dados.limites ); const so = lights( [ this.sol ] ); this.mat = { predio: materialPredio( tx, so ), chao: materialChao( tx, so ), pintura: materialPintura( tx, so ), solto: materialPredio( tx, so, true ), folha: materialFolha( tx, so ), vidro: materialVidro() };
+		this.pedacos( dados, base ); this.quebraveis = new Soltos( this, dados, this.modelos ); this.vivos.push( this.quebraveis ); this.cena.add( fios( dados, this.chaoC ) ); this.cena.add( this.ceu.malha ); this.cena.fogNode = nevoa(); this.lugaresDe( dados ); this.mapaDe( dados ); this.jogador.copy( this.lugares.inicio.pos );
 		this.hora = hora; this.h = { ...h }; this.ceu.poe( 'A', h, tCeu ); this.ceu.k = 0; this.poeLuz( h ); await this.carregaPerto( this.jogador ); passo();
 
 	}
@@ -51,8 +53,9 @@ export class Cidade {
 
 	pedacos( d, base ) {
 
-		this.celas = []; const longe = new Map(), M = this.mat; for ( const q of d.pecas ) {
+		this.celas = []; this.modelos = {}; const longe = new Map(), M = this.mat; for ( const q of d.pecas ) {
 
+			if ( q.k === 'm' ) { this.modelos[ q.c ] = { g: abrePedaco( base, q.i, q ), q }; continue; }
 			if ( q.k === 'p' ) { this.celas.push( { q, caixa: new THREE.Box3( new THREE.Vector3( ...q.mn ), new THREE.Vector3( ...q.mx ) ), malha: null, usada: 0 } ); continue; }
 			const o = this.malha( abrePedaco( base, q.i, q ), q, q.k === 'c' ? M.chao : q.k === 'd' ? M.pintura : M.predio, q.k === 'c' ? CHAO : q.k === 'd' ? CHAO : 0 ); if ( q.k === 'c' || q.k === 'd' ) o.castShadow = false; if ( q.k === 'd' ) o.renderOrder = 1; if ( q.k === 'l' ) longe.set( q.c, o ); o.name = q.k + ( q.c || '' ); this.cena.add( o );
 
@@ -82,7 +85,7 @@ export class Cidade {
 	/** aplica uma hora (ou a mistura de duas) em todas as luzes */
 	poeLuz( h ) {
 
-		C.sol.value.set( ...h.dir ).normalize(); C.corSol.value.setRGB( ...h.cor ); this.sol.color.setRGB( ...h.cor ); this.sol.intensity = h.sol; this.sol.position.copy( C.sol.value ).multiplyScalar( 50 ); C.poste.value = h.poste; C.janela.value = h.janela; C.molhado.value = h.mol; C.noite.value = h.noite ?? ( h.nome === 'Noite' ? 1 : 0 ); C.ar.value = h.ar; C.corAr.value.setRGB( ...h.corAr );
+		C.sol.value.set( ...h.dir ).normalize(); C.corSol.value.setRGB( ...h.cor ); C.forcaSol.value.setRGB( ...h.cor ).multiplyScalar( h.sol ); this.sol.color.setRGB( ...h.cor ); this.sol.intensity = h.sol; this.sol.position.copy( C.sol.value ).multiplyScalar( 50 ); C.poste.value = h.poste; C.janela.value = h.janela; C.molhado.value = h.mol; C.noite.value = h.noite ?? ( h.nome === 'Noite' ? 1 : 0 ); C.ar.value = h.ar; C.corAr.value.setRGB( ...h.corAr );
 		const k = h.sol * Math.max( .05, C.sol.value.y ) * .55 / Math.PI, n = C.noite.value, ceu = [ .42, .55, .80 ].map( v => v * h.ceuF * ( 1 - n * .9 ) * .55 ); C.chaoLuz.value.setRGB( ...[ .30, .235, .185 ].map( ( a, i ) => a * ( h.cor[ i ] * k * 1.9 + ceu[ i ] ) + h.poste * [ .05, .032, .018 ][ i ] ) ); this.r.toneMappingExposure = h.exp; this.sombra.anda( this.jogador, C.sol.value, true );
 		this.pmrem ??= new THREE.PMREMGenerator( this.r ); this.rtAmb = this.pmrem.fromScene( this.ceu.cenaAmb, 0, .1, 60, this.rtAmb ? { size: 256, renderTarget: this.rtAmb } : { size: 256 } ); this.cena.environment = this.rtAmb.texture; this.ambiente = this.rtAmb.texture;
 
@@ -120,6 +123,6 @@ export class Cidade {
 	raio( origem, dir, dist ) { return this.chaoC.raio( origem, dir, dist ); }
 	quebra( pos, raio, forca = 1 ) { return this.quebraveis ? this.quebraveis.quebra( pos, raio, forca ) : 0; }
 
-	descarta() { this.morta = true; for ( const v of this.vivos ) v.descarta?.(); this.sombra.dispose(); this.cena.traverse( o => { o.geometry?.dispose(); if ( o.material ) for ( const m of [ o.material ].flat() ) m.dispose(); } ); for ( const t of [ this.tx.cor, this.tx.rel, this.tx.art, this.tx.ruido, ...Object.values( this.ceu.ceus ) ] ) t.dispose(); this.rtAmb.dispose(); this.pmrem.dispose(); this.cena.clear(); }
+	descarta() { this.morta = true; for ( const v of this.vivos ) v.descarta?.(); this.sombra.dispose(); this.cena.traverse( o => { o.geometry?.dispose(); if ( o.material ) for ( const m of [ o.material ].flat() ) m.dispose(); } ); for ( const t of [ this.tx.cor, this.tx.rel, this.tx.art, this.tx.ruido, this.tx.folha, ...Object.values( this.ceu.ceus ) ] ) t.dispose(); this.rtAmb.dispose(); this.pmrem.dispose(); this.cena.clear(); }
 
 }

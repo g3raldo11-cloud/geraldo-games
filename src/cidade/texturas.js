@@ -37,8 +37,9 @@ export async function carregaTexturas( qualidade, passo ) {
 
 	const lado = qualidade >= .7 ? 1024 : 512, ladoA = qualidade >= .7 ? 2048 : 1024, n = CAMADAS.length, af = qualidade >= .7 ? 8 : 4, cor = pilha( lado, n, true, af ), rel = pilha( lado, n, false, af ), art = pilha( ladoA, 4, true, af );
 	art.wrapS = art.wrapT = THREE.ClampToEdgeWrapping; const E = equipe( Math.min( 6, Math.max( 2, ( navigator.hardwareConcurrency || 4 ) - 2 ) ) ), poe = ( t, i, o ) => E.abre( { ...o, url: new URL( PASTA + o.url, location.href ).href } ).then( d => { t.image.data.set( d, i * d.length ); passo(); } );
+	const fl = new THREE.TextureLoader().loadAsync( PASTA + 'folhas.webp' ).then( t => { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; passo(); return t; } );
 	await Promise.all( [ ...[ 0, 1, 2, 3 ].map( i => poe( art, i, { url: `arte${i}.webp`, lado: ladoA } ) ), ...CAMADAS.flatMap( ( c, i ) => [ poe( cor, i, { url: `tex/${c.id}_c.webp`, lado } ), poe( rel, i, { url: `tex/${c.id}_r.webp`, lado, relevo: true } ) ] ) ] );
-	E.fim(); for ( const t of [ cor, rel, art ] ) t.needsUpdate = true; return { cor, rel, art, ruido: ruido(), passos: 4 + n * 2 };
+	E.fim(); for ( const t of [ cor, rel, art ] ) t.needsUpdate = true; return { cor, rel, art, ruido: ruido(), folha: await fl };
 
 }
-export const PASSOS = 4 + CAMADAS.length * 2;
+export const PASSOS = 5 + CAMADAS.length * 2;

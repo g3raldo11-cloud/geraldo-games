@@ -16,7 +16,7 @@ const golpeEm = ( f, k = 5 ) => exp( fract( f ).mul( - k ) );
 export const danca = ( tipo, fase, pw ) => {
 
 	const b = C.batida, f = fract( b.sub( fase.mul( .2 ) ) ), d = fract( b.mul( .5 ).add( step( .5, fase ).mul( .5 ) ) ).mul( 2 ), g = fract( b );
-	const galho = sin( C.tempo.mul( .9 ).add( fase.mul( 6.28 ) ).add( pw.x.mul( .21 ) ).add( pw.z.mul( .17 ) ) ).mul( .42 ).add( exp( f.mul( - 4 ) ).mul( cos( f.mul( 9 ) ) ).mul( .58 ) );
+	const lado = sin( b.sub( fase.mul( .5 ) ).mul( PI ) ), galho = sin( C.tempo.mul( .9 ).add( fase.mul( 6.28 ) ).add( pw.x.mul( .21 ) ).add( pw.z.mul( .17 ) ) ).mul( .30 ).add( lado.mul( lado.abs().add( .25 ).pow( - .45 ) ).mul( .62 ) ).add( exp( f.mul( - 5 ) ).mul( cos( f.mul( 12 ) ) ).mul( .22 ) );
 	const balanca = sin( b.add( fase ).mul( PI ) ).add( exp( f.mul( - 6 ) ).mul( .25 ) ), pula = d.lessThan( 1 ).select( d.mul( d.oneMinus() ).mul( 4 ), 0 ), cone = exp( g.mul( - 9 ) ).mul( cos( g.mul( 26 ) ) );
 	const onda = sin( b.mul( PI ).add( fase.mul( 6.28 ) ).add( pw.y.mul( 2.2 ) ) ).mul( .6 ).add( exp( f.mul( - 5 ) ).mul( .8 ) ), bate = exp( d.mul( - 4.5 ) ).mul( cos( d.mul( 11 ) ) ), respira = sin( b.mul( PI / 2 ).add( fase.mul( 6.28 ) ) ).mul( .5 ).add( .5 );
 	return select( tipo.lessThan( .5 ), 0, select( tipo.lessThan( 1.5 ), galho, select( tipo.lessThan( 2.5 ), balanca, select( tipo.lessThan( 3.5 ), pula, select( tipo.lessThan( 4.5 ), cone, select( tipo.lessThan( 5.5 ), onda, select( tipo.lessThan( 6.5 ), bate, respira ) ) ) ) ) ) ).mul( C.danca );
@@ -24,23 +24,27 @@ export const danca = ( tipo, fase, pw ) => {
 };
 
 /** abre os dados do ponto; serve para todos os materiais da malha pronta */
-function ponto() {
+function ponto( solto ) {
 
 	const A = attribute( 'posao', 'vec4' ), D = attribute( 'dado', 'vec4' ), T = attribute( 'tinta', 'vec4' ), NN = attribute( 'norma', 'vec4' ), Q = attribute( 'dir', 'vec4' ), J = attribute( 'jeito', 'vec4' );
-	const v8 = a => a.xyz.mul( 255 ).sub( 128 ).div( 127 ), esc = modelWorldMatrix.element( 0 ).x, o = modelWorldMatrix.element( 3 ).xyz, pw = A.xyz.mul( esc ).add( o ), n = v8( NN ).normalize();
-	const jf = floor( J.x.mul( 255 ).add( .5 ) ), tipo = floor( jf.div( 32 ) ), fase = jf.sub( tipo.mul( 32 ) ).div( 32 ), anda = v8( Q ).mul( Q.w.mul( Q.w ).mul( .5 ) ).mul( danca( tipo, fase, pw ) );
-	const cam = floor( T.w.mul( 255 ).add( .5 ) ), baixo = floor( J.w.mul( 255 ).add( .5 ) ), art = cam.greaterThan( 63.5 ), base = select( art, baixo, cam );
+	const v8 = a => a.xyz.mul( 255 ).sub( 128 ).div( 127 ), esc = modelWorldMatrix.element( 0 ).x, o = modelWorldMatrix.element( 3 ).xyz, I = solto && attribute( 'iPos', 'vec4' ), G = solto && attribute( 'iGiro', 'vec4' ), K = solto && attribute( 'iCor', 'vec4' ), vira = v => solto ? v.add( cross( G.xyz, cross( G.xyz, v ).add( v.mul( G.w ) ) ).mul( 2 ) ) : v;
+	const p0 = A.xyz.mul( esc ).add( o ), pw = solto ? vira( p0.mul( I.w ) ).add( I.xyz ) : p0, n = vira( v8( NN ).normalize() );
+	const jf = floor( J.x.mul( 255 ).add( .5 ) ), tipo = floor( jf.div( 32 ) ), fase0 = jf.sub( tipo.mul( 32 ) ).div( 32 ), fase = solto ? fract( fase0.add( K.w.mul( .5 ) ) ) : fase0, anda = vira( v8( Q ) ).mul( Q.w.mul( Q.w ).mul( .5 ) ).mul( danca( tipo, fase, pw ) );
+	const cam = floor( T.w.mul( 255 ).add( .5 ) ), baixo = floor( J.w.mul( 255 ).add( .5 ) ), art = cam.greaterThan( 63.5 ), base = select( art, solto ? float( 0 ) : baixo, cam );
 	const uvB = select( art, vec2( pw.x.mul( n.z ).sub( pw.z.mul( n.x ) ), pw.y ), D.xy.mul( 65535 / 1024 ) ).div( TAM.element( base.toInt() ) );
-	return { posicao: A.xyz.add( anda.div( esc ) ), uv: varying( vec4( uvB, D.xy ) ), alt: varying( vec4( D.z.mul( 65535 / 4096 ), D.w.mul( 65535 / 4096 ), A.w, fase ) ), tinta: varying( vec4( T.xyz.mul( T.xyz ), base ) ), tipo: varying( vec4( cam, NN.w.mul( 255 ), J.y, J.z ) ), n: varying( n ), baixo: varying( baixo ) };
+	const tinta = T.xyz.mul( T.xyz ), pinta = solto ? mix( vec3( 1 ), K.xyz, step( 98.5, baixo ).mul( step( baixo, 99.5 ) ) ) : vec3( 1 );
+	return { posicao: solto ? pw.add( anda ).sub( o ).div( esc ) : A.xyz.add( anda.div( esc ) ), uv: varying( vec4( uvB, D.xy ) ), alt: varying( vec4( D.z.mul( 65535 / 4096 ), D.w.mul( 65535 / 4096 ), A.w, fase ) ), tinta: varying( vec4( tinta.mul( pinta ), base ) ), tipo: varying( vec4( cam, NN.w.mul( 255 ), J.y, J.z ) ), n: varying( n ), baixo: varying( baixo ) };
 
 }
 
 /** relevo da textura no mundo, sem precisar de tangente na malha */
 const comRelevo = ( N, uv, nx, ny ) => { const a = dFdx( positionWorld ), b = dFdy( positionWorld ), u = dFdx( uv ), v = dFdy( uv ), p = cross( b, N ), q = cross( N, a ), T = p.mul( u.x ).add( q.mul( v.x ) ), B = p.mul( u.y ).add( q.mul( v.y ) ), k = inverseSqrt( max( dot( T, T ), dot( B, B ) ).max( 1e-16 ) ); return T.mul( nx.mul( k ) ).add( B.mul( ny.mul( k ) ) ).add( N ).normalize(); };
 
-export function materialPredio( tx, luzes ) {
+const sinal = f => { const i = floor( fract( f.mul( 2 ) ).mul( 4 ).add( .1 ) ), c = fract( C.batida.div( 16 ).add( floor( f.mul( 2 ).add( .01 ) ).mul( .5 ) ) ).mul( 16 ); return select( i.lessThan( .5 ), step( c, 7 ), select( i.lessThan( 1.5 ), step( 7, c ).mul( step( c, 8 ) ), step( 8, c ) ) ).mul( .97 ).add( .03 ); };
 
-	const p = ponto(), m = new THREE.MeshStandardNodeMaterial(); m.positionNode = p.posicao; if ( luzes ) m.lightsNode = luzes;
+export function materialPredio( tx, luzes, solto ) {
+
+	const p = ponto( solto ), m = new THREE.MeshStandardNodeMaterial(); m.positionNode = p.posicao; if ( luzes ) m.lightsNode = luzes;
 	const iB = p.tinta.w.add( .5 ).toInt(), uvS = vec2( p.uv.x, p.uv.y.negate() ), c = texture( tx.cor, uvS ).depth( iB ), r = texture( tx.rel, uvS ).depth( iB ), a = texture( tx.art, p.uv.zw ).depth( p.tipo.x.sub( 64 ).max( 0 ).add( .5 ).toInt() );
 	const mk = MASC.element( iB ), mask = mix( 1, r.w, mk ), aoT = mix( r.w, 1, mk ), art = step( 63.5, p.tipo.x ).mul( a.a ), luz = floor( p.tipo.y.add( .5 ) ), e = k => step( k - .5, luz ).mul( step( luz, k + .5 ) );
 	const N = p.n.normalize(), par = step( abs( N.y ), .5 ), at = vec2( positionWorld.x.add( positionWorld.z ), positionWorld.y ), ru = texture( tx.ruido, mix( positionWorld.xz, at, par ).mul( .083 ) ), rs = texture( tx.ruido, at.mul( vec2( .21, .16 ) ) );
@@ -59,12 +63,26 @@ export function materialPredio( tx, luzes ) {
 	m.emissiveNode = alb.mul( e( 1 ) ).mul( J.mul( J ).mul( 2.7 ).add( .10 ) ).mul( g.mul( .85 ).add( .62 ) )
 		.add( alb.mul( vec3( 1, .84, .62 ) ).mul( e( 2 ) ).mul( J.mul( 2.1 ).add( .30 ) ).mul( g.mul( .22 ).add( .88 ) ) )
 		.add( vec3( 1, .80, .55 ).mul( e( 3 ) ).mul( C.poste.mul( 13 ).add( .5 ) ) )
-		.add( alb.mul( e( 5 ).add( e( 6 ) ) ).mul( g2 ).mul( C.noite.mul( 3 ).add( .7 ) ) )
+		.add( p.tinta.rgb.mul( e( 4 ) ).mul( sinal( p.alt.w ) ).mul( g.mul( 1.5 ).add( 5 ) ) )
+		.add( alb.mul( e( 5 ).add( e( 6 ).mul( 6 ) ) ).mul( g2 ).mul( C.noite.mul( 3 ).add( .7 ) ) )
 		.add( quente.mul( vidro ).mul( acesa ).mul( J.mul( J ) ).mul( g2.mul( .5 ).add( .7 ) ).mul( smoothstep( 1.3, .1, abs( p.uv.y.mul( 1.4 ).sub( .55 ) ) ) ).mul( .9 ) )
 		.add( postes( N, alb.mul( vidro.oneMinus() ), ao ) );
 	return m;
 
 }
+
+/** folha, flor e capim: recorte macio, luz que atravessa contra o sol e cor que muda de árvore para árvore */
+export function materialFolha( tx, luzes ) {
+
+	const p = ponto( true ), m = new THREE.MeshStandardNodeMaterial( { side: THREE.DoubleSide, alphaTest: .4 } ); m.positionNode = p.posicao; if ( luzes ) m.lightsNode = luzes; m.alphaToCoverage = true;
+	const uv = p.uv.zw, t = texture( tx.folha, uv ), d = max( dFdx( uv ).length(), dFdy( uv ).length() ).mul( 2048 ), N = p.n.normalize(), alb = t.rgb.mul( p.tinta.rgb ).mul( 2 ), contra = max( dot( N.negate().add( vec3( 0, .25, 0 ) ), C.sol ), 0 ), ao = p.alt.z;
+	m.colorNode = vec4( alb, t.a.mul( max( d.log2(), 0 ).mul( .22 ).add( 1 ) ) ); m.normalNode = N.transformDirection( cameraViewMatrix ); m.roughnessNode = float( .62 ); m.metalnessNode = float( 0 ); m.aoNode = ao; const g = golpeEm( C.batida.sub( p.alt.w.mul( .4 ) ) );
+	m.emissiveNode = alb.mul( vec3( 1.05, 1.1, .55 ) ).mul( C.forcaSol ).mul( contra.mul( .11 ).add( .018 ) ).mul( ao ).mul( g.mul( .25 ).add( .9 ) ).add( postes( N, alb, ao ) ); return m;
+
+}
+
+/** vidro de vitrine: quase invisível de frente, espelha o céu de lado */
+export function materialVidro() { const m = new THREE.MeshStandardNodeMaterial( { transparent: true, depthWrite: false, side: THREE.DoubleSide } ); m.colorNode = vec4( vec3( .05, .075, .08 ), .16 ); m.roughnessNode = float( .04 ); m.metalnessNode = float( .1 ); return m; }
 
 export function materialChao( tx, luzes ) {
 

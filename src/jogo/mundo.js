@@ -4,7 +4,6 @@ import { ritmo } from '../elenco/ritmo.js';
 import { CAMADA } from '../elenco/comum.js';
 import { ELENCO } from '../elenco/dados.js';
 import { danoGolpe, recebe, EFEITOS, NOTAS } from './contas.js';
-import { Bando } from './hater.js';
 import { golpes } from './golpes.js';
 import { volta, lim } from './lutador.js';
 
@@ -12,16 +11,28 @@ const v = new THREE.Vector3(), w = new THREE.Vector3(), E = new THREE.Euler(), Q
 
 export class Mundo {
 
-	constructor( { renderer, cidade, camera, camera3, musica, sons, fx, imagem, multidao, entrada } ) {
+	constructor( { renderer, cidade, camera, camera3, musica, sons, fx, imagem, entrada } ) {
 
-		Object.assign( this, { renderer, cidade, camera, camera3, musica, sons, fx, imagem, multidao, entrada } ); this.cena = cidade.cena; this.tela = imagem; this.ritmo = ritmo; this.lutadores = []; this.tiros = []; this.jogador = null; this.parceiros = []; this.t = 0; this.bat = 0; this.calor = 0; this.nota = 0; this.fila = []; this.gelo = 0; this.lentoAte = - 1; this.fator = 1; this.lentoTodos = false; this.paradoAte = - 1; this.exceto = null; this.briga = { n: 0, x: 0, z: 0, perto: 99 }; this.qualidade = 1; this.valor = { dor: 0, pulso: 0, borra: 0, riscos: 0 }; this.banidos = 0; this.numeroGolpes = 0; this.bando = new Bando( this ); this.hud = null; this.cds = new Map();
+		Object.assign( this, { renderer, cidade, camera, camera3, musica, sons, fx, imagem, entrada } ); this.cena = cidade.cena; this.tela = imagem; this.ritmo = ritmo; this.lutadores = []; this.tiros = []; this.jogador = null; this.parceiros = []; this.t = 0; this.bat = 0; this.calor = 0; this.nota = 0; this.fila = []; this.gelo = 0; this.lentoAte = - 1; this.fator = 1; this.lentoTodos = false; this.paradoAte = - 1; this.exceto = null; this.briga = { n: 0, x: 0, z: 0, perto: 99 }; this.qualidade = 1; this.valor = { dor: 0, pulso: 0, borra: 0, riscos: 0 }; this.banidos = 0; this.numeroGolpes = 0; this.inimigos = null; this.haters = []; this.golpesVindo = []; this.escutas = new Set(); this.turno = { compasso: 4, juntos: 1, livre: true }; this.hud = null; this.cds = new Map();
 		const eu = this; this.tempo = { congela( q ) { eu.gelo = Math.max( eu.gelo, q / 60 ); }, lento( f, b, todos = false ) { eu.fator = f; eu.lentoAte = eu.bat + b; eu.lentoTodos = todos; eu.musica.abafa( b ); if ( b >= .75 ) eu.adia( Math.max( 1, Math.round( b ) ) ); }, para( b, exceto ) { eu.paradoAte = eu.bat + b; eu.exceto = exceto ? new Set( [].concat( exceto ) ) : null; eu.adia( Math.ceil( b ) ); } };
 		ritmo.ouvintes.add( this.ouvinte = n => this.batida( n ) ); this.teclas();
 
 	}
 	get spb() { return 60 / ritmo.bpm; }
-	adia( n ) { for ( const h of this.bando.L ) h.adia( n ); for ( const t of this.tiros ) if ( t.de?.lado === 'hater' && t.chega ) { t.chega += n; t.saiu += n; } }
+	/** o mundo parou ou ficou lento: tudo o que ia bater bate n batidas depois */
+	adia( n ) { for ( const h of this.haters ) h.adia?.( n ); for ( const g of this.golpesVindo ) { g.bate += n; g.op.adia?.( n ); } for ( const t of this.tiros ) if ( t.de?.lado === 'hater' && t.chega ) { t.chega += n; t.saiu += n; } }
 	parado( l ) { return this.paradoAte > this.bat && ! this.exceto?.has( l ) || l.tem( 'travado' ); }
+
+	/** ponto livre a uns tantos metros do jogador, de preferência na frente da câmera */
+	ponto( raio = 7, saida = new THREE.Vector3() ) { const J = this.jogador; for ( let t = 0; t < 14; t ++ ) { const a = this.camera3.giro + ( Math.random() - .5 ) * ( 1.6 + t * .35 ), r = raio * ( .85 + Math.random() * .4 ) * ( 1 - t * .03 ); saida.set( J.pos.x + Math.sin( a ) * r, J.pos.y, J.pos.z + Math.cos( a ) * r ); v.copy( saida ); if ( ! this.cidade.empurra( v, .5, 1.8 ) ) break; saida.copy( v ); if ( Math.hypot( v.x - J.pos.x, v.z - J.pos.z ) > Math.min( 3.4, raio * .7 ) ) break; } saida.y = this.cidade.chao( saida.x, saida.z, J.pos.y + 1.5 ); return saida; }
+	/** recado de luta: 'golpe', 'pancada', 'defesaPerfeita', 'esquivaPerfeita', 'poder', 'especial', 'batata'. Missão, figurinhas e inimigos escutam */
+	ligado( nome, d ) { this.roteiro?.sinal?.( nome, d ); for ( const f of this.escutas ) f( nome, d ); }
+	/** escuta( ( nome, dados ) => … ) devolve função que cancela */
+	escuta( f ) { this.escutas.add( f ); return () => this.escutas.delete( f ); }
+	poderUsado( q, i ) { if ( q === this.jogador ) this.ligado( i === 5 ? 'especial' : 'poder', i ); }
+	perdeu() { this.roteiro?.caiu?.(); this.aoPerder?.(); }
+	/** troca a velocidade da música na virada do compasso, com as trilhas já prontas. Devolve promessa resolvida na troca */
+	async mudaBpm( bpm ) { await this.musica.prepara( bpm ); return new Promise( ok => { const f = n => { if ( n % 4 ) return; ritmo.ouvintes.delete( f ); this.musica.mudaBpm( bpm ); ok(); }; ritmo.ouvintes.add( f ); } ); }
 
 	// ───────────── quem está perto
 
@@ -29,7 +40,18 @@ export class Mundo {
 	/** o melhor alvo para onde o jogador aponta: direção do botão, depois a frente dele */
 	melhorAlvo( j, raio ) { let m = null, n = 1e9; const d = j.dir, r = d.n > .25 ? Math.atan2( d.x, d.z ) : j.rumo, k = d.n > .25 ? 1.9 : .8; for ( const l of this.lutadores ) { if ( ! l.vivo || l.lado === j.lado || l.atacavel === false || l.sumido ) continue; const D = j.distancia( l ); if ( D > raio ) continue; const a = Math.abs( volta( j.rumoPara( l.pos ) - r ) ), q = D * .8 + a * k + ( l === j.alvo ? - .5 : 0 ) + ( l.copiaDe ? .3 : 0 ); if ( q < n ) { n = q; m = l; } } return m; }
 	/** golpe inimigo que vai chegar perto da batida b (até `folga` batidas) */
-	ameaca( j, b, folga ) { let m = null, n = folga; for ( const h of this.bando.L ) { const a = h.atk; if ( ! h.vivo || ! a?.avisou || a.bateu || h.T.tiro && ! a.perto || h.distancia( j ) > ( a.area ?? 2.5 ) + 1.2 ) continue; const d = Math.abs( a.bate - b ); if ( d <= n ) { n = d; m = a; } } for ( const t of this.tiros ) if ( t.chega && t.de.lado !== j.lado ) { const d = Math.abs( t.chega - b ); if ( d <= n ) { n = d; m = { bate: t.chega }; } } return m; }
+	ameaca( j, b, folga ) { let m = null, n = folga; for ( const g of this.golpesVindo ) { if ( g.de.lado === j.lado || this.longe( g, j, 1.2 ) ) continue; const d = Math.abs( g.bate - b ); if ( d <= n ) { n = d; m = g; } } for ( const t of this.tiros ) if ( t.chega && t.de.lado !== j.lado ) { const d = Math.abs( t.chega - b ); if ( d <= n ) { n = d; m = { bate: t.chega }; } } return m; }
+
+	// ───────────── golpes anunciados: luz e som uma batida antes, conta na batida
+
+	/**
+	 * Um inimigo avisa que vai bater na batida `bate`. O mundo mostra o anel, guarda para a esquiva e a defesa perfeitas e resolve sozinho.
+	 * op: { bate, dano, alcance (1.5, a partir do corpo dele), arco (4 = em volta), area: { pos, raio } (golpe no chão), pesado, tiro, em (só este alvo), empurra, mudo, fim( resultado, alvo ), adia( n ) }
+	 * resultado: 'esquivou' | 'defendeu' | 'segurou' | 'levou' | 'errou'. Devolve { cancela() }
+	 */
+	anuncia( de, op ) { const g = { de, op, bate: op.bate, cancela: () => { const i = this.golpesVindo.indexOf( g ); if ( i >= 0 ) this.golpesVindo.splice( i, 1 ); } }; this.golpesVindo.push( g ); if ( ! op.mudo ) this.som( 'aviso', { pos: de.pos, bat: op.bate - 1, tom: op.pesado ? - 2 : 0, volume: .9 } ); return g; }
+	longe( g, l, folga = 0 ) { const o = g.op; if ( o.em ) return o.em !== l; if ( o.area ) return Math.hypot( o.area.pos.x - l.pos.x, o.area.pos.z - l.pos.z ) > o.area.raio + l.raio + folga || l.alturaAr > ( o.area.altura ?? 1.1 ); return g.de.distancia( l ) > ( o.alcance ?? 1.5 ) + g.de.raio + l.raio + folga || ( o.arco ?? 4 ) < 3.1 && Math.abs( volta( g.de.rumoPara( l.pos ) - g.de.rumo ) ) > o.arco; }
+	resolve() { const L = this.golpesVindo; for ( let i = 0; i < L.length; i ++ ) { const g = L[ i ]; if ( ! g.de.vivo ) { L.splice( i --, 1 ); continue; } if ( ( this.bat - g.bate ) * this.spb < .07 ) continue; L.splice( i --, 1 ); let n = 0; for ( const l of [ ...this.lutadores ] ) if ( l.vivo && l.lado !== g.de.lado && ! this.longe( g, l ) ) { n ++; const q = l.recebe ? l.recebe( g.de, g.op.dano, g.bate, { pesado: g.op.pesado, tiro: g.op.tiro, empurra: g.op.empurra ?? ( g.op.pesado ? 6 : 3.2 ) } ) : ( this.dano( g.de, l, g.op.dano ), 'levou' ); g.op.fim?.( q, l ); } if ( ! n ) g.op.fim?.( 'errou', null ); } }
 
 	// ───────────── dano
 
@@ -92,7 +114,7 @@ export class Mundo {
 
 	batida( n ) {
 
-		if ( this.pausado ) return; this.bando.batida( n ); this.roteiro?.batida?.( n ); this.hud?.batida( n );
+		if ( this.pausado ) return; this.inimigos?.batida?.( n ); this.roteiro?.batida?.( n ); this.hud?.batida( n );
 		for ( const l of this.lutadores ) { if ( ! l.vivo ) continue; for ( const [ k, e ] of l.efeitos ) { if ( e.ate <= this.bat ) { l.efeitos.delete( k ); if ( l === this.jogador ) this.hud?.efeitos(); continue; } const p = e.porBatida ?? EFEITOS[ k ]?.porBatida; if ( p ) { const d = Math.max( 1, Math.round( l.vidaMax * p * ( l.chefe ? .15 : 1 ) ) ); l.vida = Math.max( l === this.jogador ? 1 : 0, l.vida - d ); this.hud?.numero( l, d, 'efeito' ); if ( l === this.jogador ) this.hud?.vida(); else if ( l.vida <= 0 ) l.cai?.( null, 'leve', this.jogador ); } } }
 		const j = this.jogador; if ( j && this.bat - Math.max( j.ultimoAcerto, 0 ) > 3 ) this.esquenta( - 1.2 );
 
@@ -103,9 +125,9 @@ export class Mundo {
 
 		this.musica.acerta(); ritmo.atualiza( 0 ); this.bat = ritmo.n + ritmo.fase; this.t += dt; const cong = this.gelo > 0; if ( cong ) this.gelo -= dt; const lento = this.bat < this.lentoAte ? this.fator : 1, para = this.bat < this.paradoAte;
 		for ( let i = 0; i < this.fila.length; i ++ ) { const e = this.fila[ i ]; if ( this.bat >= e.b ) { this.fila.splice( i --, 1 ); e.fn?.(); } }
-		const b = this.briga; b.n = 0; b.x = b.z = 0; b.perto = 99; const J = this.jogador; for ( const h of this.bando.L ) if ( h.vivo && ! h.copiaDe && ! h.sumido ) { const d = h.distancia( J ); if ( d < 11 ) { b.n ++; b.x += h.pos.x; b.z += h.pos.z; b.perto = Math.min( b.perto, d ); } } if ( b.n ) { b.x /= b.n; b.z /= b.n; }
-		for ( let i = 0; i < this.lutadores.length; i ++ ) { const l = this.lutadores[ i ]; const d = cong || para && ! this.exceto?.has( l ) ? 0 : dt * ( lento < 1 && ( this.lentoTodos || l !== J ) ? lento : 1 ) * l.tempo; l.passo( d, this.bat ); }
-		this.separa(); this.voa( cong ? 0 : dt * lento ); this.poderes?.atualiza( cong ? 0 : dt ); this.bando.varre(); this.multidao.atualiza(); this.aneis(); this.fx.atualiza( dt * ( lento < 1 ? Math.max( .4, lento ) : 1 ) );
+		const b = this.briga; b.n = 0; b.x = b.z = 0; b.perto = 99; const J = this.jogador, H = this.haters; H.length = 0; for ( const l of this.lutadores ) if ( l.lado === 'hater' ) H.push( l ); for ( const h of H ) if ( h.vivo && ! h.copiaDe && ! h.sumido ) { const d = h.distancia( J ); if ( d < 11 ) { b.n ++; b.x += h.pos.x; b.z += h.pos.z; b.perto = Math.min( b.perto, d ); } } if ( b.n ) { b.x /= b.n; b.z /= b.n; }
+		this.passoTodos = cong || para ? 0 : dt * lento; for ( const l of [ this.jogador, ...this.parceiros ] ) l.passo( cong || para && ! this.exceto?.has( l ) ? 0 : dt * ( lento < 1 && ( this.lentoTodos || l !== J ) ? lento : 1 ) * l.tempo, this.bat ); this.inimigos?.atualiza( this.passoTodos ); this.resolve();
+		this.separa(); this.voa( cong ? 0 : dt * lento ); this.poderes?.atualiza( cong ? 0 : dt ); this.aneis(); this.itens?.atualiza( cong ? 0 : dt * lento ); this.fx.atualiza( dt * ( lento < 1 ? Math.max( .4, lento ) : 1 ) );
 		// empurrões da imagem
 		const V = this.valor, I = this.imagem, k = r => 1 - Math.exp( - r * dt ); V.dor *= Math.exp( - 3.2 * dt ); V.pulso *= Math.exp( - 5 * dt ); const esq = J?.estado === 'esquiva' ? 1 : 0, le = lento < 1 && ! this.lentoTodos ? 1 : 0; V.borra += ( Math.max( esq * .55, V.pulso * 1.1, le * .4, J?.corrida > 1.1 ? .22 : 0 ) - V.borra ) * k( 14 ); V.riscos += ( Math.max( esq * .35, V.pulso * .6, J?.corrida > 1.1 ? .22 : 0 ) - V.riscos ) * k( 12 ); V.frio = ( V.frio ?? 0 ) + ( le - ( V.frio ?? 0 ) ) * k( 10 );
 		I.dor.value = Math.max( V.dor, J && J.vida < J.vidaMax * .25 && J.vivo ? .28 + .14 * ritmo.golpe : 0 ); I.borra.value = V.borra * this.borrao; I.riscos.value = V.riscos * this.borrao; if ( ! this.telaPresa ) { I.clarao.value = V.pulso * .16; I.pb.value = V.frio * .45; } I.frio.value = V.frio * .8; I.batida.value = ritmo.golpe * ( .3 + this.nota * .18 ); if ( J ) { w.copy( J.pos ); w.y += J.altura * .55; w.project( this.camera ); I.centro.value.set( lim( w.x * .5 + .5, .1, .9 ), lim( .5 - w.y * .5, .1, .9 ) ); }
@@ -121,11 +143,12 @@ export class Mundo {
 		const J = this.jogador, F = this.fx, g = ritmo.golpe, n = [ 0, 1, 0 ]; if ( ! J ) return; const y = J.solo + .035, luta = this.briga.n ? 1 : .35, c = J.cor; if ( J.vivo && ! this.semAnel ) { const k = 1 - ritmo.fase; F.fixa( 0, 3, J.pos.x, y, J.pos.z, n, .62, [ c[ 0 ] * ( .35 + g * .9 ) * luta, c[ 1 ] * ( .35 + g * .9 ) * luta, c[ 2 ] * ( .35 + g * .9 ) * luta ], .09, .3 ); F.fixa( 1, 3, J.pos.x, y + .005, J.pos.z, n, .62 + k * .75, [ .9 * luta * ( 1 - k ), .9 * luta * ( 1 - k ), .9 * luta * ( 1 - k ) ], .035, .3 ); } else { F.tira( 0 ); F.tira( 1 ); }
 		const A = J.anel; if ( A?.alvo?.vivo ) { A.alvo.osso( 'spine_03', w ); const k = Math.max( 0, A.bate - this.bat ), q = Math.abs( A.bate - this.bat ) * this.spb < .12 ? 2.4 : 1; F.fixa( 2, 3, w.x, w.y, w.z, null, .46 + k * 1.5, [ 1.5 * q, 1.25 * q, .2 * q ], .10, .3 ); F.fixa( 3, 3, w.x, w.y, w.z, null, .46, [ 1.2, 1.2, 1.2 ], .06, .3 ); } else { F.tira( 2 ); F.tira( 3 ); }
 		const m = J.trava?.vivo ? J.trava : null; if ( m ) { m.osso( 'spine_02', w ); F.fixa( 4, 3, m.pos.x, m.solo + .04, m.pos.z, n, .75 + g * .08, [ 1.4, .2, .12 ], .12, .3 ); } else F.tira( 4 );
-		let i = 5; for ( const h of this.bando.L ) { const a = h.atk; if ( i > 11 ) break; if ( ! h.vivo || ! a?.avisou || a.bateu ) continue; const k = Math.max( 0, a.bate - this.bat ); F.fixa( i ++, 3, h.pos.x, h.solo + .045, h.pos.z, n, .5 + k * 1.3, [ 1.5, .22, .10 ], .08, .3 ); } for ( ; i <= 11; i ++ ) F.tira( i );
+		let i = 5; for ( const h of this.golpesVindo ) { if ( i > 11 ) break; const k = h.bate - this.bat; if ( k > 1 || h.de.lado !== 'hater' || h.op.tiro ) continue; const A = h.op.area; if ( A ) F.fixa( i ++, 0, A.pos.x, ( A.pos.y ?? 0 ) + .045, A.pos.z, n, A.raio, [ 1.5 * ( 1.2 - k ), .22, .10 ], .06, .1 ); else F.fixa( i ++, 3, h.de.pos.x, ( h.de.solo ?? h.de.pos.y ) + .045, h.de.pos.z, n, .5 + Math.max( 0, k ) * 1.3, [ 1.5, .22, .10 ], .08, .3 ); } for ( ; i <= 11; i ++ ) F.tira( i );
 
 	}
 
-	banido( h, de ) { if ( ! h.copiaDe ) { this.banidos ++; this.esquenta( 2.5 ); this.roteiro?.banido?.( h, de ); this.hud?.banido?.( h ); } }
+	/** quem cuida do hater chama quando ele perde: conta na missão, na nota e nas moedas */
+	banido( h, de ) { if ( h.copiaDe ) return; this.banidos ++; this.esquenta( 2.5 ); this.itens?.moeda( h.pos, h.chefe ? 30 : h.verificado ? 8 : 2 + ( Math.random() * 2 | 0 ) ); if ( ! h.chefe && Math.random() < .10 ) this.itens?.solta( 'batata', h.pos ); this.roteiro?.banido?.( h, de ); if ( this.diretor && this.diretor !== this.roteiro ) this.diretor.banido( h ); }
 	descarta() { ritmo.ouvintes.delete( this.ouvinte ); }
 
 }

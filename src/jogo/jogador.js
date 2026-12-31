@@ -24,10 +24,10 @@ export class Jogador extends Lutador {
 	/** b: batida em que o botão foi apertado (com a calibração) */
 	aperta( a, b ) {
 
-		const M = this.mundo; if ( ! this.vivo ) return; const perto = Math.round( b ), ms = ( b - perto ) * M.spb * 1000, q = julga( ms, this.status );
+		const M = this.mundo; if ( ! this.vivo || this.estado === 'vence' ) return; const perto = Math.round( b ), ms = ( b - perto ) * M.spb * 1000, q = julga( ms, this.status );
 		if ( a === 'tudo' ) a = M.ameaca( this, b, 1.1 ) ? 'defesa1' : 'leve';
 		if ( a === 'defesa1' ) { M.hud?.julgou( q, ms ); this.def = { b, q, ate: M.t + .45 }; if ( [ 'livre', 'defesa' ].includes( this.estado ) || this.estado === 'golpe' ) { this.muda( 'defesa' ); this.g = null; this.luta.toca( 'defesa', { mistura: .06, segura: true } ); } return; }
-		if ( a === 'leve' || a === 'pesado' ) { if ( this.estado === 'dano' || this.estado === 'poder' || M.parado( this ) ) return; if ( this.ringue( b, q, ms ) ) return; M.hud?.julgou( q, ms ); this.golpe( a, b, q ); }
+		if ( a === 'leve' || a === 'pesado' ) { if ( this.estado === 'dano' || this.estado === 'poder' || M.parado( this ) ) return; if ( this.ringue( b, q, ms ) ) return; M.hud?.julgou( q, ms ); this.contaAperto( q ); this.golpe( a, b, q ); }
 		else if ( a === 'esquiva' ) this.esquiva( b );
 		else if ( a === 'defesa' ) { this.def = { b, q, ate: M.t + .28 }; M.hud?.julgou( q, ms ); if ( this.estado === 'livre' || this.estado === 'golpe' && ( ! this.g || this.g.feito || this.g.bate - b > .3 ) ) { this.muda( 'defesa' ); this.g = this.fila = null; this.luta.toca( 'defesa', { mistura: .06, segura: true } ); } }
 		else if ( a === 'pulo' ) { if ( ! this.noAr && ( this.estado === 'livre' || this.estado === 'defesa' || this.estado === 'golpe' && this.g?.feito ) ) { this.muda( 'livre' ); this.g = null; this.noAr = true; this.vel.y = 7.4; this.luta.toca( 'pulo', { mistura: .05, segura: true } ); M.som( 'pulo', { pos: this.pos } ); M.fx.poeira( this.pos, 0, 0, 6 ); } }
@@ -35,13 +35,14 @@ export class Jogador extends Lutador {
 		else if ( a === 'especial' ) this.poder( 5, q, ms ); else if ( a[ 0 ] === 'p' && a.length === 2 ) this.poder( + a[ 1 ] - 1, q, ms );
 
 	}
+	contaAperto( q ) { const A = this.mundo.roteiro?.apertos; if ( A ) A[ q ] ++; }
 	solta( a ) { if ( a[ 0 ] === 'p' && a.length === 2 ) this.mundo.poderes?.solta?.( this, + a[ 1 ] - 1 ); }
 
 	/** O anel da Pancada no Ritmo: devolve true se o aperto foi dele */
 	ringue( b, q, ms ) {
 
 		const A = this.anel; if ( ! A ) return false; if ( b < A.bate - .5 ) return true; // ainda não é a hora: quem segue batendo no tempo não perde nada
-		this.anel = null; if ( b > A.bate + .5 ) return false; this.mundo.hud?.julgou( q, ms );
+		this.anel = null; if ( b > A.bate + .5 ) return false; this.mundo.hud?.julgou( q, ms ); if ( q !== 'fora' ) this.contaAperto( q );
 		if ( q === 'fora' || ! A.alvo?.vivo ) { this.passoCombo = 0; this.mundo.hud?.dica( 'ANEL PERDIDO' ); return false; }
 		this.passoCombo = 0; this.comeca( 'pancada', A.bate + 1, q, A.alvo, b ); return true;
 
@@ -74,7 +75,7 @@ export class Jogador extends Lutador {
 		this.luta.toca( this.esquivas === 3 ? 'rolar' : tras ? 'esquiva_tras' : 'esquiva', { mistura: .04, t: .02 } ); M.fx.poeira( this.pos, - Math.sin( r ) * 1.5, - Math.cos( r ) * 1.5, 8 );
 		if ( am ) { // esquiva perfeita: o mundo fica lento por 1 batida
 
-			this.perfeitas = ( this.perfeitas ?? 0 ) + 1; this.intocavel = M.t + .6; M.tempo.lento( .22, 1 ); M.hud?.julgou( 'perfeito', ( b - am.bate ) * M.spb * 1000, 'ESQUIVA PERFEITA' ); M.som( 'perfeita', { volume: 1 } ); M.hype( this, 6 * enche( this.status ) ); M.esquenta( 6 ); M.vulto?.( this ); M.fx.marca( 3, w.copy( this.pos ).setY( this.pos.y + 1 ), null, .3, 2.6, .5, this.cor, .05 ); M.entrada?.vibra( .5, 60 ); M.ligado?.( 'esquivaPerfeita' );
+			this.perfeitas = ( this.perfeitas ?? 0 ) + 1; this.intocavel = M.t + .6; M.tempo.lento( .22, 1 ); M.hud?.julgou( 'perfeito', ( b - am.bate ) * M.spb * 1000, 'ESQUIVA PERFEITA' ); M.som( 'perfeita', { volume: 1 } ); M.hype( this, 6 * enche( this.status ) ); M.esquenta( 6 ); M.vulto?.( this ); M.fx.marca( 3, w.copy( this.pos ).setY( this.pos.y + 1 ), null, .3, 2.6, .5, this.cor, .05 ); M.entrada?.vibra( .5, 60 ); M.ligado( 'esquivaPerfeita' );
 
 		} else M.som( 'esquiva', { pos: this.pos } );
 
@@ -83,7 +84,7 @@ export class Jogador extends Lutador {
 	poder( i, q, ms ) {
 
 		const M = this.mundo, P = M.poderes; if ( ! P || this.estado === 'dano' || this.estado === 'poder' || this.noAr && this.alturaAr > 1.2 ) return; if ( M.poderBloqueado( this, i ) ) { M.hud?.dica( i === 5 ? 'HYPE INCOMPLETO' : 'PODER CANCELADO' ); return; } if ( ! P.pode( this, i ) ) { M.hud?.nega( i ); return; }
-		const r = P.usa( this, i, { nota: q } ); if ( ! r ) return; M.hud?.julgou( q, ms ); this.g = this.fila = this.anel = null; this.muda( 'poder' ); this.ocupado = M.bat + ( r.batidas ?? 1 ); this.ultimoPoder = i; M.poderUsado?.( this, i );
+		const r = P.usa( this, i, { nota: q } ); if ( ! r ) return; M.hud?.julgou( q, ms ); this.g = this.fila = this.anel = null; this.muda( 'poder' ); this.ocupado = M.bat + ( r.batidas ?? 1 ); this.ultimoPoder = i; M.poderUsado( this, i );
 
 	}
 
@@ -98,7 +99,7 @@ export class Jogador extends Lutador {
 		if ( acertou ) {
 
 			const e = enche( this.status ) * ( this.pers.nome === 'b3nny' ? 2 : 1 ), p = g.q === 'perfeito' ? 4 : g.q === 'bom' ? 2 : .5; M.hype( this, ( g.tipo === 'pancada' ? 8 : p ) * e ); M.esquenta( g.q === 'perfeito' ? 3.2 : g.q === 'bom' ? 2 : .6 ); this.seguidos += acertou; this.golpesDados ++; this.ultimoAcerto = M.bat; M.hud?.combo( this.seguidos );
-			M.tempo.congela( g.tipo === 'pancada' ? 5 : forte ? 4 : g.q === 'perfeito' ? 3 : 2 ); M.treme( g.tipo === 'pancada' ? .75 : forte ? .48 : .22 ); M.camera3.empurra = Math.max( M.camera3.empurra, g.tipo === 'pancada' ? 1 : forte ? .6 : .22 ); M.entrada?.vibra( g.tipo === 'pancada' ? 1 : forte ? .7 : .35, forte ? 120 : 45 ); if ( g.tipo === 'pancada' ) { M.pulso( 1 ); M.tempo.lento( .35, .5, true ); M.ligado?.( 'pancada' ); } M.ligado?.( 'golpe', g );
+			M.tempo.congela( g.tipo === 'pancada' ? 5 : forte ? 4 : g.q === 'perfeito' ? 3 : 2 ); M.treme( g.tipo === 'pancada' ? .75 : forte ? .48 : .22 ); M.camera3.empurra = Math.max( M.camera3.empurra, g.tipo === 'pancada' ? 1 : forte ? .6 : .22 ); M.entrada?.vibra( g.tipo === 'pancada' ? 1 : forte ? .7 : .35, forte ? 120 : 45 ); if ( g.tipo === 'pancada' ) { M.pulso( 1 ); M.tempo.lento( .35, .5, true ); M.ligado( 'pancada' ); } M.ligado( 'golpe', g );
 
 		} else { this.passoCombo = Math.min( this.passoCombo, 3 ); }
 		// depois do quarto golpe o anel fecha no alvo
@@ -115,7 +116,7 @@ export class Jogador extends Lutador {
 		if ( ( this.estado === 'defesa' || D && M.t < D.ate ) && D ) {
 
 			const ms = Math.abs( D.b - bate ) * M.spb * 1000; this.rumo = r; w.copy( this.pos ); w.y += this.altura * .62; w.x += Math.sin( r ) * .45; w.z += Math.cos( r ) * .45;
-			if ( ms <= JANELA.bom ) { M.hud?.julgou( ms <= JANELA.perfeito ? 'perfeito' : 'bom', ( D.b - bate ) * M.spb * 1000, 'DEFESA NA BATIDA' ); this.luta.toca( 'defendeu', { mistura: .03 } ); M.som( 'defesa', { pos: this.pos } ); M.fx.impacto( w, [ .5, .9, 1.4 ], 1.5 ); M.hype( this, 10 * enche( this.status ) * ( this.pers.nome === 'b3nny' ? 2 : 1 ) ); M.esquenta( 5 ); M.tempo.congela( 4 ); M.treme( .3 ); M.entrada?.vibra( .8, 80 ); this.intocavel = M.t + .25; this.defesas = ( this.defesas ?? 0 ) + 1; M.ligado?.( 'defesaPerfeita' ); return 'defendeu'; }
+			if ( ms <= JANELA.bom ) { M.hud?.julgou( ms <= JANELA.perfeito ? 'perfeito' : 'bom', ( D.b - bate ) * M.spb * 1000, 'DEFESA NA BATIDA' ); this.luta.toca( 'defendeu', { mistura: .03 } ); M.som( 'defesa', { pos: this.pos } ); M.fx.impacto( w, [ .5, .9, 1.4 ], 1.5 ); M.hype( this, 10 * enche( this.status ) * ( this.pers.nome === 'b3nny' ? 2 : 1 ) ); M.esquenta( 5 ); M.tempo.congela( 4 ); M.treme( .3 ); M.entrada?.vibra( .8, 80 ); this.intocavel = M.t + .25; this.defesas = ( this.defesas ?? 0 ) + 1; M.ligado( 'defesaPerfeita' ); return 'defendeu'; }
 			if ( ! pesado ) { M.som( 'bloqueio', { pos: this.pos } ); M.fx.impacto( w, [ .5, .5, .6 ], .5 ); this.vida = Math.max( 1, this.vida - dano * .25 * recebe( this.status ) ); this.empurrao.set( - Math.sin( r ) * 3, 0, - Math.cos( r ) * 3 ); M.treme( .15 ); M.hud?.vida(); return 'segurou'; }
 
 		}
@@ -125,7 +126,7 @@ export class Jogador extends Lutador {
 	leva( d, { empurra, tipo } ) {
 
 		const M = this.mundo; this.vida -= d; M.hud?.vida(); M.dor( Math.min( 1, .35 + d / this.vidaMax * 3 ) ); this.seguidos = 0; M.hud?.combo( 0 ); M.esquenta( - 18 ); this.passoCombo = 0; this.anel = this.fila = this.g = null; if ( empurra ) this.empurrao.set( empurra.x, 0, empurra.z ); this.osso( 'spine_03', v ); M.fx.impacto( v, [ 1.6, .25, .15 ], .9 ); M.som( 'apanha', { pos: this.pos } ); M.treme( .4 ); M.tempo.congela( 3 ); M.entrada?.vibra( .9, 140 ); M.poderes?.interrompe?.( this );
-		if ( this.vida <= 0 ) { this.vida = 0; this.vivo = false; this.muda( 'caido' ); this.vel.set( 0, 0, 0 ); this.luta.toca( 'cair', { mistura: .06, segura: true } ); M.perdeu?.(); return; }
+		if ( this.vida <= 0 ) { this.vida = 0; this.vivo = false; this.muda( 'caido' ); this.vel.set( 0, 0, 0 ); this.luta.toca( 'cair', { mistura: .06, segura: true } ); M.perdeu(); return; }
 		this.muda( 'dano' ); this.intocavel = M.t + .55; this.luta.toca( tipo === 'pesado' ? 'dano2' : 'dano' + ( 1 + ( Math.random() * 2 | 0 ) ), { mistura: .04 } );
 
 	}

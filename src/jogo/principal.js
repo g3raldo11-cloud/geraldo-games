@@ -11,15 +11,21 @@ import { Musica, parede } from './musica.js';
 import { Som } from './som.js';
 import { Entrada } from './entrada.js';
 import { golpes } from './golpes.js';
-import { Multidao } from './multidao.js';
 import { Mundo } from './mundo.js';
 import { Jogador } from './jogador.js';
 import { CameraAcao } from './camera.js';
 import { Imagem } from './imagem.js';
 import { Fx } from './fx.js';
 import { Hud } from './hud.js';
-import { Arena } from './arena.js';
-import { CidadeDuble, PoderesDuble } from './duble.js';
+import { Itens } from './itens.js';
+import { Missao, MISSOES } from './missao.js';
+import { Diretor } from './diretor.js';
+import { progresso } from './progresso.js';
+import { abrePausa, abreFim } from './paineis.js';
+
+// as outras partes entram sozinhas quando a pasta delas existe; até lá, os dublês
+const parte = async ( achou, nome, reserva ) => { const f = Object.values( achou )[ 0 ]; if ( f && ! ( import.meta.env.DEV && new URLSearchParams( location.search ).has( 'duble' ) ) ) try { const m = await f(); if ( m[ nome ] ) return m[ nome ]; } catch ( e ) { console.warn( nome + ' não abriu, usando a reserva:', e ); } return reserva(); };
+const pegaCidade = () => parte( import.meta.glob( '../cidade/cidade.js' ), 'Cidade', async () => ( await import( './duble.js' ) ).CidadeDuble ), pegaPoderes = () => parte( import.meta.glob( '../poderes/poderes.js' ), 'Poderes', async () => ( await import( './duble.js' ) ).PoderesDuble ), pegaInimigos = () => parte( import.meta.glob( '../inimigos/inimigos.js' ), 'Inimigos', async () => ( await import( './hater.js' ) ).InimigosReserva );
 
 const $ = s => document.querySelector( s ), Q = new URLSearchParams( location.search ), TESTE = import.meta.env.DEV && Q.has( 'teste' ), palco = $( '#palco' ), capa = $( '#capa' ), J = { TESTE };
 const ids = Object.keys( ELENCO ), id = ids.includes( location.hash.slice( 1 ) ) ? location.hash.slice( 1 ) : ( GRADE?.[ 0 ] ?? 'joseph' );
@@ -40,24 +46,37 @@ async function comeca() {
 	const r = J.r = new THREE.WebGPURenderer( { antialias: false, powerPreference: 'high-performance', forceWebGL: Q.has( 'webgl' ) } ); await r.init(); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NoToneMapping; palco.append( r.domElement ); const cam = J.cam = new THREE.PerspectiveCamera( 48, 1, .06, 600 ); cam.layers.enable( 1 ); cam.layers.enable( 2 );
 	J.pr = Math.min( devicePixelRatio, J.entrada.modo === 'toque' ? 1.35 : 1.5 ); const mede = () => { r.setPixelRatio( J.pr ); r.setSize( innerWidth, innerHeight ); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; mede(); addEventListener( 'resize', mede );
 	const musica = J.musica = new Musica(), sons = new Som( musica ), hora = Q.get( 'hora' ) ?? 'sol';
-	const [ cidade, pers ] = await Promise.all( [ CidadeDuble.cria( r, { hora, aviso: avisa( 'cidade', .35 ) } ), Personagem.carrega( id, ELENCO[ id ], avisa( 'pers', .35 ) ) ] ); J.cidade = cidade;
-	const [ multidao ] = await Promise.all( [ Multidao.cria( cidade.cena, avisa( 'haters', .2 ) ), golpes.prepara( pers ) ] );
+	const Cidade_ = await pegaCidade(), [ cidade, pers ] = await Promise.all( [ Cidade_.cria( r, { hora, aviso: avisa( 'cidade', .35 ) } ), Personagem.carrega( id, ELENCO[ id ], avisa( 'pers', .35 ) ) ] ); J.cidade = cidade;
+	await golpes.prepara( pers );
 	const fx = new Fx( cidade.cena, cidade.luz ?? 4 ), imagem = J.imagem = new Imagem( r, cidade.cena, cam ); imagem.hora( hora, cidade.exposicao, cidade.ar ); const camera3 = new CameraAcao( cam, cidade );
-	const M = J.mundo = new Mundo( { renderer: r, cidade, camera: cam, camera3, musica, sons, fx, imagem, multidao, entrada: J.entrada } ); cidade.cena.add( pers.grupo ); pers.ambiente( cidade.ambiente ); const eu = J.eu = new Jogador( M, pers ); M.jogador = eu; M.lutadores.push( eu ); const L = cidade.lugares.inicio; eu.pos.copy( L.pos ); eu.rumo = L.rumo; camera3.atras( L.rumo ); camera3.foco.copy( L.pos ).setY( L.pos.y + 1.4 );
-	M.poderes = new PoderesDuble( M ); await M.poderes.prepara( id ); const hud = J.hud = new Hud( $( '#hud' ), $( '#toque' ), M ); M.hud = hud; hud.veste( eu, 1 ); J.entrada.trocou = m => hud.modo( m ); J.entrada.toque( $( '#toque' ), $( '#toque .manche' ) );
-	M.perdeu = () => { hud.grande( 'CAIU A CONEXÃO', 'Voltando em 2 segundos', 2, 'ruim' ); M.roteiro?.caiu?.(); musica.abafa( 3, 500 ); const t = M.t; const volta = () => { if ( M.t - t < 2 ) { M.emBatidas( .25, volta ); return; } eu.volta( cidade.lugares.inicio.pos ); M.roteiro?.voltou?.(); }; M.emBatidas( 1, volta ); };
+	const M = J.mundo = new Mundo( { renderer: r, cidade, camera: cam, camera3, musica, sons, fx, imagem, entrada: J.entrada } ); cidade.cena.add( pers.grupo ); pers.ambiente( cidade.ambiente ); M.inimigos = await ( await pegaInimigos() ).cria( M, avisa( 'haters', .2 ) ); M.itens = new Itens( M ); const eu = J.eu = new Jogador( M, pers, { status: progresso.status( id ), arma: progresso.de( id ).arma } ); M.jogador = eu; M.lutadores.push( eu ); const L = cidade.lugares.inicio; eu.pos.copy( L.pos ); eu.rumo = L.rumo; camera3.atras( L.rumo ); camera3.foco.copy( L.pos ).setY( L.pos.y + 1.4 );
+	M.poderes = new ( await pegaPoderes() )( M ); await M.poderes.prepara( id, pers ); const hud = J.hud = new Hud( $( '#hud' ), $( '#toque' ), M ); M.hud = hud; hud.veste( eu, progresso.nivel ); J.entrada.trocou = m => hud.modo( m ); J.entrada.toque( $( '#toque' ), $( '#toque .manche' ) );
+	M.aoPerder = () => { hud.grande( 'CAIU A CONEXÃO', 'Voltando em 2 segundos', 2, 'ruim' ); musica.abafa( 3, 500 ); const t = M.t; const volta = () => { if ( M.t - t < 2 ) { M.emBatidas( .25, volta ); return; } eu.volta( M.ponto( 2.5 ) ); M.roteiro?.voltou?.(); }; M.emBatidas( 1, volta ); };
 	avisa( 'fim', .1 )( 1 ); quadro( 1 / 60 ); if ( ! TESTE ) r.setAnimationLoop( laco ); const bt = capa.querySelector( '.entrar' ); capa.querySelector( '.barra' ).hidden = true; bt.hidden = false;
-	const entra = () => { if ( J.dentro ) return; J.dentro = true; J.entrada.ouve = null; J.entrada.ligada = true; J.entrada.fila.length = 0; musica.liga().then( () => sons.aquece() ); capa.classList.add( 'saindo' ); setTimeout( () => { capa.hidden = true; }, 460 ); $( '#hud' ).hidden = false; hud.modo( J.entrada.modo ); M.roteiro = new Arena( M ); if ( J.entrada.modo === 'toque' ) document.documentElement.requestFullscreen?.( { navigationUI: 'hide' } )?.then?.( () => screen.orientation?.lock?.( 'landscape' ).catch( () => {} ) )?.catch?.( () => {} ); };
+	const entra = () => { if ( J.dentro ) return; J.dentro = true; J.entrada.ouve = null; J.entrada.ligada = true; J.entrada.fila.length = 0; musica.liga().then( () => sons.aquece() ); capa.classList.add( 'saindo' ); setTimeout( () => { capa.hidden = true; }, 460 ); $( '#hud' ).hidden = false; hud.modo( J.entrada.modo ); M.diretor = new Diretor( M ); if ( Q.has( 'livre' ) ) livre(); else missao( Math.min( progresso.d.missao, Math.max( ...Object.keys( MISSOES ).map( Number ) ) ) ); if ( J.entrada.modo === 'toque' ) document.documentElement.requestFullscreen?.( { navigationUI: 'hide' } )?.then?.( () => screen.orientation?.lock?.( 'landscape' ).catch( () => {} ) )?.catch?.( () => {} ); };
 	J.entra = entra; bt.addEventListener( 'click', entra ); J.entrada.ouve = a => { if ( a !== 'pausa' ) entra(); return true; }; bt.focus( { preventScroll: true } ); document.addEventListener( 'visibilitychange', () => { if ( document.hidden && J.dentro ) pausa( true ); } ); document.title = 'pronto'; if ( TESTE ) window.__jogo = J; setTimeout( () => { if ( ! TESTE ) document.title = ELENCO[ id ].nome + ' ao vivo: HATE RUSH Perdizes'; }, 50 );
 
 }
 
-// ───────────── pausa simples
+// ───────────── roteiros: missão ou rua sem parar
+
+function recomeca() { const M = J.mundo; M.inimigos.limpa(); M.itens.limpa(); M.golpesVindo.length = M.tiros.length = 0; M.calor = 0; M.melhorNota = 0; M.moedas = 0; M.camera3.cena = null; M.diretor.livre = false; M.diretor.ev = null; if ( J.eu.estado === 'vence' ) J.eu.muda( 'livre' ); J.eu.vida = J.eu.vidaMax; J.hud.vida(); }
+function missao( n ) { recomeca(); const M = J.mundo; M.roteiro = new Missao( M, n, { fim: fimDaMissao } ); M.roteiro.comeca(); }
+function livre() { recomeca(); const M = J.mundo; M.roteiro = M.diretor; M.diretor.soltaRua(); }
+function fimDaMissao( r ) {
+
+	const M = J.mundo; r.moedas += M.moedas ?? 0; progresso.moedas( r.moedas ); const subiu = progresso.ganha( progresso.d.missao > r.missao ? r.xp * .25 : r.xp ); progresso.d.missao = Math.max( progresso.d.missao, r.missao + 1 ); progresso.salva(); r.subiu = subiu; r.nivel = progresso.nivel; r.proxima = MISSOES[ r.missao + 1 ] ? r.missao + 1 : null; document.exitPointerLock?.(); J.entrada.ligada = false; J.entrada.ouve = () => true;
+	J.fim = abreFim( r, { id, denovo: () => { solta(); missao( r.missao ); }, proxima: () => { solta(); missao( r.proxima ); }, livre: () => { solta(); livre(); } } );
+
+}
+function solta() { J.fim = null; J.entrada.ouve = null; J.entrada.ligada = true; J.entrada.soltaTudo(); }
+
+// ───────────── pausa
 
 let painel = null;
 function pausa( sim ) {
 
-	if ( ! J.dentro || sim === !! painel ) return; const M = J.mundo; if ( sim ) { M.pausado = true; J.musica.dorme(); document.exitPointerLock?.(); painel = document.createElement( 'div' ); painel.className = 'painel'; painel.innerHTML = '<h2>JÁ VOLTO</h2><button class="op" type="button">Continuar</button><button class="op" type="button">Tela cheia</button><a class="op" href="./index.html">Trocar de personagem</a>'; const [ a, b ] = painel.querySelectorAll( 'button' ); a.onclick = () => pausa( false ); b.onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }; painel.querySelector( 'a' ).href = './index.html#' + id; document.body.append( painel ); a.focus(); J.entrada.ligada = false; J.entrada.ouve = ac => { if ( ac === 'pausa' ) pausa( false ); return true; }; }
+	if ( ! J.dentro || J.fim || sim === !! painel ) return; const M = J.mundo; if ( sim ) { M.pausado = true; J.musica.dorme(); document.exitPointerLock?.(); J.entrada.ligada = false; J.entrada.ouve = ac => { if ( ac === 'pausa' ) pausa( false ); return true; }; painel = abrePausa( J, id, () => pausa( false ) ); }
 	else { painel.remove(); painel = null; J.musica.acorda(); M.pausado = false; J.entrada.ligada = true; J.entrada.ouve = null; J.entrada.soltaTudo(); }
 
 }
@@ -73,11 +92,11 @@ function quadro( dt, desenha = true ) {
 
 		E.atualiza( dt ); const m = E.move, n = Math.hypot( m.x, m.y ), d = j.dir; const s = Math.sin( c.giro ), k = Math.cos( c.giro ); d.n = J.dentro ? Math.min( 1, n ) : 0; if ( n > .01 ) { d.x = ( s * m.y - k * m.x ) / n; d.z = ( k * m.y + s * m.x ) / n; }
 		if ( J.dentro ) for ( const a of E.fila ) { if ( a.a === 'pausa' ) { E.fila.length = 0; pausa( true ); break; } if ( a.a[ 0 ] === '-' ) j.solta( a.a.slice( 1 ) ); else if ( a.a !== 'mic' && ! a.a.startsWith( 'parceiro' ) ) j.aperta( a.a, J.musica.batida( a.ms ) - j.calibra / 1000 / M.spb ); else M.acao?.( a.a ); } E.fila.length = 0; if ( M.pausado ) return;
-		M.passo( dt ); if ( ! J.dentro ) c.giro += dt * .12; c.atualiza( dt, M.bat, j, J.dentro ? E.olha : olha0, j.trava, M.briga, ritmo.golpe ); U.batida.value = ritmo.golpe; M.cidade.atualiza( dt, J.cam ); M.cidade.segue( j.pos ); for ( const l of M.lutadores ) if ( l.pers ) { l.pers.rosto( dt, J.cam ); l.pers.carga?.passo( l.pers.t ); } if ( J.dentro ) J.hud.atualiza( dt );
+		M.passo( dt ); if ( J.dentro ) M.diretor.atualiza( dt ); if ( ! J.dentro ) c.giro += dt * .12; c.atualiza( dt, M.bat, j, J.dentro ? E.olha : olha0, j.trava, M.briga, ritmo.golpe ); U.batida.value = ritmo.golpe; M.cidade.atualiza( dt, J.cam ); M.cidade.segue( j.pos ); for ( const l of M.lutadores ) if ( l.pers ) { l.pers.rosto( dt, J.cam ); l.pers.carga?.passo( l.pers.t ); } if ( J.dentro ) J.hud.atualiza( dt );
 
 	}
 	if ( desenha ) J.imagem.desenha();
 
 }
-Object.assign( J, { quadro, pausa, parede, ritmo } );
+Object.assign( J, { quadro, pausa, parede, ritmo, missao, livre, progresso } );
 comeca().catch( e => { console.error( e ); capa.innerHTML = '<p class="abrindo"></p>'; capa.firstChild.textContent = 'O jogo não abriu: ' + ( e.message ?? e ) + '. Recarregue a página.'; } );

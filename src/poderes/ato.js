@@ -81,6 +81,10 @@ export class Ato {
 	}
 	/** Empurrão para longe de um ponto, com altura */
 	longe( em, de = this.quem.pos, forca = 5, sobe = 1.5 ) { const e = new THREE.Vector3( em.pos.x - de.x, 0, em.pos.z - de.z ); if ( e.lengthSq() < 1e-4 ) e.copy( this.dir ); return e.normalize().multiplyScalar( forca ).setY( sobe ); }
+	/** Rastro de luz atrás de quem saiu voando */
+	rastro( em, n = 1.2, cor = this.T[ 1 ], larg = .10 ) { const f = this.k.fitas.nova( { cor, vida: .28, forca: .8 } ), t = Math.max( 0, this.b ); return this.de( t, t + n, () => this.k.fitas.risco( f, this.peito( em, w ), larg, this.mundo.camera ) ); }
+	/** Estrelinhas girando em cima da cabeça de quem ficou tonto */
+	tonteia( em, n = 1, l = 3 ) { const o = this.P.tontura(), t0 = this.b, h = new THREE.Vector3(); this.ate( t0 + n + .2 ); this.k.objeto( o, ( g, dt, db ) => { const b = this.b - t0; osso( em, 'head', h ); g.position.set( h.x, h.y + ( em.pers ? .24 : .34 ), h.z ); g.rotation.set( .22 * Math.sin( b * 3 ), g.rotation.y + db * 3.4, .16 ); g.scale.setScalar( Math.max( .001, F.passa( lim( b * 5 ) ) * lim( ( n + .2 - b ) * 5 ) ) ); return b >= n + .2 || ! this.vivo; } ); void l; return this; }
 	efeito( em, nome, n, dados ) { this.mundo.efeito?.( em, nome, n, dados ); }
 
 	// ───────────── câmera, som e fala

@@ -3,26 +3,30 @@
 // e `atualiza( dt )` em todo quadro, depois de `pers.atualiza( dt )` de todo mundo.
 import * as THREE from 'three/webgpu';
 import { ELENCO } from '../elenco/dados.js';
-import { batida, tintas } from './comum.js';
+import { batida, tintas, CAMADA } from './comum.js';
+import { chapa, metal } from '../elenco/armas.js';
+import { Estoque } from './objetos/junta.js';
 import { Kit } from './kit.js';
 import { Ato } from './ato.js';
 import { esqueceSilhueta, silhueta } from './vultos.js';
 
 const FICHA = {
-	joseph: () => import( './joseph.js' )
+	joseph: () => import( './joseph.js' ), b3nny: () => import( './b3nny.js' ), bennet: () => import( './bennet.js' ), omnimark: () => import( './omnimark.js' )
 };
 const idDe = q => q.pers?.nome ?? q.id, cor = {};
+const estrela5 = () => { const s = new THREE.Shape(); for ( let i = 0; i < 10; i ++ ) { const a = i / 10 * Math.PI * 2, r = i % 2 ? .034 : .078; s[ i ? 'lineTo' : 'moveTo' ]( Math.sin( a ) * r, Math.cos( a ) * r ); } s.closePath(); return s; };
 
 export class Poderes {
 
 	constructor( mundo ) {
 
-		this.mundo = mundo; this.kit = new Kit( mundo ); this.fichas = {}; this.atos = []; this.espera = new WeakMap(); this.filtros = new Set(); this.b = null;
+		this.mundo = mundo; this.kit = new Kit( mundo ); this.fichas = {}; this.atos = []; this.espera = new WeakMap(); this.filtros = new Set(); this.parados = new Set(); this.b = null;
 		// quem quiser mudar um dano no caminho (bloqueio, escudo, tempo parado) entra aqui: ( d ) => false para cancelar, ou muda d.base e d.em
 		const conta = this.dano0 = mundo.dano; mundo.dano = ( de, em, base, op = {} ) => { const d = { de, em, base, op }; if ( ! op.direto ) for ( const f of [ ...this.filtros ] ) if ( f( d ) === false ) return 0; return conta.call( mundo, d.de, d.em, d.base, d.op ); };
 
 	}
 
+	tontura() { this.tontos ??= new Estoque( 6, () => { const g = new THREE.Group(), m = this.ouro ??= metal( '#ffc21f', .22 ); this.geoEstrela ??= chapa( estrela5(), .035, .012, 2 ); for ( let i = 0; i < 4; i ++ ) { const o = new THREE.Mesh( this.geoEstrela, m ), a = i / 4 * Math.PI * 2; o.position.set( Math.cos( a ) * .24, 0, Math.sin( a ) * .24 ); o.rotation.y = - a; o.layers.set( CAMADA ); o.castShadow = true; g.add( o ); } return g; } ); return this.tontos.pega(); }
 	tintas( quem ) { const id = idDe( quem ); return cor[ id ] ??= tintas( ELENCO[ id ] ?? { tinta: [ '#ffffff', '#ffe500', '#ff7a1a' ] } ); }
 	recursos( quem ) { return this.fichas[ idDe( quem ) ] ?? {}; }
 
@@ -33,6 +37,22 @@ export class Poderes {
 		if ( pers ) { this.kit.corpo.ator( pers ); silhueta( pers ); } return this.fichas[ id ];
 
 	}
+
+	// ───────────── tempo parado: dois poderes podem parar o tempo juntos, e a cor só volta quando o último soltar
+
+	get tempoParado() { return this.parados.size > 0; }
+	paraTempo( dono, n, exceto, op ) { const ja = this.tempoParado; this.parados.add( dono ); if ( ja ) return; this.kit.rapidez = 0; this.mundo.tempo?.para?.( n, exceto ); this.kit.tela.semCor( .9, op ); }
+	voltaTempo( dono ) { if ( ! this.parados.delete( dono ) || this.parados.size ) return; this.kit.rapidez = 1; this.kit.tela.semCor( 0 ); }
+
+	// ───────────── troca de corpo (B3NNY e BENNET)
+
+	/** Traz outro personagem já carregado. O jogo pode dar o dele com mundo.personagem( id ) */
+	async traz( id ) { this.trazidos ??= {}; if ( this.trazidos[ id ] ) return this.trazidos[ id ]; return this.trazidos[ id ] = await ( async () => { const p = await this.mundo.personagem?.( id ) ?? await ( await import( '../elenco/personagem.js' ) ).Personagem.carrega( id, ELENCO[ id ] ); if ( ! p.grupo.parent ) { p.grupo.visible = false; this.mundo.cena.add( p.grupo ); } this.mundo.ambienta?.( p ); this.kit.corpo.ator( p ); silhueta( p ); return p; } )(); }
+	/** Troca o corpo de um lutador e devolve o antigo */
+	troca( quem, pers ) { const a = quem.pers; if ( a === pers ) return a; if ( this.mundo.troca ) this.mundo.troca( quem, pers ); else { a.grupo.visible = false; pers.grupo.visible = true; pers.grupo.position.copy( quem.pos ); pers.giro = quem.rumo; quem.pers = pers; quem.grupo = pers.grupo; } quem.altura = pers.altura; quem.raio = pers.nome === 'bennet' ? .62 : .36; return a; }
+
+	/** O jogo pergunta antes de dar um golpe comum: algum poder ligado muda ele (mergulho do voo, carro, raio de sol)? */
+	golpe( quem, tipo, { nota } = {} ) { for ( let i = this.atos.length - 1; i >= 0; i -- ) { const a = this.atos[ i ]; if ( a.quem === quem && a.vivo && a.aoGolpear ) { const r = a.aoGolpear( tipo, nota ); if ( r ) return r; } } return null; }
 
 	_espera( quem ) { let e = this.espera.get( quem ); if ( ! e ) this.espera.set( quem, e = {} ); return e; }
 	recarga( quem, i ) { return Math.max( 0, Math.ceil( ( this._espera( quem )[ idDe( quem ) + i ] ?? - 1 ) - batida.b - .5 ) ); }
@@ -61,10 +81,10 @@ export class Poderes {
 	}
 
 	/** Para tudo de alguém (saiu de cena, trocou de personagem) */
-	limpa( quem ) { for ( const a of [ ...this.atos ] ) if ( ! quem || a.quem === quem ) a.acaba(); this.atos = this.atos.filter( a => a.vivo ); if ( ! quem ) this.filtros.clear(); if ( quem?.pers ) { this.kit.corpo.esquece( quem.pers ); } this.espera.delete( quem ); }
+	limpa( quem ) { for ( const a of [ ...this.atos ] ) if ( ! quem || a.quem === quem ) a.acaba(); this.atos = this.atos.filter( a => a.vivo ); if ( ! quem ) { this.filtros.clear(); this.parados.clear(); this.kit.limpa(); } if ( quem?.pers ) { this.kit.corpo.esquece( quem.pers ); } this.espera.delete( quem ); }
 	esquece( pers ) { this.kit.corpo.esquece( pers ); esqueceSilhueta( pers ); }
 
-	descarta() { this.limpa(); for ( const id in this.fichas ) this.fichas[ id ].descarta?.(); this.kit.descarta(); this.mundo.dano = this.dano0; this.fichas = {}; }
+	descarta() { this.limpa(); this.tontos?.descarta(); for ( const id in this.fichas ) this.fichas[ id ].descarta?.(); this.kit.descarta(); this.mundo.dano = this.dano0; this.fichas = {}; }
 
 }
 
@@ -83,4 +103,3 @@ export async function demonstra( pers, i, cena, camera, op = {} ) {
 }
 /** Tira da memória os poderes e os infláveis criados pela demonstração */
 export function descartaDemonstra( cena ) { palcos.get( cena )?.descarta(); palcos.delete( cena ); }
-void THREE;

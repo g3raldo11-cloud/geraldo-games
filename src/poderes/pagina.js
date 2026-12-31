@@ -18,7 +18,7 @@ async function escolhe( novo, k, h = hora ) {
 
 	demo?.para(); demo = null; if ( per ) per.grupo.visible = false; id = novo; i = k; per = elenco[ id ] ??= await Personagem.carrega( id, ELENCO[ id ] ); if ( ! per.grupo.parent ) cen.cena.add( per.grupo );
 	if ( ! cen.h || hora !== h || ! per.temAmbiente ) { hora = h; quad.hora( await cen.poeHora( hora, per.altura ) ); for ( const n in elenco ) elenco[ n ].temAmbiente = false; } per.ambiente( cen.ambienteP, 1 ); per.temAmbiente = true; per.grupo.visible = true; per.giro = 0; per.grupo.position.set( 0, 0, 0 );
-	quad.f.foco.value = 7; quad.f.alcance.value = 9; quad.f.borrao.value = 3 * innerHeight / 1080; demo = await demonstra( per, i, cen.cena, cam, { renderer: r, tela: quad.f, nota: Q.get( 'nota' ) ?? 'PERFEITO', laco: ! foto, espera: 1 } ); botoes(); return demo;
+	quad.f.foco.value = 7; quad.f.alcance.value = 9; quad.f.borrao.value = 3 * innerHeight / 1080; demo = await demonstra( per, i, cen.cena, cam, { renderer: r, tela: quad.f, ambienta: p => p.ambiente( cen.ambienteP, 1 ), nota: Q.get( 'nota' ) ?? 'PERFEITO', laco: ! foto, espera: 1 } ); botoes(); return demo;
 
 }
 function botoes() {

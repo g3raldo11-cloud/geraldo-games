@@ -34,7 +34,7 @@ function matBobo( i ) {
 	if ( mats[ i ] ) return mats[ i ]; const m = new THREE.MeshPhysicalNodeMaterial( { clearcoat: .35, clearcoatRoughness: .22 } ), t = texture( pele( i ), uv() ).rgb, dor = doObjeto( 'dor', 0 ), raiva = doObjeto( 'raiva', 0 ), frio = doObjeto( 'frio', 0 ), n = mx_noise_float( positionLocal.mul( vec3( 9, 3, 9 ) ) );
 	m.colorNode = mix( mix( t, t.mul( vec3( 1.7, .42, .34 ) ), raiva.mul( .75 ) ), vec3( t.dot( vec3( .33 ) ) ).mul( vec3( .75, .85, 1.1 ) ), frio.mul( .8 ) ); m.roughnessNode = n.mul( .10 ).add( .36 );
 	const p = positionLocal, h = q => mx_noise_float( q.mul( vec3( 16, 5, 16 ) ) ).mul( .0045 ).mul( smoothstep( .35, 0, abs( q.y.sub( 1.17 ) ) ).add( smoothstep( .3, 0, q.y ) ).add( .25 ) ), e = .004, a = h( p ), gr = vec3( h( p.add( vec3( e, 0, 0 ) ) ).sub( a ), h( p.add( vec3( 0, e, 0 ) ) ).sub( a ), h( p.add( vec3( 0, 0, e ) ) ).sub( a ) ).div( e ); m.normalNode = transformNormalToView( normalLocal.sub( gr.sub( normalLocal.mul( dot( gr, normalLocal ) ) ) ).normalize() );
-	const fr = abs( dot( normalView, positionViewDirection ) ).oneMinus(); m.emissiveNode = vec3( 1, .92, .85 ).mul( clima.tinta ).mul( dor ).mul( fr.mul( .8 ).add( .35 ) ).add( vec3( 1, .06, .02 ).mul( clima.tinta ).mul( raiva ).mul( fr.pow( 2 ) ).mul( .5 ) ); return mats[ i ] = m;
+	const fr = abs( dot( normalView, positionViewDirection ) ).oneMinus(); m.emissiveNode = vec3( 1, .92, .85 ).mul( clima.tinta ).mul( dor ).mul( fr.pow( 1.8 ).mul( .55 ).add( .05 ) ).add( vec3( 1, .06, .02 ).mul( clima.tinta ).mul( raiva ).mul( fr.pow( 2 ) ).mul( .5 ) ); return mats[ i ] = m;
 
 }
 
@@ -63,7 +63,7 @@ export class Bobo {
 		if ( medo && ! this.fora ) { const j = this.palco.mundo.jogador.pos; v.set( this.pos.x - j.x, 0, this.pos.z - j.z ).normalize(); this.rumo += volta( Math.atan2( v.x, v.z ) - this.rumo ) * Math.min( 1, dt * 7 ); if ( Math.hypot( this.pos.x - this.casa.x, this.pos.z - this.casa.z ) < 1.6 ) this.pos.addScaledVector( v, dt * 1.5 ); this.a.y += Math.sin( b * 40 ) * .02; }
 		if ( ! this.fora ) { this.pos.addScaledVector( this.vel, dt ); this.vel.y -= 13 * dt; const piso = this.palco.piso( this.pos.x, this.pos.z ); if ( this.pos.y < piso ) { this.pos.y = piso; if ( this.vel.y < - 2 ) { this.vAm -= Math.min( 6, - this.vel.y ); this.vel.y *= - .32; } else this.vel.y = 0; const f = Math.exp( - 3.4 * dt ); this.vel.x *= f; this.vel.z *= f; } }
 		// pêndulo com o peso embaixo + amassado de borracha
-		const k = this.tem( 'mogado' ) ? 26 : 46; for ( const e of [ 'x', 'y' ] ) { const p = Math.sin( this.a[ e ] ) * k + ( e === 'x' && this.tem( 'mogado' ) ? 8 : 0 ); this.va[ e ] += - p * dt; this.va[ e ] *= Math.exp( - 1.9 * dt ); this.a[ e ] = lim( this.a[ e ] + this.va[ e ] * dt, - 1.45, 1.45 ); if ( Math.abs( this.a[ e ] ) >= 1.45 ) this.va[ e ] *= - .35; }
+		if ( this.tem( 'arrastado' ) ) { this.a.y = - 1.32; this.a.x = 0; this.va.set( 0, 0 ); } const k = this.tem( 'mogado' ) ? 26 : 46; for ( const e of [ 'x', 'y' ] ) { const p = Math.sin( this.a[ e ] ) * k + ( e === 'x' && this.tem( 'mogado' ) ? 8 : 0 ); this.va[ e ] += - p * dt; this.va[ e ] *= Math.exp( - 1.9 * dt ); this.a[ e ] = lim( this.a[ e ] + this.va[ e ] * dt, - 1.45, 1.45 ); if ( Math.abs( this.a[ e ] ) >= 1.45 ) this.va[ e ] *= - .35; }
 		this.vAm += ( - this.amassa * 260 - this.vAm * 14 ) * dt; this.amassa = lim( this.amassa + this.vAm * dt, - .55, .4 );
 		const G = this.golpeia; let inc = 0; if ( G ) { const q = ( b - G.t0 ) / ( G.t - G.t0 ); this.rumo += volta( Math.atan2( G.em.pos.x - this.pos.x, G.em.pos.z - this.pos.z ) - this.rumo ) * Math.min( 1, dt * 10 ); inc = q < .75 ? - .42 * F.dois( q / .75 ) : q < 1 ? - .42 + 1.15 * F.entra( ( q - .75 ) / .25 ) : .73 * ( 1 - lim( ( q - 1 ) * 1.6 ) ); if ( q >= 1 && ! G.foi ) { G.foi = true; if ( ! G.falha ) this.palco.mundo.dano( this, G.em, G.base, { tipo: 'pesado', nota: null } ); } if ( q > 1.8 ) this.golpeia = null; } this.inc = inc; this.poe();
 
@@ -80,17 +80,19 @@ function balao() { const g = new THREE.PlaneGeometry( .52, .36 ), c = document.c
 
 export class Palco {
 
-	constructor( cena, camera, { renderer = null, tela = null, cidade = null, qualidade } = {} ) {
+	constructor( cena, camera, op = {} ) {
+
+		const { renderer = null, tela = null, cidade = null, qualidade } = op;
 
 		this.cena = cena; this.camera = camera; this.piso = ( x, z ) => cidade?.chao?.( x, z, 2 ) ?? 0; this.gelo = 0; this.escalaT = 1; this.lentoAte = 0; this.paradoAte = 0; this.sacode = 0; this.registro = []; this.agenda = []; this.bobos = []; this.grupo = new THREE.Group(); this.grupo.name = 'palco'; cena.add( this.grupo );
 		const P = this, M = this.mundo = {
 
-			cena, camera, renderer, tela, cidade: cidade ?? { chao: () => 0, empurra: () => false, raio: () => null, quebra: () => 0 }, ritmo, qualidade, jogador: null, lutadores: [], tiros: [],
+			demo: true, cena, camera, renderer, tela, ambienta: op.ambienta, cidade: cidade ?? { chao: () => 0, empurra: () => false, raio: () => null, quebra: () => 0 }, ritmo, qualidade, jogador: null, lutadores: [], tiros: [],
 			alvos: ( q, c, r ) => M.lutadores.filter( x => x !== q && x.lado !== q.lado && x.vivo && Math.hypot( x.pos.x - c.x, x.pos.z - c.z ) <= r + x.raio ).sort( ( a, z ) => a.pos.distanceToSquared( c ) - z.pos.distanceToSquared( c ) ),
 			dano( de, em, base, o = {} ) { const b = batida.b; P.registro.push( { o: 'dano', b, erro: Math.abs( b * 2 - Math.round( b * 2 ) ) / 2, base, em: em.id, de: de?.id ?? de?.pers?.nome, tipo: o.tipo } ); em.levou = b; if ( em.bate ) { em.bate( lim( base / 45, .25, 2 ), o.empurra ); em.vida -= base * ( em.tem( 'raiva' ) ? 1.5 : 1 ) * ( P.duro ?? .35 ); if ( em.vida <= 0 && em.vivo && ! em.eterno ) { em.vida = 0; em.cai(); M.aoCair?.( em, de ); } } return base; },
 			efeito( em, nome, n, dados ) { P.registro.push( { o: 'efeito', b: batida.b, nome, n, em: em.id } ); em.efeitos?.set( nome, { ate: batida.b + n, dados } ); },
 			cura( em, q ) { P.registro.push( { o: 'cura', b: batida.b, q } ); em.vida = Math.min( em.vidaMax, em.vida + q ); }, hype( em, q ) { em.hype = lim( ( em.hype ?? 0 ) + q, 0, 100 ); },
-			tempo: { congela( n ) { P.gelo = Math.max( P.gelo, n / 60 ); }, lento( f, n ) { P.escalaT = f; P.lentoAte = batida.b + n; }, para( n, exceto ) { P.paradoAte = batida.b + n; P.exceto = exceto; } },
+			tempo: { congela( n ) { P.gelo = Math.max( P.gelo, n / 60 ); }, lento( f, n ) { P.escalaT = f; P.lentoAte = batida.b + n; }, para( n, exceto ) { P.paradoAte = Math.max( P.paradoAte, batida.b + n ); P.exceto = exceto; } },
 			corte( o ) { P.plano = { ...o, ate: batida.b + o.batidas, t0: batida.b }; }, treme( f ) { P.sacode = Math.max( P.sacode, f ); }, som( nome ) { P.registro.push( { o: 'som', b: batida.b, nome } ); }, emBatidas( n, fn ) { const x = { t: batida.b + n, fn }; P.agenda.push( x ); return () => { P.agenda = P.agenda.filter( y => y !== x ); }; }, fala( t ) { P.registro.push( { o: 'fala', t } ); }
 
 		};
@@ -108,7 +110,7 @@ export class Palco {
 		q.altura = pers.altura * ( pers.fator ?? 1 ); q.rumo = rumo; pers.giro = rumo; pers.rumo = 0; q.pos.set( x0, this.piso( x0, p.z ?? 0 ), p.z ?? 0 ); pers.grupo.position.copy( q.pos ); q.efeitos.clear(); q.vida = 70; this.mundo.lutadores.length = 0; this.mundo.lutadores.push( q );
 		while ( this.bobos.length < L.length ) { const b = new Bobo( this, this.bobos.length ); this.bobos.push( b ); this.grupo.add( b.grupo ); }
 		this.bobos.forEach( ( b, i ) => { b.grupo.visible = i < L.length; if ( i >= L.length ) return; const x = q.pos.x + L[ i ][ 0 ], z = q.pos.z + L[ i ][ 1 ]; b.eterno = L[ i ][ 2 ] === 'eterno'; b.zera( x, z, Math.atan2( q.pos.x - x, q.pos.z - z ) ); if ( L[ i ][ 3 ] ) b.vida = L[ i ][ 3 ]; b.atualiza( 0 ); this.mundo.lutadores.push( b ); } );
-		for ( const t of this.mundo.tiros ) t.grupo.removeFromParent(); this.mundo.tiros.length = 0; this.agenda.length = 0; this.duro = p.duro ?? .35; this.plano = null; p.antes?.( this, q );
+		for ( const t of this.mundo.tiros ) t.grupo.removeFromParent(); this.mundo.tiros.length = 0; this.agenda.length = 0; this.duro = p.duro ?? .35; this.plano = null; this.meio = 0; this.largo = p.cam?.larg ?? 5.4; q.multi = 1; q.voo = 0; for ( const o of this.poderes.kit.chao.l ) this.poderes.kit.chao.some( o, .4 ); p.antes?.( this, q );
 
 	}
 
@@ -123,7 +125,7 @@ export class Palco {
 		return { batidas: d.ocupa ?? 1, atualiza: dt => this.atualiza( dt ), para: () => this.para(), palco: this, get usando() { return A.uso; } };
 
 	}
-	para() { const A = this.atual; if ( ! A ) return; this.poderes.limpa( A.pers.lutador ); this.poderes.kit.corpo.ator( A.pers ).seq = null; A.pers.cara = null; A.pers.giro = 0; A.pers.grupo.position.set( 0, 0, 0 ); this.bobos.forEach( b => b.grupo.visible = false ); this.mundo.lutadores.length = 0; if ( A.enquadra && this.cam0.q ) { this.camera.position.copy( this.cam0.pos ); this.camera.quaternion.copy( this.cam0.q ); } this.atual = null; }
+	para() { const A = this.atual; if ( ! A ) return; this.poderes.limpa(); const L = A.pers.lutador; if ( L.pers !== A.pers ) this.poderes.troca( L, A.pers ); L.pers = A.pers; L.grupo = A.pers.grupo; L.multi = 1; L.voo = 0; const at = this.poderes.kit.corpo.ator( A.pers ); if ( at ) at.seq = null; this.paradoAte = this.lentoAte = 0; A.pers.cara = null; A.pers.giro = 0; A.pers.grupo.position.set( 0, 0, 0 ); this.bobos.forEach( b => b.grupo.visible = false ); this.mundo.lutadores.length = 0; if ( A.enquadra && this.cam0.q ) { this.camera.position.copy( this.cam0.pos ); this.camera.quaternion.copy( this.cam0.q ); } this.atual = null; }
 
 	/** Quanto tempo passa para o mundo neste quadro (congelada, câmera lenta) */
 	passoDe( dt ) { return this.gelo > 0 ? 0 : dt * ( batida.b < this.lentoAte ? this.escalaT : 1 ); }
@@ -139,19 +141,23 @@ export class Palco {
 		}
 		for ( const x of this.agenda.filter( x => x.t <= batida.b ) ) { this.agenda.splice( this.agenda.indexOf( x ), 1 ); x.fn(); }
 		for ( const b of this.bobos ) if ( b.grupo.visible ) b.atualiza( d, parado || b.fora === 'preso' ); if ( ! parado ) for ( const t of [ ...M.tiros ] ) t.passo();
-		this.poderes.atualiza( d ); if ( A?.enquadra ) this.filma( dt, A );
+		const J = M.jogador; if ( A && J.pers !== A.pers ) { J.pers.giro = J.rumo; J.pers.atualiza( d, this.camera ); } this.poderes.atualiza( d ); if ( A?.enquadra ) this.filma( dt, A );
 
 	}
 
+	/** Câmera da demonstração: de lado, com todo mundo no quadro; os cortes dos poderes passam na frente */
 	filma( dt, A ) {
 
-		const c = this.camera, p = this.palcoDef.cam ?? {}, q = M_( this ), asp = c.aspect, meia = Math.tan( c.fov * Math.PI / 360 ), larg = p.larg ?? 5.4, D = Math.max( ( p.alt ?? 2.7 ) / 2 / meia, larg / 2 / meia / asp ), foco = v.set( ( p.x ?? 0 ) + ( p.segue ? q.pos.x - ( this.palcoDef.x ?? - ( this.palcoDef.dist ?? 2.3 ) * .5 ) : 0 ), ( p.y ?? 1.08 ) + ( p.segue ? q.pos.y * .7 : 0 ), 0 ), P = this.plano;
-		const g = p.gira ?? - .10; w.set( foco.x + Math.sin( g ) * D, foco.y + ( p.sobe ?? .38 ), foco.z + Math.cos( g ) * D ); if ( P && batida.b < P.ate ) { w.copy( P.pos ); foco.copy( P.olha ); this.posA.copy( w ); this.olhaA.copy( foco ); this.cortou = true; } else if ( this.cortou || ! this.camPronta ) { this.posA.copy( w ); this.olhaA.copy( foco ); this.cortou = false; this.camPronta = true; } else { const k = 1 - Math.exp( - 6 * dt ); this.posA.lerp( w, k ); this.olhaA.lerp( foco, k ); }
-		this.sacode *= Math.exp( - 8 * dt ); const s = this.sacode * .06, t = batida.b * 40; c.position.copy( this.posA ); c.position.x += Math.sin( t * 1.7 ) * s; c.position.y += Math.sin( t * 2.3 ) * s; c.lookAt( this.olhaA.x + Math.sin( t * 1.3 ) * s * .5, this.olhaA.y + Math.cos( t * 1.9 ) * s * .5, this.olhaA.z ); c.updateMatrixWorld();
+		const c = this.camera, p = this.palcoDef.cam ?? {}, q = this.mundo.jogador, meia = Math.tan( c.fov * Math.PI / 360 ), P = this.plano, corte = P && batida.b < P.ate, k = this.cortou || ! this.camPronta ? 1 : 1 - Math.exp( - 5 * dt );
+		let a = q.pos.x, z = a, y = q.pos.y; for ( const b of this.bobos ) if ( b.grupo.visible && b.vivo ) { a = Math.min( a, b.pos.x ); z = Math.max( z, b.pos.x ); }
+		const larg = lim( Math.max( p.larg ?? 5.4, z - a + 2.4 ), 3, p.max ?? 9.5 ), meio = lim( ( a + z ) / 2 + ( p.x ?? 0 ), a + larg / 2 - 1.4, z ); this.meio += ( meio - this.meio ) * k; this.largo += ( larg - this.largo ) * k; this.alto = ( this.alto ?? 0 ) + ( ( p.segue === false ? 0 : lim( y * .75, 0, 6 ) ) - ( this.alto ?? 0 ) ) * k;
+		const D = Math.max( ( p.alt ?? 2.7 ) / 2 / meia, this.largo / 2 / meia / c.aspect ), foco = v.set( this.meio, ( p.y ?? 1.08 ) + this.alto, 0 ), g = p.gira ?? - .10; w.set( foco.x + Math.sin( g ) * D, foco.y + ( p.sobe ?? .38 ), foco.z + Math.cos( g ) * D );
+		if ( corte ) { w.copy( P.pos ); foco.copy( P.olha ); } this.cortou = corte; this.camPronta = true; this.posA.copy( w ); this.olhaA.copy( foco );
+		this.sacode *= Math.exp( - 8 * dt ); const s = Math.min( this.sacode, 1.6 ) * .06, t = batida.b * 40; c.position.copy( this.posA ); c.position.x += Math.sin( t * 1.7 ) * s; c.position.y += Math.sin( t * 2.3 ) * s; c.lookAt( this.olhaA.x + Math.sin( t * 1.3 ) * s * .5, this.olhaA.y + Math.cos( t * 1.9 ) * s * .5, this.olhaA.z ); c.updateMatrixWorld();
 
 	}
 
 	descarta() { this.para(); this.poderes.descarta(); this.grupo.removeFromParent(); this.bobos.length = 0; }
 
 }
-const M_ = P => P.mundo.jogador; void VOLTA; void float;
+void VOLTA; void float;

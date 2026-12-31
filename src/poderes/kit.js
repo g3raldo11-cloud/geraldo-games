@@ -48,6 +48,9 @@ export class Kit {
 
 	}
 
+	/** Some com tudo o que ficou de um poder. em batidas: quanto demora para apagar */
+	limpa( em = .25 ) { for ( const o of this.chao.l ) this.chao.some( o, em ); for ( const o of this.feixes.l ) this.feixes.apaga( o, em ); for ( const o of this.vultos.l ) this.vultos.some( o, em ); this.letras.some( this.letras.l, em ); for ( const o of this.estouros.l ) { o.v.preso = false; } for ( const x of this.objetos ) { x.vivo = false; } for ( const x of this.luzes.l ) if ( x.fixa ) this.luzes.apaga( { x, id: x.id }, em ); this.tela.limpa(); this.rapidez = 1; }
+
 	/** Desenha uma vez, escondido, tudo o que este personagem usa: a placa prepara os programas na tela de carregar */
 	aquece( liga ) { for ( const o of [ this.po.malha, this.faisca.malha, this.fitas.malha ] ) o.visible = o.visible || liga; }
 

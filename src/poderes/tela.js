@@ -34,7 +34,7 @@ export class Tela {
 
 	atualiza( db, dt, camera ) {
 
-		const u = this.u, A = this.alvo; u.escuro.value = suave( u.escuro.value, A.escuro, A.escuro > u.escuro.value ? 16 : 7, dt ); u.pb.value = A.pb ? A.pb : suave( u.pb.value, 0, 6, dt ); if ( A.pb && u.varre.value < 1 ) u.varre.value = Math.min( 1, u.varre.value + db / ( this.varreEm || .01 ) );
+		const u = this.u, A = this.alvo; u.escuro.value = suave( u.escuro.value, A.escuro, A.escuro > u.escuro.value ? 16 : 7, dt ); u.pb.value = A.pb ? A.pb : suave( u.pb.value, 0, 32, dt ); if ( A.pb && u.varre.value < 1 ) u.varre.value = Math.min( 1, u.varre.value + db / ( this.varreEm || .01 ) );
 		if ( this.ponto && camera ) { const p = this.ponto().clone().project( camera ); u.centro.value.set( p.x * .5 + .5, .5 - p.y * .5 ); }
 		this.claroF = Math.max( 0, this.claroF - db * 3.4 ); u.claro.value = this.claroF * this.claroF; this.riscoF = Math.max( 0, this.riscoF - db * 1.5 ); u.risco.value = Math.min( 1, this.riscoF ); u.vez.value = ( u.vez.value + 1 ) % 97;
 		this.escuro.visible = u.escuro.value > .004; this.claro.visible = u.claro.value > .004; this.riscos.visible = u.risco.value > .01;
@@ -42,6 +42,7 @@ export class Tela {
 
 	}
 
+	limpa() { this.alvo.escuro = this.alvo.pb = this.claroF = this.riscoF = 0; }
 	descarta() { for ( const o of [ this.escuro, this.pb, this.claro, this.riscos ] ) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); } }
 
 }

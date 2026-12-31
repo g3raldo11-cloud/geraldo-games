@@ -105,13 +105,16 @@ function escreve( camada, sr, bpm ) {
 
 }
 
+/** Relógio de parede em segundos. O robô de teste troca por um dele */
+export const parede = { agora: () => performance.now() / 1000 };
+
 const espera = () => new Promise( ok => setTimeout( ok, 0 ) );
 
 export class Musica {
 
 	constructor() {
 
-		this.ctx = null; this.bat0 = 0; this.t0 = performance.now() / 1000; this.bpm = ritmo.bpm; this.nivel = 0; this.volume = { musica: .8, efeitos: .9 }; this.fontes = []; this.camadas = []; this.trilhas = new Map(); this.erro = 0; this.parada = null;
+		this.ctx = null; this.bat0 = 0; this.t0 = parede.agora(); this.desvio = 0; this.bpm = ritmo.bpm; this.nivel = 0; this.volume = { musica: .8, efeitos: .9 }; this.fontes = []; this.camadas = []; this.trilhas = new Map(); this.erro = 0; this.parada = null;
 		ritmo.relogio = () => this.batida() * 60 / ritmo.bpm;
 
 	}
@@ -119,15 +122,15 @@ export class Musica {
 	// ───────────── relógio
 
 	/** Batida que o jogador está ouvindo agora (ou estava, no instante ms do performance.now) */
-	batida( ms = performance.now() ) { return this.bat0 + ( ms / 1000 - this.t0 ) * this.bpm / 60; }
+	batida( ms ) { return this.bat0 + ( ( ms === undefined ? parede.agora() : ms / 1000 ) - this.t0 ) * this.bpm / 60; }
 	/** Instante do WebAudio em que uma batida soa */
 	quando( bat ) { return this.t0 + ( bat - this.bat0 ) * 60 / this.bpm - this.desvio; }
-	mudaBpm( bpm ) { this.bat0 = this.batida(); this.t0 = performance.now() / 1000; this.bpm = ritmo.bpm = bpm; if ( this.ctx ) this.recomeca(); }
+	mudaBpm( bpm ) { this.bat0 = this.batida(); this.t0 = parede.agora(); this.bpm = ritmo.bpm = bpm; if ( this.ctx ) this.recomeca(); }
 
 	/** O relógio da tela segue o do som sem dar pulo */
 	acerta() {
 
-		const c = this.ctx; if ( ! c || c.state !== 'running' ) return; const d = performance.now() / 1000 - ( c.currentTime - ( c.outputLatency || c.baseLatency || 0 ) );
+		const c = this.ctx; if ( ! c || c.state !== 'running' ) return; const d = parede.agora() - ( c.currentTime - ( c.outputLatency || c.baseLatency || 0 ) );
 		if ( Math.abs( d - this.desvio ) > .12 ) { this.desvio = d; this.recomeca(); return; }
 		this.erro += ( d - this.desvio - this.erro ) * .01; if ( Math.abs( this.erro ) > .006 ) { const e = this.erro * .02; this.desvio += e; this.t0 += e; this.erro -= e; }
 
@@ -140,7 +143,7 @@ export class Musica {
 
 		if ( this.ctx ) { if ( this.ctx.state === 'suspended' ) await this.ctx.resume(); return; }
 		const c = this.ctx = new ( globalThis.AudioContext ?? globalThis.webkitAudioContext )( { latencyHint: 'interactive' } ); c.resume?.();
-		this.desvio = performance.now() / 1000 - ( c.currentTime - ( c.outputLatency || c.baseLatency || 0 ) );
+		this.desvio = parede.agora() - ( c.currentTime - ( c.outputLatency || c.baseLatency || 0 ) );
 		const lim = this.saida = c.createDynamicsCompressor(); Object.assign( lim.threshold, { value: - 9 } ); lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .12; lim.connect( c.destination );
 		this.abafo = c.createBiquadFilter(); this.abafo.type = 'lowpass'; this.abafo.frequency.value = 20000; this.abafo.Q.value = .8; this.gMusica = c.createGain(); this.gMusica.gain.value = this.volume.musica; this.gMusica.connect( this.abafo ).connect( lim );
 		this.gEfeitos = c.createGain(); this.gEfeitos.gain.value = this.volume.efeitos; this.gEfeitos.connect( lim );
@@ -175,7 +178,7 @@ export class Musica {
 	silencia( sim ) { this.parada = sim; this.poeNivel( this.nivel ); }
 	poeVolume( m, e ) { this.volume = { musica: m, efeitos: e }; if ( this.ctx ) { this.gMusica.gain.value = m; this.gEfeitos.gain.value = e; } }
 	dorme() { this.pausada = this.batida(); this.ctx?.suspend(); }
-	acorda() { if ( this.pausada === undefined ) return; this.bat0 = this.pausada; this.t0 = performance.now() / 1000; this.pausada = undefined; const volta = () => { if ( ! this.ctx ) return; this.desvio = performance.now() / 1000 - ( this.ctx.currentTime - ( this.ctx.outputLatency || this.ctx.baseLatency || 0 ) ); this.recomeca(); }; if ( this.ctx ) this.ctx.resume().then( volta ); }
+	acorda() { if ( this.pausada === undefined ) return; this.bat0 = this.pausada; this.t0 = parede.agora(); this.pausada = undefined; const volta = () => { if ( ! this.ctx ) return; this.desvio = parede.agora() - ( this.ctx.currentTime - ( this.ctx.outputLatency || this.ctx.baseLatency || 0 ) ); this.recomeca(); }; if ( this.ctx ) this.ctx.resume().then( volta ); }
 
 }
 

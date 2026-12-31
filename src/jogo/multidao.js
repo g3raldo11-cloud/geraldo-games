@@ -5,7 +5,7 @@ import { Fn, attribute, uniform, instanceIndex, int, ivec2, vec2, vec3, vec4, fl
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CAMADA, RAIZ } from '../elenco/comum.js';
 
-const leitor = new GLTFLoader(), CORPOS = [ 'm01', 'm07', 'm09', 'm13', 'f01', 'f08', 'f12', 'm30' ], TETO = 40, NO = 22, LARG = NO * 3 + 6; // 22 ossos de 3 pontos + 6 pontos de dados
+const leitor = new GLTFLoader(), CORPOS = [ 'm01', 'm07', 'm09', 'm13', 'f01', 'f08', 'f12', 'm30' ], TETO = 40, NO = 23, LARG = NO * 3 + 6; // 23 ossos de 3 pontos + 6 pontos de dados
 const lim = ( x, a, b ) => Math.min( b, Math.max( a, x ) );
 
 /** Movimentos guardados em giros no mundo: servem para qualquer altura de corpo */
@@ -20,7 +20,7 @@ class Movimentos {
 
 }
 
-const PAIS = [ - 1, 0, 1, 2, 3, 4, 5, 4, 7, 8, 9, 1, 11, 12, 13, 4, 15, 16, 17, 1, 19, 20 ]; // Root pelvis spine1-3 neck head | clav uparm loarm hand thigh calf foot ball (l) | (r)... conferido na carga
+const PAIS = new Array( 23 ).fill( - 1 ); // quem é pai de quem: preenchido na carga
 
 export class Multidao {
 

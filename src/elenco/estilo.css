@@ -100,6 +100,12 @@ button { border: 0; background: none; padding: 0; cursor: pointer; text-align: i
 
 .legenda { grid-area: 3 / 2; align-self: end; justify-self: center; max-width: calc(620 * var(--u)); text-align: center; font-weight: 800; font-size: calc(36 * var(--u)); line-height: 1.15; paint-order: stroke fill; -webkit-text-stroke: calc(8 * var(--u)) #000; pointer-events: none !important; text-wrap: balance; }
 
+/* ── jogar: a tira maior da tela, na cor de quem está no palco, inchando na batida */
+.jogar { grid-area: 3 / 2; align-self: end; justify-self: center; display: block; padding: calc(10 * var(--u)) calc(58 * var(--u)) calc(14 * var(--u)); background: linear-gradient(var(--t1), var(--t2) 55%, var(--t3)); color: #000; font-weight: 900; font-stretch: 100%; font-size: calc(76 * var(--u)); line-height: 1; text-align: center; text-decoration: none; box-shadow: 0 0 0 calc(6 * var(--u)) #000, 0 calc(10 * var(--u)) calc(22 * var(--u)) rgb(0 0 0 / .6); transform: scale(calc(1 + .035 * var(--g, 0))); -webkit-tap-highlight-color: transparent; }
+.jogar:hover { background: #fff; } .jogar:active { transform: scale(.96); }
+.jogar + .verCreditos { order: 3; }
+.legenda { margin-bottom: calc(132 * var(--u)); }
+
 /* ── créditos */
 .verCreditos { grid-area: live; align-self: start; justify-self: end; background: #fff; color: #000; font-weight: 700; padding: calc(7 * var(--u)) calc(14 * var(--u)); box-shadow: 0 calc(5 * var(--u)) calc(9 * var(--u)) rgb(0 0 0 / .45); }
 .verCreditos:hover { background: #dcdcdc; }
@@ -144,7 +150,8 @@ button { border: 0; background: none; padding: 0; cursor: pointer; text-align: i
 	.relogio { position: fixed; z-index: 4; top: max(calc(12 * var(--u)), env(safe-area-inset-top)); right: calc(12 * var(--u)); }
 	.horas button { flex: 1; justify-content: center; padding: calc(10 * var(--u)) calc(12 * var(--u)); font-size: calc(24 * var(--u)); } .horas svg { display: none; }
 	.live { display: none; }
-	.legenda { position: fixed; z-index: 4; left: 0; right: 0; bottom: calc(40svh + 14 * var(--u)); max-width: none; padding: 0 calc(20 * var(--u)); }
+	.legenda { position: fixed; z-index: 4; left: 0; right: 0; bottom: calc(40svh + 14 * var(--u)); max-width: none; margin: 0; padding: 0 calc(20 * var(--u)); }
+	.jogar { order: 4; position: sticky; bottom: 0; z-index: 5; align-self: stretch; transform: none; font-size: calc(62 * var(--u)); padding-bottom: calc(14 * var(--u) + env(safe-area-inset-bottom)); box-shadow: 0 calc(-6 * var(--u)) 0 #000; }
 	.poderes button { padding-block: calc(11 * var(--u)); }
 	.verCreditos { order: 2; padding: calc(24 * var(--u)); text-align: center; box-shadow: none; background: #000; color: #fff; text-decoration: underline; }
 	.creditos dl { grid-template-columns: 1fr; gap: 0; } .creditos dd { margin-bottom: calc(16 * var(--u)); }
@@ -166,7 +173,8 @@ button { border: 0; background: none; padding: 0; cursor: pointer; text-align: i
 	.relogio { position: fixed; top: calc(16 * var(--u)); right: max(calc(16 * var(--u)), env(safe-area-inset-right)); padding: calc(6 * var(--u)); }
 	.horas button { flex: 1; justify-content: center; padding: calc(12 * var(--u)) calc(14 * var(--u)); font-size: calc(24 * var(--u)); } .horas svg { display: none; }
 	.verCreditos { display: block; width: calc(430 * var(--u)); padding: calc(18 * var(--u)); margin-top: calc(10 * var(--u)); box-shadow: none; }
-	.legenda { position: fixed; left: calc(460 * var(--u)); right: calc(460 * var(--u)); bottom: calc(14 * var(--u)); max-width: none; font-size: calc(30 * var(--u)); }
+	.legenda { position: fixed; left: calc(460 * var(--u)); right: calc(460 * var(--u)); bottom: calc(118 * var(--u)); max-width: none; margin: 0; font-size: calc(30 * var(--u)); }
+	.jogar { position: fixed; left: 50%; bottom: calc(18 * var(--u)); translate: -50% 0; font-size: calc(62 * var(--u)); padding: calc(10 * var(--u)) calc(48 * var(--u)) calc(14 * var(--u)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

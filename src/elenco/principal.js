@@ -16,7 +16,7 @@ const $ = s => document.querySelector( s ), lim = ( x, a, b ) => Math.min( b, Ma
 const suave = ( a, b, k, dt ) => a + ( b - a ) * ( 1 - Math.exp( - k * dt ) ), curva = t => t * t * ( 3 - 2 * t );
 const espera = s => new Promise( ok => setTimeout( ok, s * 1000 ) );
 
-const palco = $( '#palco' ), tela = $( '#tela' ), cartaz = $( '#cartaz' ), grade = $( '#grade' ), legenda = $( '#legenda' ), botao = $( '#virar' );
+const palco = $( '#palco' ), tela = $( '#tela' ), cartaz = $( '#cartaz' ), grade = $( '#grade' ), legenda = $( '#legenda' ), botao = $( '#virar' ), jogar = $( '#jogar' );
 const danca = new NomeDanca( $( '#nome' ) ), titulo = [ new NomeDanca( $( '#titulo1' ) ), new NomeDanca( $( '#titulo2' ), 2 ) ], chat = new Chat( $( '#chat' ) );
 const est = { id: null, atual: null, hora: 'sol', zoom: 0, z: 0, giro: 0, giroV: 0, az: 0, azA: 0, inc: 0, incA: 0, esforco: 0, ocupado: false, treme: 0, pb: 0, nf: 0, altRef: 1.94, centro: new THREE.Vector3(), olho: new THREE.Vector3( 0, 1.7, 0 ), desvio: [ 0, 0 ] };
 let r, cen, quad, cam, brasas, pedido = 0;
@@ -85,9 +85,13 @@ function pintaCartaz( id ) {
 
 	} );
 	botao.hidden = ! e.botao; botao.textContent = e.botao ?? ''; botao.disabled = true; // acende quando ele chega na praça
+	rumo( id );
 	cartaz.classList.remove( 'cola' ); void cartaz.offsetWidth; cartaz.classList.add( 'cola' );
 
 }
+
+/** o Jogar leva para a luta quem está no palco, na hora do dia escolhida */
+function rumo( id = est.id, h = est.hora ) { jogar.href = `./jogo.html${h === 'sol' ? '' : '?hora=' + h}#${id}`; }
 
 const EMPE = matchMedia( '(max-aspect-ratio: 29/20)' );
 const abrePoder = i => document.querySelectorAll( '#poderes button' ).forEach( ( b, j ) => b.setAttribute( 'aria-expanded', i === j ) );
@@ -212,7 +216,7 @@ async function mudaHora( h ) {
 	finally { est.escuro = 0; est.mudando = false; marcaHora(); }
 
 }
-const marcaHora = ( h = est.hora ) => document.querySelectorAll( '[data-hora]' ).forEach( b => { const s = b.dataset.hora === h; b.setAttribute( 'aria-checked', s ); b.tabIndex = s ? 0 : - 1; } );
+const marcaHora = ( h = est.hora ) => { rumo( est.id, h ); return document.querySelectorAll( '[data-hora]' ).forEach( b => { const s = b.dataset.hora === h; b.setAttribute( 'aria-checked', s ); b.tabIndex = s ? 0 : - 1; } ); };
 $( '.horas' ).onclick = ev => { const b = ev.target.closest( 'button' ); if ( b ) mudaHora( b.dataset.hora ); };
 $( '.horas' ).onkeydown = ev => { const d = { ArrowRight: 1, ArrowLeft: 2 }[ ev.key ]; if ( ! d ) return; ev.preventDefault(); const h = [ 'sol', 'tarde', 'noite' ], n = h[ ( h.indexOf( est.hora ) + d ) % 3 ]; $( `[data-hora=${n}]` ).focus(); mudaHora( n ); };
 $( '#esforco' ).oninput = ev => { est.esforco = ev.target.value / 100; ev.target.style.setProperty( '--e', ev.target.value ); };

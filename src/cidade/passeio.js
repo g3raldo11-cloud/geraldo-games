@@ -4,10 +4,11 @@ import { pass, screenUV, vec2, vec4, renderOutput, smoothstep, length, saturatio
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ritmo } from '../elenco/ritmo.js';
 import { CAMADA } from '../elenco/comum.js';
+import { CELULAR, CAPRICHO, NITIDEZ } from '../elenco/aparelho.js';
 import { Cidade, CHAO } from './cidade.js';
 
-const $ = s => document.querySelector( s ), par = new URLSearchParams( location.search ), teste = par.has( 'teste' ), toque = matchMedia( '(pointer: coarse)' ).matches, qual = + ( par.get( 'q' ) ?? ( toque ? .5 : 1 ) );
-const r = new THREE.WebGPURenderer( { antialias: false, powerPreference: 'high-performance', forceWebGL: par.has( 'webgl' ) } ); document.body.prepend( r.domElement ); await r.init(); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.setPixelRatio( teste ? 1 : Math.min( devicePixelRatio, toque ? 1.25 : 1.5 ) );
+const $ = s => document.querySelector( s ), par = new URLSearchParams( location.search ), teste = par.has( 'teste' ), qual = + ( par.get( 'q' ) ?? CAPRICHO ); document.body.classList.toggle( 'dedo', CELULAR );
+const r = new THREE.WebGPURenderer( { antialias: false, powerPreference: 'high-performance', forceWebGL: par.has( 'webgl' ) } ); document.body.prepend( r.domElement ); await r.init(); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.setPixelRatio( teste ? 1 : NITIDEZ );
 const cam = new THREE.PerspectiveCamera( 62, 1, .08, 1600 ); cam.layers.enable( CAMADA ); cam.layers.enable( CHAO );
 const cid = await Cidade.cria( r, { hora: par.get( 'hora' ) || 'sol', qualidade: qual, aviso: v => $( '#barra i' ).style.width = `${v * 100}%` } );
 
@@ -23,7 +24,7 @@ addEventListener( 'keydown', e => { if ( e.repeat ) return; tecla.add( e.code );
 let puxa = null, andou = 0; r.domElement.addEventListener( 'pointerdown', e => { puxa = { id: e.pointerId, x: e.clientX, y: e.clientY }; andou = 0; r.domElement.setPointerCapture( e.pointerId ); } );
 r.domElement.addEventListener( 'pointermove', e => { if ( puxa?.id !== e.pointerId ) return; const dx = e.clientX - puxa.x, dy = e.clientY - puxa.y; andou += Math.abs( dx ) + Math.abs( dy ); gira -= dx * .004; olha = Math.max( - 1.4, Math.min( 1.4, olha - dy * .0035 ) ); puxa.x = e.clientX; puxa.y = e.clientY; } );
 r.domElement.addEventListener( 'pointerup', () => { if ( andou < 6 ) { const d = cam.getWorldDirection( new THREE.Vector3() ), a = cid.raio( cam.position, d, 12 ); cid.quebra( a ? a.ponto : cam.position.clone().addScaledVector( d, 3 ), 1.8, 1 ); } puxa = null; } );
-{ const q = $( '#controle' ), n = q.firstElementChild; let id = null; const mexe = e => { const c = q.getBoundingClientRect(); toqueV.set( ( e.clientX - c.x ) / c.width * 2 - 1, ( e.clientY - c.y ) / c.height * 2 - 1 ); if ( toqueV.length() > 1 ) toqueV.normalize(); n.style.transform = `translate(${toqueV.x * 38}px,${toqueV.y * 38}px)`; }; q.addEventListener( 'pointerdown', e => { id = e.pointerId; q.setPointerCapture( id ); mexe( e ); } ); q.addEventListener( 'pointermove', e => e.pointerId === id && mexe( e ) ); const solta = () => { id = null; toqueV.set( 0, 0 ); n.style.transform = ''; }; q.addEventListener( 'pointerup', solta ); q.addEventListener( 'pointercancel', solta ); }
+{ const q = $( '#controle' ), n = q.firstElementChild; let id = null; const mexe = e => { const c = q.getBoundingClientRect(); toqueV.set( ( e.clientX - c.x ) / c.width * 2 - 1, ( e.clientY - c.y ) / c.height * 2 - 1 ); if ( toqueV.length() > 1 ) toqueV.normalize(); n.style.transform = `translate(${toqueV.x * 44}px,${toqueV.y * 44}px)`; }; q.addEventListener( 'pointerdown', e => { id = e.pointerId; q.setPointerCapture( id ); mexe( e ); } ); q.addEventListener( 'pointermove', e => e.pointerId === id && mexe( e ) ); const solta = () => { id = null; toqueV.set( 0, 0 ); n.style.transform = ''; }; q.addEventListener( 'pointerup', solta ); q.addEventListener( 'pointercancel', solta ); }
 for ( const o of document.querySelectorAll( '[data-h]' ) ) o.onclick = () => { for ( const k of document.querySelectorAll( '[data-h]' ) ) k.setAttribute( 'aria-pressed', k === o ); cid.mudaHora( o.dataset.h, 4 ); };
 
 function anda( dt ) {
@@ -46,7 +47,7 @@ if ( teste ) {
 		async foto( { de, para, fov = 62, batida = 8.02, w, h, tipo = 'image/jpeg', q = .86, passos = 3, alvo } ) {
 
 			if ( w ) { r.setSize( w, h, false ); cam.aspect = w / h; } cam.fov = fov; cam.updateProjectionMatrix(); const y = v => v.length === 3 && v[ 2 ] !== undefined ? new THREE.Vector3( v[ 0 ], cid.chao( v[ 0 ], v[ 2 ] ) + v[ 1 ], v[ 2 ] ) : 0; cam.position.copy( y( de ) ); cam.lookAt( y( para ) ); cam.updateMatrixWorld(); seguindo = false; const a = alvo ? y( alvo ) : cam.position.clone().addScaledVector( cam.getWorldDirection( new THREE.Vector3() ), 9 ); a.y = cid.chao( a.x, a.z ) + 1; cid.segue( a );
-			await cid.carregaPerto( cam.position ); const ms = b => b * 60000 / ritmo.bpm; for ( let i = passos; i >= 0; i -- ) { ritmo.atualiza( ms( batida - i * .02 ) ); for ( const o of quem ) o.p.atualiza( .01, cam ); cid.atualiza( .01, cam ); } r.info.autoReset = false; r.info.reset(); tela.render(); const i = r.info.render, info = { chamadas: i.drawCalls, tri: i.triangles, tex: r.info.memory.textures }; const u = r.domElement.toDataURL( tipo, q ); await new Promise( k => setTimeout( k, 30 ) ); return { u, info };
+			await cid.carregaPerto( cam.position ); const ms = b => b * 60000 / ritmo.bpm; for ( let i = passos; i >= 0; i -- ) { ritmo.atualiza( ms( batida - i * .02 ) ); for ( const o of quem ) o.p.atualiza( .01, cam ); cid.atualiza( .01, cam ); } r.info.autoReset = false; r.info.reset(); tela.render(); const i = r.info.render, M = r.info.memory, mb = v => + ( v / 1048576 ).toFixed( 1 ), rede = performance.getEntriesByType( 'resource' ).filter( e => /\/assets\//.test( e.name ) ), info = { chamadas: i.drawCalls, tri: i.triangles, texMB: mb( M.texturesSize ), malhaMB: mb( M.attributesSize + M.indexAttributesSize ), baixou: mb( rede.reduce( ( s, e ) => s + e.encodedBodySize, 0 ) ) }; const u = r.domElement.toDataURL( tipo, q ); await new Promise( k => setTimeout( k, 30 ) ); return { u, info };
 
 		} }; document.title = 'pronto';
 

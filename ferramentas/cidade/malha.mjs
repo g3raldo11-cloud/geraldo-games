@@ -43,6 +43,16 @@ export class Malha {
 	}
 	get tris() { return this.i.length / 3; }
 }
+
+const cruz = ( a, b, c ) => { const x = b[ 0 ] - a[ 0 ], y = b[ 1 ] - a[ 1 ], z = b[ 2 ] - a[ 2 ], u = c[ 0 ] - a[ 0 ], v = c[ 1 ] - a[ 1 ], w = c[ 2 ] - a[ 2 ]; return [ y * w - z * v, z * u - x * w, x * v - y * u ]; }, longo = l => Math.max( ...l.map( ( p, i ) => { const q = l[ ( i + 1 ) % l.length ]; return Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ], p[ 2 ] - q[ 2 ] ); } ) );
+/** vulto de longe: a mesma construção, mas só fica o que tem tamanho para aparecer (nada fino, nada virado para o chão) */
+export class MalhaMagra extends Malha {
+	constructor( menor = .6, fino = .34 ) { super(); this.magra = true; this.menor = menor; this.fino = fino; }
+	serve( e, l ) { let s = 0, y = 0; for ( let i = 2; i < l.length; i ++ ) { const c = cruz( l[ 0 ], l[ i - 1 ], l[ i ] ), k = Math.hypot( ...c ) / 2; s += k; y += c[ 1 ] / 2; } return s >= this.menor && y > - s * .5 && ( e.fica || s / longo( l ) >= this.fino ); }
+	quad( e, a, b, c, d, uv ) { if ( this.serve( e, [ a, b, c, d ] ) ) super.quad( e, a, b, c, d, uv ); }
+	tri( e, a, b, c, uv ) { if ( this.serve( e, [ a, b, c ] ) ) super.tri( e, a, b, c, uv ); }
+	grade( e, P, du = 1, dv = 1, fecha = false ) { const mn = [ 1e9, 1e9, 1e9 ], mx = [ - 1e9, - 1e9, - 1e9 ]; for ( const l of P ) for ( const p of l ) for ( let k = 0; k < 3; k ++ ) { mn[ k ] = Math.min( mn[ k ], p[ k ] ); mx[ k ] = Math.max( mx[ k ], p[ k ] ); } const t = mx.map( ( v, k ) => v - mn[ k ] ).sort( ( a, b ) => b - a ); if ( t[ 1 ] < .9 ) return; const corta = ( l, n ) => l.length <= n ? l : Array.from( { length: n }, ( _, i ) => l[ Math.round( i * ( l.length - 1 ) / ( n - 1 ) ) ] ); super.grade( e, corta( P, 4 ).map( l => corta( l, 7 ) ), du, dv, fecha ); }
+}
 const BRANCO = [ 1, 1, 1 ], CIMA = [ 0, 1, 0 ];
 
 export class Quadro {
@@ -89,7 +99,7 @@ export function parede( M, e, q, u0, u1, y0, y1, furos = [], d = 0, fundo = .14,
 }
 /** tubo por uma lista de pontos */
 export function tubo( M, e, P, r, n = 6, tampa = true ) {
-	const R = typeof r === 'function' ? r : () => r, L = P.length, G = []; let c = 0; const cs = P.map( ( p, i ) => i ? ( c += Math.hypot( p[ 0 ] - P[ i - 1 ][ 0 ], p[ 1 ] - P[ i - 1 ][ 1 ], p[ 2 ] - P[ i - 1 ][ 2 ] ) ) : 0 ); let rf = null;
+	const R = typeof r === 'function' ? r : () => r, L = P.length, G = []; if ( M.magra && Math.max( ...P.map( ( _, i ) => R( i / ( L - 1 || 1 ), i ) ) ) < .14 ) return; let c = 0; const cs = P.map( ( p, i ) => i ? ( c += Math.hypot( p[ 0 ] - P[ i - 1 ][ 0 ], p[ 1 ] - P[ i - 1 ][ 1 ], p[ 2 ] - P[ i - 1 ][ 2 ] ) ) : 0 ); let rf = null;
 	for ( let i = 0; i < L; i ++ ) {
 		const a = P[ Math.max( 0, i - 1 ) ], b = P[ Math.min( L - 1, i + 1 ) ]; let t = [ b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ], b[ 2 ] - a[ 2 ] ]; const k = Math.hypot( ...t ) || 1; t = t.map( v => v / k );
 		let u = rf || ( Math.abs( t[ 1 ] ) > .9 ? [ 1, 0, 0 ] : [ 0, 1, 0 ] ); const s = u[ 0 ] * t[ 0 ] + u[ 1 ] * t[ 1 ] + u[ 2 ] * t[ 2 ]; u = u.map( ( v, j ) => v - t[ j ] * s ); const m = Math.hypot( ...u ) || 1; u = u.map( v => v / m ); rf = u;
@@ -97,9 +107,9 @@ export function tubo( M, e, P, r, n = 6, tampa = true ) {
 		for ( let j = 0; j <= n; j ++ ) { const g = j / n * 6.28318, x = Math.cos( g ) * ra, y = Math.sin( g ) * ra; l.push( [ P[ i ][ 0 ] + u[ 0 ] * x + w[ 0 ] * y, P[ i ][ 1 ] + u[ 1 ] * x + w[ 1 ] * y, P[ i ][ 2 ] + u[ 2 ] * x + w[ 2 ] * y ] ); }
 		G.push( l );
 	}
-	const s = M.n, ini = M.v.length; M.grade( e, G, R( 0, 0 ) * 6.28 / n, 1, true ); for ( let i = 0; i < L; i ++ ) for ( let j = 0; j <= n; j ++ ) M.v[ ini + ( i * ( n + 1 ) + j ) * CAMPOS + 5 ] = cs[ i ];
+	const s = M.n, ini = M.v.length; M.grade( e, G, R( 0, 0 ) * 6.28 / n, 1, true ); if ( M.magra ) return; for ( let i = 0; i < L; i ++ ) for ( let j = 0; j <= n; j ++ ) M.v[ ini + ( i * ( n + 1 ) + j ) * CAMPOS + 5 ] = cs[ i ];
 	if ( tampa ) for ( const [ i, inv ] of [ [ L - 1, 0 ], [ 0, 1 ] ] ) for ( let j = 1; j < n - 1; j ++ ) { const a = G[ i ][ 0 ], b = G[ i ][ j ], d = G[ i ][ j + 1 ]; inv ? M.tri( e, a, d, b, [ 0, 0, .1, 0, .1, .1 ] ) : M.tri( e, a, b, d, [ 0, 0, .1, 0, .1, .1 ] ); }
 }
 export const CAMPOS = 25;
 /** corpo de revolução em volta da vertical: perfil [ [ raio, altura ] … ] de baixo para cima */
-export function torno( M, e, q, u, y, d, perfil, n = 12 ) { const o = q.p( u, y, d ), G = perfil.map( ( [ r, h ] ) => Array.from( { length: n + 1 }, ( _, j ) => { const a = - j / n * 6.28318; return [ o[ 0 ] + Math.cos( a ) * r, o[ 1 ] + h, o[ 2 ] + Math.sin( a ) * r ]; } ) ); M.grade( e, G.map( l => l.slice() ), perfil[ 0 ][ 0 ] * 6.28 / n || .1, .3, true ); }
+export function torno( M, e, q, u, y, d, perfil, n = 12 ) { if ( M.magra ) { if ( Math.max( ...perfil.map( p => p[ 0 ] ) ) < .5 ) return; n = Math.min( n, 6 ); } const o = q.p( u, y, d ), G = perfil.map( ( [ r, h ] ) => Array.from( { length: n + 1 }, ( _, j ) => { const a = - j / n * 6.28318; return [ o[ 0 ] + Math.cos( a ) * r, o[ 1 ] + h, o[ 2 ] + Math.sin( a ) * r ]; } ) ); M.grade( e, G.map( l => l.slice() ), perfil[ 0 ][ 0 ] * 6.28 / n || .1, .3, true ); }

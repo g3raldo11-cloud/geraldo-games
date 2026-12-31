@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, attribute, varying, vec3, vec4, float, sin, cos, fract, exp, cross, normalize, max, cameraPosition, cameraProjectionMatrix, screenSize } from 'three/tsl';
 import { C } from './luz.js';
+import { pulsaMundo } from './material.js';
 
 export function fios( dados, chao ) {
 
@@ -11,7 +12,7 @@ export function fios( dados, chao ) {
 	for ( const [ i, x, y, z ] of dados.ramais ) { const p = P[ i ]; corda( no( p, 0, 7.6, .16 ), [ x, y, z ], .009, r( .25, .6 ), .10 ); }
 	const g = new THREE.BufferGeometry(); g.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) ); g.setAttribute( 'tan', new THREE.Float32BufferAttribute( tan, 4 ) ); g.setAttribute( 'fio', new THREE.Float32BufferAttribute( fio, 4 ) ); g.setIndex( idx );
 	const m = new THREE.MeshBasicNodeMaterial( { transparent: true, depthWrite: false, side: THREE.DoubleSide } ), A = attribute( 'position', 'vec3' ), T = attribute( 'tan', 'vec4' ), F = attribute( 'fio', 'vec4' ), f = fract( C.batida.add( F.z.mul( .12 ) ) ), meio = sin( F.x.mul( Math.PI ) );
-	const vibra = exp( f.mul( - 3.6 ) ).mul( cos( f.mul( 34 ) ) ).mul( sin( F.x.mul( Math.PI * 3 ) ).mul( .55 ).add( meio.mul( .6 ) ) ), vento = sin( C.tempo.mul( 1.1 ).add( F.z.mul( 20 ) ) ).mul( meio ).mul( .35 ), c = A.add( vec3( 0, vibra.mul( F.w ).mul( C.danca ), 0 ) ).add( vec3( T.z, .2, T.x.negate() ).mul( vento.mul( F.w ) ) );
+	const vibra = exp( f.mul( - 3.6 ) ).mul( cos( f.mul( 34 ) ) ).mul( sin( F.x.mul( Math.PI * 3 ) ).mul( .55 ).add( meio.mul( .6 ) ) ), vento = sin( C.tempo.mul( 1.1 ).add( F.z.mul( 20 ) ) ).mul( meio ).mul( .35 ), c = A.add( pulsaMundo( A ) ).add( vec3( 0, vibra.mul( F.w ).mul( C.danca ), 0 ) ).add( vec3( T.z, .2, T.x.negate() ).mul( vento.mul( F.w ) ) );
 	const olha = cameraPosition.sub( c ), px = olha.length().div( cameraProjectionMatrix.element( 1 ).y.mul( screenSize.y ) ).mul( .62 ), w = max( F.y, px ); m.positionNode = c.add( normalize( cross( T.xyz, olha ) ).mul( T.w ).mul( w ) ); m.colorNode = vec4( vec3( .016, .015, .016 ), varying( F.y.div( w ).clamp( .12, 1 ) ) ); void Fn; void float;
 	const o = new THREE.Mesh( g, m ); o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.renderOrder = 2; o.name = 'fios'; return o;
 

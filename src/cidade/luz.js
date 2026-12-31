@@ -13,7 +13,7 @@ export const HORAS = {
 
 export const C = { // o que muda durante o jogo
 	batida: uniform( 0 ), tempo: uniform( 0 ), golpe: uniform( 0 ), // batida = número de batidas com fração
-	sol: uniform( new THREE.Vector3( 0, 1, 0 ) ), corSol: uniform( new THREE.Color( 1, 1, 1 ) ), forcaSol: uniform( new THREE.Color( 1, 1, 1 ) ), poste: uniform( 0 ), janela: uniform( 0 ), molhado: uniform( 0 ), noite: uniform( 0 ), ar: uniform( .001 ), corAr: uniform( new THREE.Color( .5, .6, .8 ) ), chaoLuz: uniform( new THREE.Color( .3, .25, .2 ) ), centro: uniform( new THREE.Vector3() ), danca: uniform( 1 )
+	sol: uniform( new THREE.Vector3( 0, 1, 0 ) ), corSol: uniform( new THREE.Color( 1, 1, 1 ) ), forcaSol: uniform( new THREE.Color( 1, 1, 1 ) ), poste: uniform( 0 ), janela: uniform( 0 ), molhado: uniform( 0 ), noite: uniform( 0 ), ar: uniform( .001 ), corAr: uniform( new THREE.Color( .5, .6, .8 ) ), chaoLuz: uniform( new THREE.Color( .3, .25, .2 ) ), centro: uniform( new THREE.Vector3() ), danca: uniform( 1 ), lampada: uniform( new THREE.Vector3( 0, - 999, 0 ) )
 };
 
 const S = { giroA: uniform( 0 ), giroB: uniform( 0 ), fA: uniform( 1 ), fB: uniform( 1 ), noiteA: uniform( 0 ), noiteB: uniform( 0 ), k: uniform( 0 ), tomA: uniform( new THREE.Color( 1, 1, 1 ) ), tomB: uniform( new THREE.Color( 1, 1, 1 ) ) }, vazio = () => { const t = new THREE.DataTexture( new Uint8Array( [ 90, 120, 160, 255 ] ), 1, 1 ); t.needsUpdate = true; return t; };

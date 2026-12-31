@@ -4,7 +4,7 @@ import {
 	float, vec2, vec3, vec4, uniform, uv, texture, attribute, varying, normalMap, positionGeometry, positionWorld, positionViewDirection, normalView,
 	normalViewGeometry, normalWorldGeometry, transformNormalToView, BRDF_GGX, diffuseContribution, roughness, tangentLocal, normalLocal, mix, smoothstep,
 	clamp, pow, exp, sqrt, abs, sin, cos, dot, cross, normalize, max, length, refract, mx_noise_float, screenCoordinate, time, dFdx, dFdy, log2, floor, frontFacing, select,
-	positionLocal, normalGeometry, fract
+	positionLocal, normalGeometry, fract, instanceIndex, step
 } from 'three/tsl';
 
 // Controles que valem para todos os personagens ao mesmo tempo
@@ -267,6 +267,55 @@ export class MaterialCabelo extends THREE.MeshStandardNodeMaterial {
 	setupLightingModel() {
 
 		return new LuzCabelo( this.dados );
+
+	}
+
+}
+
+// ───────────────────────────── bicho: pelo e couro
+
+/** Pelo de bicho: camadas finas em volta do corpo, cada uma só com os fios que chegam àquela altura. Cor e sombra vêm no vértice; a tangente diz para onde o pelo deita e, em w, o comprimento */
+export class MaterialPelo extends THREE.MeshStandardNodeMaterial {
+
+	/** t: { pelo: altura, sorte e moita de cada fio }  o: { escala, comp (m), camadas, casca: é a malha das camadas (e não a pele de baixo), tile (m), brilho, fosco, tinta, rug, furta: cor de lado, para pena que muda de cor } */
+	constructor( t, o ) {
+
+		super();
+		const c = attribute( 'color', 'vec4' ).clamp( 0, 1 ), g = attribute( 'tangent', 'vec4' ).w.clamp( 0, 1 ), f = texture( t.pelo, uv().mul( vec2( o.escala.x, o.escala.y ) ).div( o.tile ?? .030 ) );
+		const s = o.casca ? varying( float( instanceIndex ).add( 1 ).div( o.camadas ) ) : float( 0 ), L = g.mul( o.comp );
+		const sobe = s.mul( s.mul( - .35 ).add( 1.05 ) ).mul( .72 ), deita = s.mul( s ).mul( .55 ).add( s.mul( .30 ) );
+		const Nv = varying( transformNormalToView( normalLocal ) ).normalize(), Tv = varying( transformNormalToView( tangentLocal ) );
+		const T = normalize( Nv.mul( s.mul( - .50 ).add( .75 ) ).add( Tv.mul( s.mul( 1.1 ).add( .30 ) ) ).add( vec3( f.g.sub( .5 ), fract( f.g.mul( 7.31 ) ).sub( .5 ), 0 ).mul( .28 ) ) );
+		const curto = smoothstep( .12, .40, g ); // pelo rente quase não faz sombra na raiz
+		let tom = pow( c.rgb, vec3( 2.2 ) ); if ( o.furta ) { const v = dot( Nv, positionViewDirection ).clamp(), verde = smoothstep( .02, .12, tom.g.sub( tom.r ) ); tom = mix( tom, vec3( ...o.furta ), v.oneMinus().pow( 2.4 ).mul( verde ) ); }
+		const cor = tom.mul( mix( .70, 1.32, f.g ) ).mul( mix( .86, 1.12, f.b ) ).mul( mix( .92, o.casca ? mix( .42, 1.12, s.pow( .7 ) ) : float( .42 ), curto ) );
+
+		this.colorNode = vec4( cor, o.casca ? smoothstep( - .10, .10, f.r.sub( s.mul( .93 ) ) ).mul( step( .045, g ) ) : step( .045, g ) );
+		this.normalNode = normalize( mix( Nv, positionViewDirection, .12 ) ); this.roughnessNode = float( .6 ); this.metalnessNode = float( 0 );
+		this.dados = { T, N: Nv, cor, rug: o.rug ?? .44, oc: c.a.mul( o.casca ? mix( .50, 1, s ) : float( .5 ) ), fosco: o.fosco ?? 1.5, tinta: o.tinta ?? .80, brilho: o.brilho ?? .8, sorte: f.g };
+		this.receivedShadowPositionNode = positionWorld.add( normalWorldGeometry.mul( .006 ) ).add( U.sol.mul( .006 ) );
+		this.positionNode = positionLocal.add( normalLocal.mul( L.mul( sobe ).add( .0003 ) ) ).add( tangentLocal.mul( L.mul( deita ) ) ); this.alphaTest = .5; this.alphaToCoverage = true; // a pele fica um fiapo acima do couro: a divisa sai por pixel, sem dente de triângulo
+
+	}
+
+	setupLightingModel() {
+
+		return new LuzCabelo( this.dados );
+
+	}
+
+}
+
+/** Couro de bicho sem pelo: focinho, bico, casco, garra, pata. Cor e sombra no vértice, aspereza em w da tangente */
+export class MaterialBicho extends THREE.MeshPhysicalNodeMaterial {
+
+	constructor( t, o ) {
+
+		super( { side: o.fino ? THREE.DoubleSide : THREE.FrontSide } );
+		const c = attribute( 'color', 'vec4' ).clamp( 0, 1 ), r = attribute( 'tangent', 'vec4' ).w.clamp( .05, 1 ), g = texture( t.couro, uv().mul( vec2( o.escala.x, o.escala.y ) ).div( o.tile ?? .05 ) );
+		let tom = pow( c.rgb, vec3( 2.2 ) ); if ( o.viva ) tom = mix( vec3( dot( tom, vec3( .2126, .7152, .0722 ) ) ), tom, o.viva ).max( .001 ).mul( o.tom ?? 1 ); // o filme lava cor clara: aqui ela volta
+		this.colorNode = vec4( tom.mul( mix( 1, g.z.mul( 2 ), .30 ) ), 1 ); this.roughnessNode = r; this.metalnessNode = float( 0 ); this.aoNode = c.a;
+		this.normalNode = fecha( vec3( abre( g.xy ).mul( o.forca ?? .45 ), 1 ) ); this.clearcoatNode = smoothstep( .55, .20, r ).mul( .8 ); this.clearcoatRoughnessNode = float( .16 );
 
 	}
 

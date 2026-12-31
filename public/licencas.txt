@@ -2,6 +2,9 @@ HATE RUSH Perdizes: licenças do que foi usado
 
 MakeHuman e MPFB: corpo base, dentes, olhos e calçados em CC0 1.0 (https://static.makehumancommunity.org)
 JOSEPH, o guardião dele e OMNI MARK: modelos 3D do autor deste jogo
+Cabeça do NEXUS: adaptada de "Pug Bust Sculpt", de POLYCOSM (Sketchfab), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Cabeça do CAVALO: adaptada de "Horse Head", de dpcquak (Sketchfab), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Cabeça e pés do RIP DUCK: adaptados de "Duck", de Yapoco (Sketchfab), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 Poly Haven: texturas, objetos e céus em CC0 1.0 (https://polyhaven.com/license)
 OpenStreetMap: © colaboradores do OpenStreetMap, licença ODbL (https://www.openstreetmap.org/copyright)
 

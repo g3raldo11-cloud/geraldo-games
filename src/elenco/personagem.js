@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { uniform, attribute } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { MaterialPele, MaterialCabelo, MaterialOlho, MaterialCornea, MaterialTecido, MaterialArmadura, MaterialJoia, MaterialBoca, escalaUV } from './materiais.js';
+import { MaterialPele, MaterialCabelo, MaterialPelo, MaterialBicho, MaterialOlho, MaterialCornea, MaterialTecido, MaterialArmadura, MaterialJoia, MaterialBoca, escalaUV } from './materiais.js';
 import { CAMADA, RAIZ } from './comum.js';
 import { equipa } from './equipa.js';
 export { CAMADA, RAIZ };
@@ -17,7 +17,7 @@ function tecidosComuns() {
 
 	if ( comuns ) return comuns;
 	const T = n => { const t = imagens.load( `${RAIZ}assets/elenco/tecido/${n}.webp` ); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
-	comuns = Object.fromEntries( [ 'micropele', 'suor', 'la', 'sarja', 'popeline', 'jeans', 'poliester', 'malha', 'couro', 'hexa' ].map( n => [ n, T( n ) ] ) );
+	comuns = Object.fromEntries( [ 'micropele', 'suor', 'la', 'sarja', 'popeline', 'jeans', 'poliester', 'malha', 'couro', 'hexa', 'pelo' ].map( n => [ n, T( n ) ] ) );
 	return comuns;
 
 }
@@ -55,10 +55,18 @@ const FIO = {
 	dollzita: { cor: [ .86, .075, .270 ], fosco: 1.25, ponta: [ [ .42, .150, .80 ], .34, .92 ], pelo: [ .075, .034, .036 ] },
 	souza: { cor: [ .038, .0165, .0088 ], pelo: [ .034, .0145, .0078 ] },
 	joseph: { cor: [ 1, .63, .150 ], tinta: .86, fosco: 2.5, brilho: .8, pelo: [ .020, .0105, .0062 ] },
-	cavalo: { cor: [ .092, .0370, .0135 ], ponta: [ [ .42, .185, .058 ], .40, .98 ], tinta: .70, brilho: .6, pelo: [ .026, .0135, .0078 ] },
+	cavalo: { cor: [ .0145, .0092, .0066 ], brilho: .75, ponta: [ [ .030, .017, .010 ], .55, 1 ], tinta: .75 },
 	daviangel: { cor: [ 1.0, .80, .46 ], fosco: 2.5, pelo: [ .115, .078, .048 ] },
 	omnimark: { cor: [ .0125, .0135, .0175 ], brilho: .85, fosco: .7 }
 };
+
+// Pelo e couro dos bichos
+const PELO = {
+	nexus: { tile: .030, fosco: 2.5, brilho: .30, tinta: .72 },
+	cavalo: { tile: .034, fosco: 2.1, brilho: .22, tinta: .70, rug: .50 },
+	ripduck: { tile: .046, fosco: 2.1, brilho: .24, tinta: .60, rug: .46, furta: [ .030, .085, .46 ] }
+};
+const COURO = { nexus: { tile: .022, forca: .9 }, cavalo: { tile: .05, forca: .35 }, ripduck: { tile: .035, forca: .55, viva: 1.15 }, dollzita: { pano: 'popeline', tile: .040, forca: 1.1, viva: 1.40, tom: 1.62 } }; // boneca: tudo é pano
 
 // Jeito de cada pano: trama de perto, relevo dela, quanto o fio aparece na cor, penugem e brilho
 const PANO = {
@@ -86,7 +94,7 @@ const PANO = {
 // Sol virado (graus) só para quem tem a arma entre a luz e o rosto
 const SOL = { stef: { sol: 66, noite: 79 } };
 // Folga entre a sola e o chão no arquivo de cada um (metros): aqui todo mundo pisa de verdade
-const PISO = { neex: .0055, geraldo: .0056, ripduck: .0050, nexus: .0056, souza: .0052, cavalo: .0061, daviangel: .0051, b3nny: .0056, bennet: .0068 };
+const PISO = { neex: .0055, geraldo: .0056, ripduck: 0, nexus: 0, souza: .0052, cavalo: 0, daviangel: .0051, b3nny: .0056, bennet: .0068 };
 const SAPATO = { stef: .16, nexus: .12, souza: .16, ripduck: .45, daviangel: .14, dollzita: .12, joseph: .02, cavalo: .35, omnimark: .12 };
 
 // Letras do português → forma da boca
@@ -162,6 +170,13 @@ export class Personagem {
 			else if ( n === 'pelinhos' ) { novo = new MaterialCabelo( { fios: t.cor }, { cor: fio.pelo ?? [ .0095, .0058, .0040 ], rug: .6, suave: true, engrossa: .06, cheio: 1.2, fosco: .35, brilho: .45, tinta: .56 } ); m.renderOrder = 1; m.castShadow = false; }
 			else if ( n === 'cilios' ) { novo = new MaterialCabelo( { fios: t.cor }, { cor: [ .005, .004, .0035 ], rug: .6, suave: true, engrossa: .08, cheio: 1.3, fosco: .3 } ); m.renderOrder = 4; }
 			else if ( n === 'dentes' || n === 'lingua' ) { m.geometry.computeBoundingBox(); novo = new MaterialBoca( t.cor, { frente: m.geometry.boundingBox.max.z, aberta: this.boca, tom: n === 'lingua' ? [ .72, .46, .44 ] : undefined, rug: n === 'lingua' ? .35 : .2 } ); }
+			else if ( n.endsWith( '__pelo' ) ) {
+
+				const q = m.userData, k = { ...PELO[ nome ], escala: esc, comp: q.pelo, camadas: q.camadas }, mc = new MaterialPelo( { pelo: T.pelo }, { ...k, casca: true } ), s = this.malha[ n + '_fios' ] = m.isSkinnedMesh ? new THREE.SkinnedMesh( m.geometry, mc ) : new THREE.Mesh( m.geometry, mc );
+				novo = new MaterialPelo( { pelo: T.pelo }, k ); if ( m.isSkinnedMesh ) s.bind( m.skeleton, m.bindMatrix ); if ( m.morphTargetDictionary ) { s.morphTargetDictionary = m.morphTargetDictionary; s.morphTargetInfluences = m.morphTargetInfluences; }
+				s.name = n + '_fios'; s.count = q.camadas; s.layers.set( CAMADA ); s.receiveShadow = true; s.frustumCulled = false; m.add( s );
+
+			} else if ( n.endsWith( '__bicho' ) ) novo = new MaterialBicho( { couro: T[ COURO[ nome ]?.pano ?? 'couro' ] }, { escala: esc, fino: n.startsWith( 'palpebra' ), ...COURO[ nome ] } );
 			else if ( n.includes( '__' ) ) {
 
 				const pano = PANO[ n.split( '__' )[ 1 ] ], a = m.material;

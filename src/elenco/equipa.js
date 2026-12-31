@@ -103,12 +103,7 @@ const MONTA = {
 
 	ripduck( p, m ) {
 
-		const a = nua( 'ripduck', pegada( p.osso.hand_r, m.pega ), .30 ); a.g.rotation.z = Math.PI / 2 + .47; const cima = new THREE.Vector3( 0, 1, 0 ).applyAxisAngle( new THREE.Vector3( 0, 0, 1 ), a.g.rotation.z ); a.g.position.copy( cima ).multiplyScalar( .046 ); a.g.position.z = .026; // polegar na frente da tábua
-		// óculos redondos
-		const o = P3( m.olho ), or = P3( m.orelha ), te = m.tempora ? P3( m.tempora ) : new THREE.Vector3( .074, o.y, o.z - .05 ), pz = m.ponte[ 2 ], ouro = metal( '#b98a3a', .24 ), R = .0240, ex = Math.max( o.x + .0012, R + .0075 ), z = Math.max( pz + .0035, o.z + .0245 ), g = grupo( p.osso.head, 0, o.y - .0025, z ); g.rotation.x = .10;
-		const lente = vidro(); for ( const s of [ - 1, 1 ] ) { const q = grupo( g, s * ex, 0, 0 ); q.rotation.y = s * .10; poe( q, new THREE.TorusGeometry( R, .00165, 14, 72 ), ouro ); const l = poe( q, new THREE.SphereGeometry( .085, 32, 12, 0, 2 * Math.PI, 0, Math.asin( R / .085 ) ).rotateX( Math.PI / 2 ).translate( 0, 0, - .0815 ), lente ); l.userData.semSombra = true; l.renderOrder = 5; }
-		poe( g, tubo( [ [ - ex + R * .92, .0062, .0006 ], [ - ( ex - R ) * .55, .0098, .0022 ], [ 0, .0112, .0030 ], [ ( ex - R ) * .55, .0098, .0022 ], [ ex - R * .92, .0062, .0006 ] ], .00150, 40, 10 ), ouro );
-		for ( const s of [ - 1, 1 ] ) { const y = - ( o.y - .0025 ), q = grupo( p.osso.head ); poe( q, tubo( [ [ s * ( ex + R * .985 ), - y + .0068, z - .0035 ], [ s * ( ex + R + .0030 ), - y + .0075, z - .0070 ], [ s * ( te.x + .0045 ), - y + .0070, te.z ], [ s * ( or.x - .0005 ), or.y + .0290, or.z + .006 ], [ s * ( or.x - .0045 ), or.y + .0190, or.z - .015 ], [ s * ( or.x - .0070 ), or.y - .0040, or.z - .021 ] ], .00140, 90, 10 ), ouro ); }
+		const a = nua( 'ripduck', pegada( p.osso.hand_r, m.pega ), .23 ); a.g.rotation.z = Math.PI / 2 + .47; const cima = new THREE.Vector3( 0, 1, 0 ).applyAxisAngle( new THREE.Vector3( 0, 0, 1 ), a.g.rotation.z ); a.g.position.copy( cima ).multiplyScalar( .030 ); a.g.position.z = .024; // polegar na frente da tábua
 		return a.passo;
 
 	},
@@ -117,10 +112,11 @@ const MONTA = {
 
 		// a bomba grande em cima da palma
 		const pg = pegada( p.osso.hand_r, m.pega ), base = grupo( pg ); base.matrixAutoUpdate = false; base.matrix.makeBasis( new THREE.Vector3( 0, - 1, 0 ), new THREE.Vector3( 0, 0, 1 ), new THREE.Vector3( - 1, 0, 0 ) );
-		const a = nua( 'nexus', base, .36 ), [ , b, c ] = a.g.children; a.h.rotation.set( 0, .35, 0 );
+		const a = nua( 'nexus', base, .28 ), [ , b, c ] = a.g.children; a.h.rotation.set( 0, .35, 0 );
 		// duas pequenas penduradas no cinto
-		for ( const [ o, ang ] of [ [ b, .95 ], [ c, - .80 ] ] ) { const q = beirada( p, 'cinto__nylon', 'pelvis', ang, - .2, .4 ); if ( ! q ) { o.removeFromParent(); continue; } const s = grupo( p.osso.pelvis, q.x + Math.sin( ang ) * .036, q.y - .045, q.z + Math.cos( ang ) * .036 ); s.rotation.y = ang; o.position.set( 0, 0, 0 ); o.rotation.set( 0, 0, 0 ); o.scale.setScalar( .145 ); s.add( o ); poe( s, cx( .026, .062, .006, .002 ), couro( '#17181a' ), 0, .040, - .030 ); }
-		return a.passo;
+		for ( const [ o, ang ] of [ [ b, .95 ], [ c, - .80 ] ] ) { const q = beirada( p, 'cinto__nylon', 'pelvis', ang, - .2, .4 ); if ( ! q ) { o.removeFromParent(); continue; } const s = grupo( p.osso.pelvis, q.x + Math.sin( ang ) * .036, q.y - .045, q.z + Math.cos( ang ) * .036 ); s.rotation.y = ang; o.position.set( 0, 0, 0 ); o.rotation.set( 0, 0, 0 ); o.scale.setScalar( .120 ); s.add( o ); poe( s, cx( .024, .052, .006, .002 ), couro( '#17181a' ), 0, .034, - .028 ); }
+		// o rabinho enrolado abana na batida
+		const r = p.malha.rabo__pelo; return t => { a.passo?.( t ); if ( r ) r.rotation.set( 0, .10 * Math.sin( t * 13.4 ), .34 * Math.sin( t * 13.4 ) ); };
 
 	},
 
@@ -128,7 +124,7 @@ const MONTA = {
 
 		const e = P3( m.controle ), d = P3( m.controle, 3 ), meio = e.clone().add( d ).multiplyScalar( .5 ), w = e.distanceTo( d ), k = .26, a = nua( 'dollzita', p.osso.spine_03, k ); a.g.position.copy( meio ).add( new THREE.Vector3( 0, .31 * k, - .009 ) ); a.g.rotation.set( - .10, 0, Math.atan2( e.y - d.y, e.x - d.x ) ); a.g.scale.z = k * .62; // mãos nas laterais, dedos dobrados por cima das pontas
 		// fone de gatinho por cima do cabelo
-		const o = P3( m.orelha ), H = cabeleira( p, o ), g = grupo( p.osso.head ), lilas = plastico( '#b99be6', .30, .7 ), rosa = plastico( '#ff8fc0', .32, .6 ), espuma = couro( '#e9d7ee' ), luz = aceso( '#ff5fa8', 3, G.mul( 5 ).add( 1.5 ) ), sx = H.lado + .004, ty = H.topo + .004, y0 = o.y + .012, pt = [];
+		const o = P3( m.orelha ), f0 = m.fone, z0 = f0?.[ 2 ] ?? 1, H = f0 ? { lado: f0[ 0 ] / z0, topo: f0[ 1 ] / z0 } : cabeleira( p, o ), g = grupo( p.osso.head ), lilas = plastico( '#b99be6', .30, .7 ), rosa = plastico( '#ff8fc0', .32, .6 ), espuma = couro( '#e9d7ee' ), luz = aceso( '#ff5fa8', 3, G.mul( 5 ).add( 1.5 ) ), sx = H.lado + .004, ty = H.topo + .004, y0 = o.divideScalar( z0 ).y + .012, pt = []; g.scale.setScalar( z0 );
 		for ( let i = 0; i <= 28; i ++ ) { const q = - Math.PI / 2 + i / 28 * Math.PI, c = Math.cos( q ), s = Math.sin( q ); pt.push( new THREE.Vector3( Math.sign( s ) * Math.abs( s ) ** .80 * ( sx + .010 ), y0 + ( ty - y0 ) * Math.max( c, 0 ) ** .80, o.z ) ); }
 		poe( g, fita( pt, .026, .0085, 100 ), lilas ); poe( g, fita( pt.slice( 7, 22 ).map( v => new THREE.Vector3( v.x * .965, v.y - .006, v.z ) ), .023, .010, 60 ), espuma );
 		for ( const s of [ - 1, 1 ] ) {

@@ -36,7 +36,7 @@ export const ELENCO = {
 	},
 
 	ripduck: {
-		nome: 'RIP DUCK', tipo: 'Clipes', classe: 'Técnico. Arma: uma claquete de cinema.', tinta: [ '#ffe500', '#ffd000', '#2fe08a' ], escala: 1,
+		nome: 'RIP DUCK', tipo: 'Clipes', classe: 'Técnico. Arma: uma claquete de cinema.', tinta: [ '#ffe500', '#ffd000', '#2fe08a' ], escala: 1, quadro: [ 1.70, - .06 ], rosto: 1.55,
 		status: [ 5, 5, 4, 8, 8, 6 ],
 		poderes: [
 			[ 'Clipar', 12, 'Grava os golpes dados nas próximas 8 batidas.' ],
@@ -50,7 +50,7 @@ export const ELENCO = {
 	},
 
 	nexus: {
-		nome: 'NEXUS', tipo: 'Explosão', classe: 'Dano em área. Arma: bombas em forma de caixinha de som.', tinta: [ '#ff8a1f', '#ff5c5c', '#ff4f93' ], escala: 1, quadro: [ 1.98, - .1 ],
+		nome: 'NEXUS', tipo: 'Explosão', classe: 'Dano em área. Arma: bombas em forma de caixinha de som.', tinta: [ '#ff8a1f', '#ff5c5c', '#ff4f93' ], escala: 1, quadro: [ 1.52, - .07 ], rosto: 1.15,
 		status: [ 5, 9, 4, 5, 6, 7 ],
 		poderes: [
 			[ 'Bomba no Grave', 6, 'Gruda no alvo e explode no próximo tempo forte.' ],
@@ -64,7 +64,7 @@ export const ELENCO = {
 	},
 
 	dollzita: {
-		nome: 'DOLLZITA', tipo: 'Sugestão de jogo', classe: 'Versátil. Arma: um controle de videogame gigante.', tinta: [ '#ff7ab3', '#d79bff', '#b48cff' ], escala: 1,
+		nome: 'DOLLZITA', tipo: 'Sugestão de jogo', classe: 'Versátil. Arma: um controle de videogame gigante.', tinta: [ '#ff7ab3', '#d79bff', '#b48cff' ], escala: 1, quadro: [ 1.72, 0 ], rosto: 1.55,
 		status: [ 5, 5, 5, 6, 7, 8 ],
 		poderes: [
 			[ 'Sugestão: Corrida', 12, 'Dois karts cruzam a arena no tempo forte e atropelam quem estiver na frente.' ],
@@ -120,7 +120,7 @@ export const ELENCO = {
 	},
 
 	cavalo: {
-		nome: 'CAVALO', tipo: 'Rage bait', classe: 'Provocador. Arma: um celular na ponta de um pau de selfie.', tinta: [ '#ff8a1f', '#ffc24a', '#d8f23a' ], escala: 1, quadro: [ 2.3, - .1 ],
+		nome: 'CAVALO', tipo: 'Rage bait', classe: 'Provocador. Arma: um celular na ponta de um pau de selfie.', tinta: [ '#ff8a1f', '#ffc24a', '#d8f23a' ], escala: 1, quadro: [ 2.52, - .08 ], rosto: 1.75,
 		status: [ 8, 4, 6, 6, 5, 7 ],
 		poderes: [
 			[ 'Isca', 16, 'Solta um post absurdo no chão. Os haters correm até ele e batem uns nos outros por 6 batidas.' ],

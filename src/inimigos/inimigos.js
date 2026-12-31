@@ -1,6 +1,6 @@
 // A porta dos inimigos para o jogo: carrega os corpos, faz nascer hater e chefe, dá a vez de atacar e desenha todo mundo.
 import * as THREE from 'three/webgpu';
-import { CELULAR } from '../elenco/aparelho.js';
+import { LEVE } from '../elenco/aparelho.js';
 import { ritmo } from '../elenco/ritmo.js';
 import { Corpos } from './corpos.js';
 import { TIPOS, CHEFES, TIPO, tipoDoNivel } from './dados.js';
@@ -14,7 +14,7 @@ const R = Math.random;
 export class Inimigos {
 
 	/** carrega os corpos; aviso( 0 a 1 ) */
-	static async cria( mundo, aviso ) { const e = new Inimigos( mundo ); e.corpos = await Corpos.cria( mundo.cena, { luz: mundo.cidade.luz ?? 4, aviso, ...( CELULAR ? { roupas: TIPOS[ 0 ].corpos } : {} ) } ); e.trecos = new Trecos( mundo ); e.aquece(); return e; }
+	static async cria( mundo, aviso ) { const e = new Inimigos( mundo ); e.corpos = await Corpos.cria( mundo.cena, { luz: mundo.cidade.luz ?? 4, aviso, ...( LEVE ? { roupas: TIPOS[ 0 ].corpos } : {} ) } ); e.trecos = new Trecos( mundo ); e.aquece(); return e; }
 	constructor( mundo ) { this.mundo = mundo; this.L = []; this.naLuz = null; this.para = mundo.escuta( ( n, d ) => this.sinal( n, d ) ); }
 	/** desenha cada roupa uma vez embaixo do chão, para o jogo não engasgar quando o primeiro de cada tipo aparece */
 	aquece( roupas = Object.keys( this.corpos.malhas ) ) { this.frio = [ ...( this.frio ?? [] ), ...roupas.map( roupa => { const b = this.corpos.nasce( { roupa } ); b.pos.set( 0, - 40, 0 ); return b; } ) ]; this.quadros = 0; this.corpos.atualiza( 0 ); }

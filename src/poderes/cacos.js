@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { vec2, vec3, float, uv, mix, smoothstep, positionLocal, normalLocal, mx_noise_float, mx_fractal_noise_float, abs, sin, attribute } from 'three/tsl';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cx, torno, chapa, metal, plastico, cor3, aceso } from '../elenco/armas.js';
-import { CAMADA, VOLTA, sorte, lim, CELULAR, CAPRICHO } from './comum.js';
+import { CAMADA, VOLTA, sorte, lim, LEVE, CAPRICHO } from './comum.js';
 
 /** Pedra lascada: poucas faces, quinas vivas */
 export function pedra( semente = 1, achata = .62 ) {
@@ -50,7 +50,7 @@ class Lote {
 	constructor( pai, T, altura ) {
 
 		this.T = T; this.altura = altura; const n = this.n = Math.ceil( T.n * CAPRICHO ), o = this.malha = new THREE.InstancedMesh( T.geo(), T.mat(), n ); o.instanceMatrix.setUsage( THREE.DynamicDrawUsage ); if ( T.cor ) { o.setColorAt( 0, new THREE.Color( 1, 1, 1 ) ); }
-		o.layers.set( CAMADA ); o.castShadow = ! CELULAR; o.receiveShadow = true; o.frustumCulled = false; o.visible = false; o.count = n; for ( let i = 0; i < n; i ++ ) o.setMatrixAt( i, nada ); pai.add( o );
+		o.layers.set( CAMADA ); o.castShadow = ! LEVE; o.receiveShadow = true; o.frustumCulled = false; o.visible = false; o.count = n; for ( let i = 0; i < n; i ++ ) o.setMatrixAt( i, nada ); pai.add( o );
 		this.a = new Float32Array( n * 14 ); this.Q = Array.from( { length: n }, () => new THREE.Quaternion() ); this.prox = 0; this.vivos = 0;
 
 	}
@@ -93,7 +93,7 @@ export class Cacos {
 	constructor( pai, altura ) { this.pai = pai; this.altura = altura; this.l = {}; }
 	/** Cria o lote com antecedência, para não travar no meio da luta */
 	prepara( ...nomes ) { for ( const n of nomes ) this.l[ n ] ??= new Lote( this.pai, TIPOS[ n ], this.altura ); }
-	solta( nome, o ) { this.prepara( nome ); if ( CELULAR ) o.n = Math.ceil( ( o.n ?? 10 ) * CAPRICHO ); this.l[ nome ].solta( o ); }
+	solta( nome, o ) { this.prepara( nome ); if ( CAPRICHO < 1 ) o.n = Math.ceil( ( o.n ?? 10 ) * CAPRICHO ); this.l[ nome ].solta( o ); }
 	atualiza( dt ) { for ( const n in this.l ) this.l[ n ].atualiza( dt ); }
 	limpa() { for ( const n in this.l ) { const x = this.l[ n ]; for ( let i = 12; i < x.a.length; i += 14 ) if ( x.a[ i ] ) x.a[ i ] = Math.min( x.a[ i ], x.a[ i - 1 ] + .15 ); } }
 	descarta() { for ( const n in this.l ) this.l[ n ].descarta(); this.l = {}; }

@@ -13,10 +13,10 @@ const M = new THREE.Matrix4(), O = new THREE.Vector3(), CIMA = new THREE.Vector3
 /** à noite, o poste mais perto do jogador é uma luz de verdade: faz sombra na rua e em quem passa por baixo */
 export class PosteDePerto {
 
-	constructor( lampadas, cena, cor, forca, qualidade ) {
+	constructor( lampadas, cena, cor, forca, ficha ) {
 
 		this.lampadas = lampadas; const luz = () => { const p = new THREE.PointLight( new THREE.Color( ...cor ), 0, 27, 2 ); p.layers.enableAll(); cena.add( p ); return p; }; this.a = luz(); this.b = luz(); this.forca = forca; this.qual = - 1; this.k = 0; this.a.name = 'poste com sombra'; this.b.name = 'poste vizinho';
-		const L = this.luz = new Luzinha(), s = L.shadow = new THREE.LightShadow( new THREE.PerspectiveCamera( 132, 1, .45, 30 ) ), n = qualidade >= .9 ? 1536 : qualidade >= .6 ? 1024 : 512, leve = qualidade < .6; s.camera.up.set( 0, 0, 1 ); s.camera.layers.mask = 1 << PERTO | 1 << CAMADA; s.mapSize.set( n, n ); s.radius = 2.6; s.bias = - .0012; s.normalBias = .03; s.filterNode = filtro( leve ? 4 : 9 ); s.autoUpdate = false; s.needsUpdate = true; s.intensity = 0; cena.add( L, L.target ); this.no = shadow( L, s ); this.a.castShadow = true; this.a.shadow.shadowNode = this.no;
+		const L = this.luz = new Luzinha(), s = L.shadow = new THREE.LightShadow( new THREE.PerspectiveCamera( 132, 1, .45, 30 ) ), leve = ficha.capricho < .6, n = ficha.sombra * ( leve ? .5 : .75 ); s.camera.up.set( 0, 0, 1 ); s.camera.layers.mask = 1 << PERTO | 1 << CAMADA; s.mapSize.set( n, n ); s.radius = 2.6; s.bias = - .0012; s.normalBias = .03; s.filterNode = filtro( leve ? Math.max( 3, ficha.tapas - 1 ) : 9 ); s.autoUpdate = false; s.needsUpdate = true; s.intensity = 0; cena.add( L, L.target ); this.no = shadow( L, s ); this.a.castShadow = true; this.a.shadow.shadowNode = this.no;
 
 	}
 
@@ -36,11 +36,11 @@ export class SombraCidade extends THREE.ShadowBaseNode {
 
 	static get type() { return 'SombraCidade'; }
 
-	constructor( luz, qualidade ) {
+	constructor( luz, ficha ) {
 
-		super( luz ); const L = qualidade >= .9 ? 2048 : qualidade >= .6 ? 1536 : qualidade >= .4 ? 1024 : 768, leve = qualidade < .6; this.centro = new THREE.Vector3(); this.dir = new THREE.Vector3( 0, 1, 0 );
-		this.niveis = [ { raio: 3.2, lado: 1024, tapas: 12, larg: 2.2, folga: .004, vies: - .0004, mask: 1 << CAMADA, longe: 24, cada: 1 }, { raio: leve ? 15 : 21, lado: L, tapas: leve ? 5 : 9, larg: 1.7, folga: .022, vies: - .0005, mask: 1 << PERTO | 1 << CAMADA, longe: 130, cada: leve ? 2 : 1 }, { raio: leve ? 80 : 125, lado: L, tapas: leve ? 3 : 5, larg: 1.4, folga: .14, vies: - .0008, mask: 1 << 3, longe: 420, cada: 0 } ];
-		if ( qualidade < .6 ) this.niveis.shift(); for ( const n of this.niveis ) { n.luz = new Luzinha(); const s = n.luz.shadow = luz.shadow.clone(); s.mapSize.set( n.lado, n.lado ); s.radius = n.larg; s.bias = n.vies; s.normalBias = n.folga; s.filterNode = filtro( n.tapas ); s.autoUpdate = false; s.needsUpdate = true; s.camera = new THREE.OrthographicCamera( - n.raio, n.raio, n.raio, - n.raio, .5, n.longe ); s.camera.layers.mask = n.mask; if ( ! ( n.mask & ~ 1 ) ) s.camera.layers.enable( 30 ); n.luz.name = `alcance ${n.raio}`; n.no = shadow( n.luz, s ); n.meio = uniform( new THREE.Vector3( 1e6, 0, 0 ) ); n.pos = new THREE.Vector3( 1e6, 0, 0 ); }
+		super( luz ); const L = ficha.sombra, leve = ficha.capricho < .6; this.centro = new THREE.Vector3(); this.dir = new THREE.Vector3( 0, 1, 0 );
+		this.niveis = [ { raio: 3.2, lado: 1024, tapas: 12, larg: 2.2, folga: .004, vies: - .0004, mask: 1 << CAMADA, longe: 24, cada: 1 }, { raio: leve ? 15 : 21, lado: L, tapas: ficha.tapas, larg: 1.7, folga: .022, vies: - .0005, mask: 1 << PERTO | 1 << CAMADA, longe: 130, cada: leve ? 2 : 1 }, { raio: leve ? 80 : 125, lado: L, tapas: Math.max( 2, Math.round( ficha.tapas * .55 ) ), larg: 1.4, folga: .14, vies: - .0008, mask: 1 << 3, longe: 420, cada: 0 } ];
+		if ( leve ) this.niveis.shift(); for ( const n of this.niveis ) { n.luz = new Luzinha(); const s = n.luz.shadow = luz.shadow.clone(); s.mapSize.set( n.lado, n.lado ); s.radius = n.larg; s.bias = n.vies; s.normalBias = n.folga; s.filterNode = filtro( n.tapas ); s.autoUpdate = false; s.needsUpdate = true; s.camera = new THREE.OrthographicCamera( - n.raio, n.raio, n.raio, - n.raio, .5, n.longe ); s.camera.layers.mask = n.mask; if ( ! ( n.mask & ~ 1 ) ) s.camera.layers.enable( 30 ); n.luz.name = `alcance ${n.raio}`; n.no = shadow( n.luz, s ); n.meio = uniform( new THREE.Vector3( 1e6, 0, 0 ) ); n.pos = new THREE.Vector3( 1e6, 0, 0 ); }
 		this.eixoX = uniform( new THREE.Vector3( 1, 0, 0 ) ); this.eixoY = uniform( new THREE.Vector3( 0, 1, 0 ) );
 
 	}

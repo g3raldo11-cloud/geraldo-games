@@ -2,7 +2,7 @@
 // Congelada, é o clone de luz que fica para trás; viva, é a casca de energia em volta do corpo.
 import * as THREE from 'three/webgpu';
 import { Fn, uv, vec2, vec3, vec4, float, mix, smoothstep, abs, dot, normalize, normalView, positionViewDirection, positionWorld, positionLocal, normalLocal, sin, fract, floor, mx_noise_float, screenCoordinate, select } from 'three/tsl';
-import { CAMADA, CELULAR, clima, doObjeto, lim } from './comum.js';
+import { CAMADA, LEVE, clima, doObjeto, lim } from './comum.js';
 
 const N = 10, FORA = /cornea|olho|dentes|lingua|cilios|pelinhos|suave|sobrancelha/, v = new THREE.Vector3(), m4 = new THREE.Matrix4();
 const cache = new WeakMap();
@@ -13,7 +13,7 @@ export function silhueta( pers, fonte = pers.modelo, chave = pers, esqueleto = n
 	if ( cache.has( chave ) ) return cache.get( chave );
 	const peles = []; fonte.traverse( o => { if ( o.isMesh && ! FORA.test( o.name ) && ! o.userData.semVulto && o.geometry.attributes.position ) peles.push( o ); } );
 	const pele = peles.filter( o => o.isSkinnedMesh ).sort( ( a, b ) => b.geometry.attributes.position.count - a.geometry.attributes.position.count )[ 0 ]; if ( ! pele ) return null;
-	const esq = esqueleto ?? pele.skeleton, pos = [], nor = [], osI = [], pes = [], idx = [], mapa = new Map(), g = CELULAR ? .034 : .0175, inv = new THREE.Matrix4();
+	const esq = esqueleto ?? pele.skeleton, pos = [], nor = [], osI = [], pes = [], idx = [], mapa = new Map(), g = LEVE ? .034 : .0175, inv = new THREE.Matrix4();
 	const cab = esq.bones.findIndex( b => /head$/.test( b.name ) ), cabInv = esq.boneInverses[ cab ];
 	for ( const o of peles ) {
 

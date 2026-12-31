@@ -2,7 +2,7 @@
 // Frente em +z, 4,1 m. O volante fica do lado esquerdo do carro (+x). As rodas são cópias soltas, para girar e esterçar.
 import * as THREE from 'three/webgpu';
 import { poe, cil, cx, torno, tubo, chapa, metal, plastico, pintado, letra, aceso } from '../../elenco/armas.js';
-import { CELULAR, VOLTA, clima } from '../comum.js';
+import { LEVE, VOLTA, clima } from '../comum.js';
 import { papel } from './tinta.js';
 import { junta, Varios } from './junta.js';
 
@@ -14,7 +14,7 @@ const deita = g => g.rotateY( - pi / 2 ); // desenho de lado (x = frente do carr
 export function roda() {
 
 	const g = new THREE.Group(), borracha = plastico( '#141416', .82 ), liga = metal( '#3a3d44', .30 ), aba = metal( '#ffb800', .24 ), r = RAIO, l = .23;
-	poe( g, torno( [ [ r * .66, - l / 2 ], [ r * .90, - l / 2 ], [ r * .985, - l * .40 ], [ r, - l * .30 ], [ r, - l * .05 ], [ r * .975, - l * .04 ], [ r * .975, l * .04 ], [ r, l * .05 ], [ r, l * .30 ], [ r * .985, l * .40 ], [ r * .90, l / 2 ], [ r * .66, l / 2 ] ], .006, CELULAR ? 32 : 56 ).rotateZ( pi / 2 ), borracha );
+	poe( g, torno( [ [ r * .66, - l / 2 ], [ r * .90, - l / 2 ], [ r * .985, - l * .40 ], [ r, - l * .30 ], [ r, - l * .05 ], [ r * .975, - l * .04 ], [ r * .975, l * .04 ], [ r, l * .05 ], [ r, l * .30 ], [ r * .985, l * .40 ], [ r * .90, l / 2 ], [ r * .66, l / 2 ] ], .006, LEVE ? 32 : 56 ).rotateZ( pi / 2 ), borracha );
 	poe( g, torno( [ [ r * .60, - l * .44 ], [ r * .69, - l * .50 ], [ r * .69, l * .50 ], [ r * .60, l * .44 ] ], .004, 48 ).rotateZ( pi / 2 ), aba ); poe( g, cil( r * .62, r * .62, .02, 40 ).rotateZ( pi / 2 ), plastico( '#0c0c0e', .6 ) );
 	for ( const s of [ - 1, 1 ] ) { for ( let i = 0; i < 6; i ++ ) { const o = poe( g, cx( .030, r * .60, .062, .010 ), liga, s * l * .30, 0, 0 ); o.geometry.translate( 0, r * .33, 0 ); o.rotation.x = i / 6 * VOLTA; } poe( g, cil( .052, .060, .05, 24 ).rotateZ( - s * pi / 2 ), aba, s * l * .34, 0, 0 ); } return junta( g );
 
@@ -25,7 +25,7 @@ export function carro() {
 	const g = new THREE.Group(), tinta = plastico( '#ffc400', .20, 1 ), preto = plastico( '#131316', .46, .5 ), banco = plastico( '#2a2428', .62 ), cromo = metal( '#dfe4ea', .12 );
 	// laterais inteiras, com as caixas de roda recortadas
 	const L = new THREE.Shape(); L.moveTo( 1.98, .22 ); arco( L, EIXOS[ 0 ] ); arco( L, EIXOS[ 1 ] ); L.lineTo( - 1.94, .24 ); L.bezierCurveTo( - 2.06, .34, - 2.06, .56, - 2.0, .72 ); L.bezierCurveTo( - 1.7, .87, - 1.2, .88, - .86, .80 ); L.bezierCurveTo( - .4, .73, .2, .74, .66, .80 ); L.bezierCurveTo( 1.1, .82, 1.6, .74, 1.9, .60 ); L.bezierCurveTo( 2.05, .50, 2.06, .34, 1.98, .22 );
-	for ( const s of [ - 1, 1 ] ) poe( g, deita( chapa( L, .22, .07, CELULAR ? 2 : 5 ) ), tinta, s * LADO );
+	for ( const s of [ - 1, 1 ] ) poe( g, deita( chapa( L, .22, .07, LEVE ? 2 : 5 ) ), tinta, s * LADO );
 	// capô e traseira
 	const C = new THREE.Shape(); C.moveTo( .60, .30 ); C.lineTo( 1.90, .30 ); C.bezierCurveTo( 2.06, .36, 2.04, .50, 1.88, .60 ); C.bezierCurveTo( 1.5, .76, 1.0, .82, .60, .82 ); C.closePath(); poe( g, deita( chapa( C, 1.50, .04, 4 ) ), tinta );
 	const T = new THREE.Shape(); T.moveTo( - .92, .30 ); T.lineTo( - .92, .82 ); T.bezierCurveTo( - 1.3, .87, - 1.7, .84, - 1.96, .72 ); T.bezierCurveTo( - 2.04, .60, - 2.04, .42, - 1.94, .30 ); T.closePath(); poe( g, deita( chapa( T, 1.50, .04, 4 ) ), tinta );
@@ -44,7 +44,7 @@ export function carro() {
 	// número na porta e placa inventada
 	const n = pintado( papel( 256, 256, ( x, w ) => { x.fillStyle = '#f7f2e6'; x.beginPath(); x.arc( w / 2, w / 2, w * .47, 0, 7 ); x.fill(); x.strokeStyle = '#131316'; x.lineWidth = 9; x.stroke(); letra( x, '10', w / 2, w / 2 + 8, 158, '#131316' ); } ), .3, { alfa: true, verniz: .8 } ), p = pintado( papel( 256, 84, ( x, w, h ) => { x.fillStyle = '#f7f2e6'; x.fillRect( 0, 0, w, h ); x.strokeStyle = '#131316'; x.lineWidth = 6; x.strokeRect( 5, 5, w - 10, h - 10 ); letra( x, 'VRUUM', w / 2, h / 2 + 4, 56, '#131316' ); } ), .4 );
 	for ( const s of [ - 1, 1 ] ) poe( g, new THREE.PlaneGeometry( .46, .46 ), n, s * .914, .52, - .02, 0, s * pi / 2 ); poe( g, new THREE.PlaneGeometry( .44, .145 ), p, 0, .455, - 2.045, 0, pi ); poe( g, new THREE.PlaneGeometry( .44, .145 ), p, 0, .27, 2.075 );
-	const r = junta( g ); r.traverse( o => { if ( o.isMesh && ( o.material === vidro || o.material === farol || o.material === ruim || CELULAR && o.material !== tinta ) ) o.castShadow = false; if ( o.material === vidro ) o.renderOrder = 3; } ); return r;
+	const r = junta( g ); r.traverse( o => { if ( o.isMesh && ( o.material === vidro || o.material === farol || o.material === ruim || LEVE && o.material !== tinta ) ) o.castShadow = false; if ( o.material === vidro ) o.renderOrder = 3; } ); return r;
 
 }
 

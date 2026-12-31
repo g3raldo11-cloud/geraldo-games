@@ -4,7 +4,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, attribute, uniform, instanceIndex, int, ivec2, vec3, vec4, float, textureLoad, texture, uv, varyingProperty, mix, step, smoothstep, floor, fract, hash, time, transformNormalToView, positionViewDirection, normalView, dot, select, Discard, positionGeometry, normalGeometry, cameraPosition, atan, sin } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CAMADA, RAIZ } from '../elenco/comum.js';
-import { CELULAR, LADO, encolheImagem } from '../elenco/aparelho.js';
+import { LEVE, LADO, encolheImagem } from '../elenco/aparelho.js';
 import { emagrece, META } from './leve.js';
 import { folhaDePecas, veste } from './pecas.js';
 
@@ -50,7 +50,7 @@ export class Corpos {
 		return this.espera[ nome ] ??= ( async () => {
 
 			const R = ROUPAS[ nome ], [ g, map ] = await Promise.all( [ this.arquivos[ R.corpo ] ??= leitor.loadAsync( `${RAIZ}assets/jogo/haters/${R.corpo}.glb` ), imagens.loadAsync( `${RAIZ}assets/inimigos/${nome}.webp` ) ] ), m = g.scene.children[ 0 ], H = m.userData.pos;
-			if ( CELULAR ) map.image = await encolheImagem( map.image, R.chefe ? Math.min( 768, LADO ) : Math.max( 384, LADO / 2 ) ); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = CELULAR ? 2 : 4; const geo = await emagrece( veste( m.geometry, H, R.pecas, { semCabeca: R.semCabeca, semSelo: R.chefe } ), CELULAR ? META[ R.chefe ? 'chefe' : 'hater' ] : Infinity ), base = uniform( 0, 'int' ), mat = this.material( map, base, H[ this.I.head ], ( R.engorda ?? 0 ) / 100 ), o = new THREE.Mesh( geo, mat ); mat.name = 'inimigo_' + nome;
+			if ( LEVE ) map.image = await encolheImagem( map.image, R.chefe ? Math.min( 768, LADO ) : Math.max( 384, LADO / 2 ) ); map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = LEVE ? 2 : 4; const geo = await emagrece( veste( m.geometry, H, R.pecas, { semCabeca: R.semCabeca, semSelo: R.chefe } ), LEVE ? META[ R.chefe ? 'chefe' : 'hater' ] : Infinity ), base = uniform( 0, 'int' ), mat = this.material( map, base, H[ this.I.head ], ( R.engorda ?? 0 ) / 100 ), o = new THREE.Mesh( geo, mat ); mat.name = 'inimigo_' + nome;
 			o.name = 'inimigos_' + nome; o.layers.set( CAMADA ); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.count = 0; o.visible = false; if ( geo.sombra ) { const { nitido, sombra } = geo; o.onBeforeShadow = () => geo.setDrawRange( nitido, sombra ); o.onAfterShadow = () => geo.setDrawRange( 0, nitido ); } this.cena.add( o ); const P = new Float32Array( NO * 3 ); H.forEach( ( v, i ) => P.set( v, i * 3 ) ); const d = ( a, b ) => Math.hypot( ...[ 0, 1, 2 ].map( c => H[ this.I[ a ] ][ c ] - H[ this.I[ b ] ][ c ] ) );
 			return this.malhas[ nome ] = { malha: o, base, P, perna: d( 'thigh_l', 'calf_l' ) + d( 'calf_l', 'foot_l' ), altura: m.userData.altura };
 
@@ -88,11 +88,11 @@ export class Corpos {
 		} )();
 		m.positionNode = pele( false ); m.castShadowPositionNode = pele( true ); m.normalNode = transformNormalToView( vN ).normalize();
 		const cel = floor( vP.xyz.mul( 13 ) ), t = floor( time.mul( 7 ).add( vS.x.mul( 13 ) ) ), h = hash( cel.dot( vec3( 1, 57, 113 ) ).add( t.mul( 7.1 ) ).add( vS.x.mul( 41 ) ) ), falha = step( float( 1 ).sub( vA.y.mul( mix( float( .060 ), float( .022 ), M.z ) ) ), h ), nasce = hash( cel.dot( vec3( 1, 57, 113 ) ).add( 5.3 ) );
-		const u = uv(), uf = CELULAR ? u : mix( u, floor( u.mul( 96 ) ).add( .5 ).div( 96 ), falha ), peca = M.z, cc = texture( map, uf ), cp = texture( F, u ), olho = smoothstep( .35, .8, M.x ).mul( peca.oneMinus() ), borda = dot( normalView, positionViewDirection ).abs().oneMinus().pow( 2.2 ), nivel = step( .4, vM.w ).mul( step( vM.w, .6 ) );
+		const u = uv(), uf = LEVE ? u : mix( u, floor( u.mul( 96 ) ).add( .5 ).div( 96 ), falha ), peca = M.z, cc = texture( map, uf ), cp = texture( F, u ), olho = smoothstep( .35, .8, M.x ).mul( peca.oneMinus() ), borda = dot( normalView, positionViewDirection ).abs().oneMinus().pow( 2.2 ), nivel = step( .4, vM.w ).mul( step( vM.w, .6 ) );
 		const cor = mix( cc.rgb, cp.rgb, peca ), solto = vP.w;
 		m.colorNode = Fn( () => { Discard( cc.a.lessThan( .45 ).and( peca.lessThan( .5 ) ).or( nasce.lessThan( vA.z ) ).or( solto.greaterThan( .02 ).and( solto.lessThan( .98 ) ) ) ); const lum = dot( cor, vec3( .3, .6, .1 ) ), tom = hash( vS.x.mul( 7 ) ).mul( .22 ).add( .89 ), c = mix( cor, vec3( lum ), mix( float( .34 ), float( .04 ), M.y.max( peca ) ) ).mul( mix( float( 1 ), tom, M.y ) ); return vec4( mix( mix( c, vO.rgb.mul( .5 ), nivel ), vec3( .02 ), olho ).mul( vS.z ), 1 ); } )();
 		m.roughnessNode = vM.x.mul( mix( float( 1 ), dot( cor, vec3( .35, .5, .15 ) ).mul( .5 ).add( .72 ), peca ) ).clamp( .06, 1 ); m.metalnessNode = vM.y;
-		const pontinhos = CELULAR ? float( .56 ) : step( .25, fract( u.x.mul( 260 ) ) ).mul( step( .25, fract( u.y.mul( 260 ) ) ) ), queima = smoothstep( .10, 0, nasce.sub( vA.z ) ).mul( step( .001, vA.z ) ), pulsa = this.batida.mul( .75 ).add( .55 ), aceso = cc.a.oneMinus().div( .42 ).clamp().mul( M.y ).mul( peca.oneMinus() );
+		const pontinhos = LEVE ? float( .56 ) : step( .25, fract( u.x.mul( 260 ) ) ).mul( step( .25, fract( u.y.mul( 260 ) ) ) ), queima = smoothstep( .10, 0, nasce.sub( vA.z ) ).mul( step( .001, vA.z ) ), pulsa = this.batida.mul( .75 ).add( .55 ), aceso = cc.a.oneMinus().div( .42 ).clamp().mul( M.y ).mul( peca.oneMinus() );
 		m.emissiveNode = vO.rgb.mul( olho.mul( vO.w ).add( falha.mul( pontinhos ).mul( .22 ) ).add( queima.mul( 1.2 ) ).add( borda.mul( .10 ) ) ).add( cc.rgb.mul( aceso ).mul( pulsa ).mul( .85 ) ).add( mix( cp.rgb, vO.rgb, nivel ).mul( peca ).mul( vM.z ).mul( pulsa.mul( .6 ).add( .45 ) ) ).add( vec3( vA.w ).mul( borda.mul( .35 ).add( .09 ) ) ).add( vV.rgb.mul( vV.w ).mul( borda.mul( .75 ).add( .05 ) ) ).mul( this.luz );
 		return m;
 

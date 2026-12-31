@@ -11,7 +11,7 @@ import { ELENCO, GRADE, STATUS } from './dados.js';
 import { NomeDanca } from './nome.js';
 import { ritmo } from './ritmo.js';
 import { Chat } from './chat.js';
-import { CELULAR, NITIDEZ } from './aparelho.js';
+import { CELULAR, LEVE, GRAFICOS, INDICADO, NIVEIS, nitidezDe, guardaGraficos } from './aparelho.js';
 
 const $ = s => document.querySelector( s ), lim = ( x, a, b ) => Math.min( b, Math.max( a, x ) ), mix = ( a, b, t ) => a + ( b - a ) * t;
 const suave = ( a, b, k, dt ) => a + ( b - a ) * ( 1 - Math.exp( - k * dt ) ), curva = t => t * t * ( 3 - 2 * t );
@@ -19,7 +19,7 @@ const espera = s => new Promise( ok => setTimeout( ok, s * 1000 ) );
 
 const palco = $( '#palco' ), tela = $( '#tela' ), cartaz = $( '#cartaz' ), grade = $( '#grade' ), legenda = $( '#legenda' ), botao = $( '#virar' ), jogar = $( '#jogar' );
 const danca = new NomeDanca( $( '#nome' ) ), titulo = [ new NomeDanca( $( '#titulo1' ) ), new NomeDanca( $( '#titulo2' ), 2 ) ], chat = new Chat( $( '#chat' ) );
-const est = { id: null, atual: null, hora: 'sol', zoom: 0, z: 0, giro: 0, giroV: 0, az: 0, azA: 0, inc: 0, incA: 0, esforco: 0, ocupado: false, treme: 0, pb: 0, nf: 0, altRef: 1.94, centro: new THREE.Vector3(), olho: new THREE.Vector3( 0, 1.7, 0 ), desvio: [ 0, 0 ] };
+const est = { id: null, atual: null, hora: 'sol', graficos: GRAFICOS, zoom: 0, z: 0, giro: 0, giroV: 0, az: 0, azA: 0, inc: 0, incA: 0, esforco: 0, ocupado: false, treme: 0, pb: 0, nf: 0, altRef: 1.94, centro: new THREE.Vector3(), olho: new THREE.Vector3( 0, 1.7, 0 ), desvio: [ 0, 0 ] };
 let r, cen, quad, cam, brasas, pedido = 0;
 
 // ───────────── arquivos e personagens vivos
@@ -33,7 +33,7 @@ function baixa( id, aviso ) {
 		for ( const [ k, x ] of arquivos ) if ( arquivos.size > 6 && x.f === 1 && k !== est.id ) arquivos.delete( k ); // guarda só os últimos
 		a.p = ( async () => {
 
-			const q = await fetch( `${RAIZ}assets/${CELULAR ? 'jogo/leves' : 'elenco'}/${id}.glb` ); if ( ! q.ok ) throw new Error( `${id}: ${q.status}` );
+			const q = await fetch( `${RAIZ}assets/${LEVE ? 'jogo/leves' : 'elenco'}/${id}.glb` ); if ( ! q.ok ) throw new Error( `${id}: ${q.status}` );
 			const total = + q.headers.get( 'content-length' ) || 2.1e7, partes = []; let n = 0; for ( const l = q.body.getReader(); ; ) { const { done, value } = await l.read(); if ( done ) break; partes.push( value ); n += value.length; a.f = Math.min( 1, n / total ); for ( const f of a.ouve ) f( a.f ); }
 			const b = new Uint8Array( n ); let i = 0; for ( const p of partes ) { b.set( p, i ); i += p.length; } a.f = 1; return b.buffer;
 
@@ -57,7 +57,7 @@ async function traz( id, aviso ) {
 let esperaVizinho = 0;
 function adianta( id ) {
 
-	clearTimeout( esperaVizinho ); const c = navigator.connection; if ( CELULAR || c?.saveData || /2g|3g/.test( c?.effectiveType ) ) return; const i = GRADE.indexOf( ELENCO[ id ].forma ?? id );
+	clearTimeout( esperaVizinho ); const c = navigator.connection; if ( LEVE || c?.saveData || /2g|3g/.test( c?.effectiveType ) ) return; const i = GRADE.indexOf( ELENCO[ id ].forma ?? id );
 	esperaVizinho = setTimeout( async () => { for ( const d of [ 1, 11 ] ) if ( est.id === id ) await baixa( GRADE[ ( i + d ) % 12 ] ).catch( () => 0 ); }, 2500 );
 
 }
@@ -91,8 +91,8 @@ function pintaCartaz( id ) {
 
 }
 
-/** o Jogar leva para a luta quem está no palco, na hora do dia escolhida */
-function rumo( id = est.id, h = est.hora ) { jogar.href = `./jogo.html${h === 'sol' ? '' : '?hora=' + h}#${id}`; }
+/** o Jogar leva para a luta quem está no palco, na hora do dia e com os gráficos escolhidos */
+function rumo( id = est.id, h = est.hora ) { jogar.href = `./jogo.html?graficos=${est.graficos}${h === 'sol' ? '' : '&hora=' + h}#${id}`; }
 
 const EMPE = matchMedia( '(max-aspect-ratio: 29/20)' );
 const abrePoder = i => document.querySelectorAll( '#poderes button' ).forEach( ( b, j ) => b.setAttribute( 'aria-expanded', i === j ) );
@@ -220,6 +220,20 @@ async function mudaHora( h ) {
 const marcaHora = ( h = est.hora ) => { rumo( est.id, h ); return document.querySelectorAll( '[data-hora]' ).forEach( b => { const s = b.dataset.hora === h; b.setAttribute( 'aria-checked', s ); b.tabIndex = s ? 0 : - 1; } ); };
 $( '.horas' ).onclick = ev => { const b = ev.target.closest( 'button' ); if ( b ) mudaHora( b.dataset.hora ); };
 $( '.horas' ).onkeydown = ev => { const d = { ArrowRight: 1, ArrowLeft: 2 }[ ev.key ]; if ( ! d ) return; ev.preventDefault(); const h = [ 'sol', 'tarde', 'noite' ], n = h[ ( h.indexOf( est.hora ) + d ) % 3 ]; $( `[data-hora=${n}]` ).focus(); mudaHora( n ); };
+
+// gráficos: aqui a nitidez muda na hora; o resto vale quando a luta abrir
+const DIZ = { batata: 'Batata: roda até em aparelho velho. A imagem fica bem simples.', baixo: 'Baixo: leve, para aparelho simples.', medio: 'Médio: bonito e leve.', alto: 'Alto: mais nítido, com mais rua e mais sombra.', ultra: 'Ultra: tudo no máximo. Pede um aparelho forte.' };
+const marcaGraficos = () => document.querySelectorAll( '[data-graficos]' ).forEach( b => { const s = b.dataset.graficos === est.graficos; b.setAttribute( 'aria-checked', s ); b.tabIndex = s ? 0 : - 1; } );
+function mudaGraficos( g ) {
+
+	est.graficos = g; marcaGraficos(); guardaGraficos( g ); rumo(); nitidez.max = maxima( g ); nitidez.espera = 1.2; r?.setPixelRatio( Math.min( nitidez.max, 1.5 ) ); mostraLegenda( DIZ[ g ] + ( g === INDICADO ? ' É o indicado para este aparelho.' : '' ), 5 );
+	const u = new URL( location.href ); if ( u.searchParams.has( 'graficos' ) ) try { u.searchParams.set( 'graficos', g ); history.replaceState( null, '', u ); } catch { /* página que não deixa mexer no endereço */ }
+
+}
+$( '#graficos' ).onclick = ev => { const b = ev.target.closest( 'button' ); if ( b ) mudaGraficos( b.dataset.graficos ); };
+$( '#graficos' ).onkeydown = ev => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: - 1, ArrowDown: - 1 }[ ev.key ]; if ( ! d ) return; ev.preventDefault(); const g = NIVEIS[ ( NIVEIS.indexOf( est.graficos ) + d + NIVEIS.length ) % NIVEIS.length ]; $( `[data-graficos=${g}]` ).focus(); mudaGraficos( g ); };
+marcaGraficos();
+
 $( '#esforco' ).oninput = ev => { est.esforco = ev.target.value / 100; ev.target.style.setProperty( '--e', ev.target.value ); };
 
 // ───────────── transformações
@@ -377,7 +391,7 @@ const poeTitulo = () => { const h = innerHeight * .24; titulo[ 0 ].poe( 'HATE', 
 
 // ───────────── resolução que se ajusta sozinha para manter 60 quadros
 
-const nitidez = { max: CELULAR ? NITIDEZ : Math.min( devicePixelRatio, 2 ), soma: 0, n: 0, espera: 3 };
+const maxima = g => ! CELULAR && g === 'ultra' ? Math.min( devicePixelRatio, 2 ) : nitidezDe( g ), nitidez = { max: maxima( est.graficos ), soma: 0, n: 0, espera: 3 }; // aqui só há uma pessoa no palco: o ULTRA do computador pode ir além do da luta
 function ajusta( dt ) {
 
 	if ( document.hidden || est.ocupado || ( nitidez.espera -= dt ) > 0 ) { nitidez.soma = nitidez.n = 0; return; }

@@ -34,8 +34,8 @@ function ruido( L = 256 ) {
 
 }
 
-/** tamanho das texturas conforme o capricho: computador, celular e celular simples */
-const GRAU = q => q >= .6 ? { cor: 1024, rel: 1024, arte: 2048, folha: 2048, af: 8, pasta: '', tex: 'tex/' } : q >= .4 ? { cor: 512, rel: 256, arte: 1024, folha: 1024, af: 4, pasta: 'p/', tex: '' } : { cor: 256, rel: 256, arte: 512, folha: 512, af: 2, pasta: 'p/', tex: '' };
+/** tamanho das texturas conforme o capricho: cidade cheia, leve e a do BAIXO e do BATATA */
+const GRAU = q => q >= .6 ? { cor: 1024, rel: 1024, arte: 2048, folha: 2048, af: 8, pasta: '', tex: 'tex/' } : q >= .4 ? { cor: 512, rel: 256, arte: 1024, folha: 1024, af: q >= .55 ? 8 : 4, pasta: 'p/', tex: '' } : { cor: 256, rel: 256, arte: 512, folha: 512, af: 2, pasta: 'p/', tex: '' };
 
 export async function carregaTexturas( qualidade, passo ) {
 

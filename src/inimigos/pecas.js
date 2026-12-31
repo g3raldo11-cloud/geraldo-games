@@ -1,7 +1,7 @@
 // Peças dos inimigos, feitas por conta: cabeça de "sem foto", teclado, máscara, mochila de HYPE, chapéu de troll, máscara de gás,
 // capuz, escudo, coroa, selo e as máquinas dos chefes. Cada peça fica presa num osso e vai junto no mesmo desenho do corpo.
 import * as THREE from 'three/webgpu';
-import { CELULAR } from '../elenco/aparelho.js';
+import { LEVE } from '../elenco/aparelho.js';
 import { miudo } from './leve.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -42,7 +42,7 @@ function monta() {
 	for ( const [ n, c, f ] of [ [ 'preto', '#17181c' ], [ 'borracha', '#201f20' ], [ 'branco', '#d9dbe0' ], [ 'cinza', '#777d88' ], [ 'metal', '#a9adb6', .2 ], [ 'ferro', '#4a4c54', .22 ], [ 'ouro', '#d9a032', .2 ], [ 'latao', '#b98a34', .2 ], [ 'madeira', '#6b3d1e', .2 ], [ 'vermelho', '#c01019' ], [ 'laranja', '#d8621a', .16 ], [ 'azul', '#1d4fc4' ], [ 'roxo', '#4a1378' ], [ 'amarelo', '#f0b414' ], [ 'lima', '#a9d420' ], [ 'ciano', '#0f9fb0' ], [ 'verde', '#137a3a' ], [ 'rosa', '#ff2f8e' ] ] ) liso( n, c, f ?? .1 );
 	for ( const [ n, c ] of [ [ 'panoPreto', '#121318' ], [ 'panoVerde', '#12502a' ], [ 'panoRubro', '#5a070c' ], [ 'panoOliva', '#3c4216' ], [ 'panoAzul', '#142a5c' ] ] ) pano( n, c );
 	quadro( 'luzNivel', 32, 32, ( w, h ) => chao( '#ffffff', w, h ) ); quadro( 'luzQuente', 32, 32, ( w, h ) => chao( '#ffd23a', w, h ) ); quadro( 'luzFria', 32, 32, ( w, h ) => chao( '#7fd0ff', w, h ) ); quadro( 'luzRubra', 32, 32, ( w, h ) => chao( '#ff1a1a', w, h ) ); quadro( 'luzLaranja', 32, 32, ( w, h ) => chao( '#ff7a1a', w, h ) ); quadro( 'luzVerde', 32, 32, ( w, h ) => chao( '#9dff3a', w, h ) ); quadro( 'luzRosa', 32, 32, ( w, h ) => chao( '#ff2f9a', w, h ) );
-	const t = new THREE.CanvasTexture( miudo( c, CELULAR ? 512 : LADO ) ); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.flipY = false; return t;
+	const t = new THREE.CanvasTexture( miudo( c, LEVE ? 512 : LADO ) ); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.flipY = false; return t;
 
 }
 /** A folha só é desenhada uma vez; espera a letra do jogo chegar */

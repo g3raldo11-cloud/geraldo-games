@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { attribute, texture, uv, uniform, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAMADA } from '../elenco/comum.js';
-import { CELULAR } from '../elenco/aparelho.js';
+import { LEVE } from '../elenco/aparelho.js';
 import { miudo } from './leve.js';
 import { BASE } from '../jogo/contas.js';
 import { lim } from '../jogo/lutador.js';
@@ -26,7 +26,7 @@ function folha() {
 	{ const [ a, b, l, h ] = FIG.nota; x.fillStyle = '#ffb21a'; x.fillRect( a, b, l, h ); }
 	// caixa-surpresa: listras, estrela e tampa
 	const cx = 40, cy = 970; for ( let i = 0; i < 8; i ++ ) { x.fillStyle = i % 2 ? '#ffd23a' : '#7a22c9'; x.fillRect( cx + i * 32, cy, 32, 50 ); } x.fillStyle = '#ffd23a'; x.fillRect( 300, 970, 100, 50 ); x.fillStyle = '#7a22c9'; x.fillRect( 306, 976, 88, 38 ); x.fillStyle = '#fff'; x.font = '900 36px ' + F; x.fillText( '?', 350, 997 ); x.fillStyle = '#e8262a'; x.fillRect( 410, 970, 50, 50 );
-	const t = new THREE.CanvasTexture( miudo( c, CELULAR ? 512 : LADO ) ); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+	const t = new THREE.CanvasTexture( miudo( c, LEVE ? 512 : LADO ) ); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 
 }
 const canto = ( g, a, b, l, h ) => { const u = g.attributes.uv; for ( let i = 0; i < u.count; i ++ ) u.setXY( i, ( a + u.getX( i ) * l ) / LADO, 1 - ( b + ( 1 - u.getY( i ) ) * h ) / LADO ); return g; };

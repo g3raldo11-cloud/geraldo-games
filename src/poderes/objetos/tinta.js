@@ -1,10 +1,10 @@
 // Tinta de poder: cor chapada com volume leve, que lê bem de dia e de noite e só brilha na borda. Serve para corações, blocos, setas e fitas.
 import * as THREE from 'three/webgpu';
 import { vec3, vec4, abs, dot, mix, normalView, normalLocal, positionViewDirection, positionLocal, smoothstep, mx_noise_float } from 'three/tsl';
-import { clima, doObjeto, CELULAR, LADO } from '../comum.js';
+import { clima, doObjeto, LADO } from '../comum.js';
 import { desenho } from '../../elenco/armas.js';
 
-const K = CELULAR ? Math.max( .4, LADO / 2048 ) : 1, cache = {};
+const K = Math.min( 1, Math.max( .4, LADO / 2048 ) ), cache = {};
 /** Desenho em papel: o mesmo traço, menor no celular */
 export const papel = ( w, h, f ) => desenho( Math.round( w * K ), Math.round( h * K ), x => { x.scale( K, K ); f( x, w, h ); } );
 /** cor fixa. luz: quanto a borda acende (0 a 1) */

@@ -3,7 +3,7 @@
 import * as THREE from 'three/webgpu';
 import { texture, uv, uniform, vec3, normalView, positionViewDirection, dot, positionWorld, fract, step, time } from 'three/tsl';
 import { CAMADA } from '../elenco/comum.js';
-import { CELULAR } from '../elenco/aparelho.js';
+import { LEVE } from '../elenco/aparelho.js';
 import { U } from '../elenco/materiais.js';
 import { ritmo } from '../elenco/ritmo.js';
 import { traz } from '../jogo/corpos.js';
@@ -122,7 +122,7 @@ class Paredao { // dez caixas de som num desenho só
 
 	constructor( mundo, pos, rumo ) {
 
-		this.m = mundo; this.bat = uniform( 0 ); const c = document.createElement( 'canvas' ), L = CELULAR ? 256 : 512; c.width = c.height = L; const x = c.getContext( '2d' ), q = L / 512; x.scale( q, q ); x.fillStyle = '#17151b'; x.fillRect( 0, 0, 512, 512 ); for ( let i = 0; i < 900; i ++ ) { x.fillStyle = `rgba(255,255,255,${R() * .05})`; x.fillRect( R() * 512, R() * 512, 2, 2 ); } x.fillStyle = '#2c2930'; for ( const [ a, b ] of [ [ 14, 14 ], [ 474, 14 ], [ 14, 474 ], [ 474, 474 ] ] ) { x.beginPath(); x.arc( a + 12, b + 12, 11, 0, 7 ); x.fill(); }
+		this.m = mundo; this.bat = uniform( 0 ); const c = document.createElement( 'canvas' ), L = LEVE ? 256 : 512; c.width = c.height = L; const x = c.getContext( '2d' ), q = L / 512; x.scale( q, q ); x.fillStyle = '#17151b'; x.fillRect( 0, 0, 512, 512 ); for ( let i = 0; i < 900; i ++ ) { x.fillStyle = `rgba(255,255,255,${R() * .05})`; x.fillRect( R() * 512, R() * 512, 2, 2 ); } x.fillStyle = '#2c2930'; for ( const [ a, b ] of [ [ 14, 14 ], [ 474, 14 ], [ 14, 474 ], [ 474, 474 ] ] ) { x.beginPath(); x.arc( a + 12, b + 12, 11, 0, 7 ); x.fill(); }
 		const cone = ( X, Y, r ) => { const g = x.createRadialGradient( X, Y, r * .1, X, Y, r ); g.addColorStop( 0, '#5a545e' ); g.addColorStop( .28, '#3a363e' ); g.addColorStop( .30, '#0c0a0d' ); g.addColorStop( .80, '#2b272e' ); g.addColorStop( .84, '#08070a' ); g.addColorStop( 1, '#3e3942' ); x.fillStyle = g; x.beginPath(); x.arc( X, Y, r, 0, 7 ); x.fill(); }; cone( 256, 330, 156 ); cone( 140, 96, 66 ); x.fillStyle = '#08070a'; x.fillRect( 236, 40, 236, 112 ); x.strokeStyle = '#3e3942'; x.lineWidth = 8; x.strokeRect( 236, 40, 236, 112 ); for ( let i = 1; i < 6; i ++ ) x.strokeRect( 236 + i * 39, 40, 1, 112 );
 		const map = new THREE.CanvasTexture( c ); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; const e = document.createElement( 'canvas' ); e.width = e.height = 256; const y = e.getContext( '2d' ); y.scale( .5, .5 ); y.fillStyle = '#000'; y.fillRect( 0, 0, 512, 512 ); y.lineWidth = 13; y.strokeStyle = '#ff1f8e'; y.beginPath(); y.arc( 256, 330, 166, 0, 7 ); y.stroke(); y.strokeStyle = '#19ff70'; y.beginPath(); y.arc( 140, 96, 76, 0, 7 ); y.stroke(); y.strokeStyle = '#ff1f8e'; y.strokeRect( 226, 30, 256, 132 ); const luz = new THREE.CanvasTexture( e ); luz.colorSpace = THREE.SRGBColorSpace;
 		const g = new THREE.BoxGeometry( 1.4, 1.5, 1.25 ), u = g.attributes.uv; for ( let i = 0; i < 24; i ++ ) if ( i < 16 || i > 19 ) u.setXY( i, .02 + u.getX( i ) * .06, .42 + u.getY( i ) * .06 ); const m = new THREE.MeshStandardNodeMaterial( { map, roughness: .72 } ); m.emissiveNode = texture( luz, uv() ).rgb.mul( this.bat.mul( 1.1 ).add( .18 ) ).mul( uniform( mundo.cidade.luz ?? 4 ) ); const o = this.o = new THREE.InstancedMesh( g, m, 10 ); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.layers.set( CAMADA ); o.name = 'paredao'; mundo.cena.add( o ); this.pos = pos.clone(); this.rumo = rumo;
@@ -181,7 +181,7 @@ class Multi extends Chefe {
 	leva( d, o ) {
 
 		const t = super.leva( d, o ); if ( ! t || ! this.vivo || this.fase === 2 ) return t; const M = this.mundo, n = Math.max( 0, Math.ceil( ( this.vida / this.vidaMax - .25 ) / .75 * 100 ) ), perdeu = this.bon.contas - n; if ( perdeu <= 0 ) return t; this.bon.contas = n; this.soltas += perdeu; this.osso( um( [ 'spine_03', 'upperarm_l', 'upperarm_r', 'thigh_l' ] ), w ); M.fx.pixels( w, .8, [ .9, .92, 1 ], 8 + perdeu * 3 );
-		this.falsas = this.falsas.filter( f => f.vivo ); if ( this.soltas >= 7 && this.falsas.length < ( CELULAR ? 4 : 6 ) ) { this.soltas = 0; this.falsa( M.ponto( 3.5, V() ) ); this.texto( n + ' CONTAS' ); } return t;
+		this.falsas = this.falsas.filter( f => f.vivo ); if ( this.soltas >= 7 && this.falsas.length < ( LEVE ? 4 : 6 ) ) { this.soltas = 0; this.falsa( M.ponto( 3.5, V() ) ); this.texto( n + ' CONTAS' ); } return t;
 
 	}
 	pisao( b ) { this.ataca( b, 'pesado', { mult: 1.3, pesado: true, area: { raio: 3.4 }, cor: [ 1.2, 1.25, 1.4 ] } ); this.chao( b + 1, () => this.mundo.jogador.pos.clone(), 1.8, { mult: .8, cor: [ 1.2, 1.25, 1.4 ] } ); return 4; }
@@ -189,7 +189,7 @@ class Multi extends Chefe {
 	recados( b ) { this.ataca( b, 'chama', { tom: 4, solta: () => {}, resto: 1 } ); return this.tiros( b, 3 + this.fase, () => ( { fig: recado(), alto: 1 } ) ); }
 	/** no fim o gigante se desfaz: seis contas iguais, uma só é a de verdade */
 	entra() { if ( this.fase !== 2 ) return; const M = this.mundo; for ( const f of this.falsas ) if ( f.vivo ) f.cai( null, 'leve', null ); M.fx.pixels( this.pos, 4.2, [ .9, .92, 1 ], 120 ); this.bon.contas = 14; this.bon.escala = 1.05; this.altura = this.bon.C.altura * 1.05; this.raio = .36; this.T = { ...this.T, fica: 2.8 }; this.espalha(); }
-	espalha() { const M = this.mundo, a = R() * 6.28, n = CELULAR ? 4 : 5, c = this.pos.clone(), L = Array.from( { length: n + 1 }, ( _, i ) => V( c.x + Math.cos( a + i * 6.28 / ( n + 1 ) ) * 2.6, c.y, c.z + Math.sin( a + i * 6.28 / ( n + 1 ) ) * 2.6 ) ); for ( const p of L ) M.cidade.empurra( p, .5, 1.8 ); this.pos.copy( L.splice( R() * L.length | 0, 1 )[ 0 ] ); for ( const p of L ) { const f = this.falsa( p, { roupa: 'multiconta', escala: 1.05 } ); f.bon.contas = 14; f.bon.cor = this.cor; f.nome = this.nome; } this.semFalsas = M.bat; }
+	espalha() { const M = this.mundo, a = R() * 6.28, n = LEVE ? 4 : 5, c = this.pos.clone(), L = Array.from( { length: n + 1 }, ( _, i ) => V( c.x + Math.cos( a + i * 6.28 / ( n + 1 ) ) * 2.6, c.y, c.z + Math.sin( a + i * 6.28 / ( n + 1 ) ) * 2.6 ) ); for ( const p of L ) M.cidade.empurra( p, .5, 1.8 ); this.pos.copy( L.splice( R() * L.length | 0, 1 )[ 0 ] ); for ( const p of L ) { const f = this.falsa( p, { roupa: 'multiconta', escala: 1.05 } ); f.bon.contas = 14; f.bon.cor = this.cor; f.nome = this.nome; } this.semFalsas = M.bat; }
 	pulsa() { if ( this.fase !== 2 ) return; const M = this.mundo; if ( this.falsas.some( f => f.vivo ) ) this.semFalsas = M.bat; else if ( M.bat - this.semFalsas > 8 && this.estado === 'cerca' && this.tonto < M.bat ) { M.fx.pixels( this.pos, 1.8, [ .9, .92, 1 ], 40 ); this.texto( 'CRIOU MAIS CONTAS' ); this.espalha(); } }
 	cai( ...a ) { for ( const f of this.falsas ) if ( f.vivo ) f.cai( null, 'leve', null ); super.cai( ...a ); }
 
@@ -301,7 +301,7 @@ const QUEM = { print: Print, flood: Flood, multiconta: Multi, geral: Geral, benn
 export async function preparaChefe( I, id ) {
 
 	I.guardados ??= {}; if ( [ 'print', 'flood', 'multiconta', 'geral' ].includes( id ) ) { await I.corpos.prepara( id ); return; }
-	if ( ! I.guardados[ id ] ) I.guardados[ id ] = await traz( 'bennet', { leve: CELULAR } ); if ( id === 'prime' && ! I.guardados.espelho ) { const E = await traz( I.mundo.jogador.pers.nome, { leve: true } ); vesteEspelho( E, uniform( I.mundo.cidade.luz ?? 4 ) ); I.guardados.espelho = E; }
+	if ( ! I.guardados[ id ] ) I.guardados[ id ] = await traz( 'bennet', { leve: LEVE } ); if ( id === 'prime' && ! I.guardados.espelho ) { const E = await traz( I.mundo.jogador.pers.nome, { leve: true } ); vesteEspelho( E, uniform( I.mundo.cidade.luz ?? 4 ) ); I.guardados.espelho = E; }
 
 }
 export function fazChefe( I, id, pos ) { const M = I.mundo, h = I.entra( new QUEM[ id ]( I, pos ) ); M.fx.marca( 0, { x: pos.x, y: h.pos.y + .05, z: pos.z }, [ 0, 1, 0 ], .2, 4, .9, corDoNivel( h.nivel ), .15 ); M.fx.pixels( h.pos, h.altura, h.cor, 70 ); M.hud?.grande( h.nome, h.ficha.titulo, 2.4, 'ruim' ); M.emBatidas( 6, () => { if ( h.vivo ) M.hud?.legenda( h.ficha.dica ); } ); return h; }

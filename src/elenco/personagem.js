@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { uniform, attribute } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { CELULAR, LADO, encolhe, encolheJa } from './aparelho.js';
+import { LEVE, LADO, GRAF, encolhe, encolheJa } from './aparelho.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MaterialPele, MaterialCabelo, MaterialPelo, MaterialBicho, MaterialOlho, MaterialCornea, MaterialTecido, MaterialArmadura, MaterialJoia, MaterialBoca, escalaUV } from './materiais.js';
 import { CAMADA, RAIZ } from './comum.js';
@@ -17,7 +17,7 @@ let comuns = null;
 function tecidosComuns() {
 
 	if ( comuns ) return comuns;
-	const T = n => { const t = imagens.load( `${RAIZ}assets/elenco/tecido/${CELULAR ? 'p/' : ''}${n}.webp`, t => encolheJa( t, LADO / 2 ) ); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+	const T = n => { const t = imagens.load( `${RAIZ}assets/elenco/tecido/${LEVE ? 'p/' : ''}${n}.webp`, t => encolheJa( t, LADO / 2 ) ); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 	comuns = Object.fromEntries( [ 'micropele', 'suor', 'la', 'sarja', 'popeline', 'jeans', 'poliester', 'malha', 'couro', 'hexa', 'pelo' ].map( n => [ n, T( n ) ] ) );
 	return comuns;
 
@@ -128,7 +128,7 @@ export class Personagem {
 	static async carrega( nome, dados, aviso ) {
 
 		tecidosComuns(); // no celular vem o corpo leve, o mesmo da luta
-		const g = await new Promise( ( ok, erro ) => leitor.load( `${RAIZ}assets/${CELULAR ? 'jogo/leves' : 'elenco'}/${nome}.glb`, ok, e => aviso?.( e.total ? e.loaded / e.total : 0 ), erro ) );
+		const g = await new Promise( ( ok, erro ) => leitor.load( `${RAIZ}assets/${LEVE ? 'jogo/leves' : 'elenco'}/${nome}.glb`, ok, e => aviso?.( e.total ? e.loaded / e.total : 0 ), erro ) );
 		await encolhe( g.scene ); return new Personagem( nome, dados, g );
 
 	}
@@ -173,7 +173,7 @@ export class Personagem {
 			else if ( n === 'dentes' || n === 'lingua' ) { m.geometry.computeBoundingBox(); novo = new MaterialBoca( t.cor, { frente: m.geometry.boundingBox.max.z, aberta: this.boca, tom: n === 'lingua' ? [ .72, .46, .44 ] : undefined, rug: n === 'lingua' ? .35 : .2 } ); }
 			else if ( n.endsWith( '__pelo' ) ) {
 
-				const q = m.userData, nc = CELULAR ? Math.max( 7, Math.round( q.camadas * .55 ) ) : q.camadas, k = { ...PELO[ nome ], escala: esc, comp: q.pelo, camadas: nc }, mc = new MaterialPelo( { pelo: T.pelo }, { ...k, casca: true } ), s = this.malha[ n + '_fios' ] = m.isSkinnedMesh ? new THREE.SkinnedMesh( m.geometry, mc ) : new THREE.Mesh( m.geometry, mc );
+				const q = m.userData, nc = Math.max( 6, Math.round( q.camadas * GRAF.pelo ) ), k = { ...PELO[ nome ], escala: esc, comp: q.pelo, camadas: nc }, mc = new MaterialPelo( { pelo: T.pelo }, { ...k, casca: true } ), s = this.malha[ n + '_fios' ] = m.isSkinnedMesh ? new THREE.SkinnedMesh( m.geometry, mc ) : new THREE.Mesh( m.geometry, mc );
 				novo = new MaterialPelo( { pelo: T.pelo }, k ); if ( m.isSkinnedMesh ) s.bind( m.skeleton, m.bindMatrix ); if ( m.morphTargetDictionary ) { s.morphTargetDictionary = m.morphTargetDictionary; s.morphTargetInfluences = m.morphTargetInfluences; }
 				s.name = n + '_fios'; s.count = nc; s.layers.set( CAMADA ); s.receiveShadow = true; s.frustumCulled = false; m.add( s );
 

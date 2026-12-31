@@ -26,7 +26,7 @@ Para gerar a versão de colocar na internet: `npm run build`. Ela sai na pasta `
 
 ## Celular
 
-O jogo percebe que é celular e troca sozinho para corpos, texturas e efeitos mais leves, com botões na tela. Jogue com o aparelho deitado. Para ficar em tela cheia no iPhone, abra no Safari, toque em Compartilhar e em Adicionar à Tela de Início. No Android, toque em Instalar aplicativo no menu do Chrome.
+O jogo percebe que é celular e troca sozinho para corpos, texturas e efeitos mais leves, com botões na tela. Na tela de personagens, em cima do Jogar, dá para escolher os gráficos: Batata, Baixo, Médio, Alto ou Ultra. O indicado para o aparelho já vem marcado. Jogue com o aparelho deitado. Para ficar em tela cheia no iPhone, abra no Safari, toque em Compartilhar e em Adicionar à Tela de Início. No Android, toque em Instalar aplicativo no menu do Chrome.
 
 ## Controles da luta
 

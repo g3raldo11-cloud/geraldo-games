@@ -1,6 +1,6 @@
 // A caixa de peças: tudo o que um poder pode usar. Criada uma vez, reaproveitada sempre.
 import * as THREE from 'three/webgpu';
-import { CAMADA, CELULAR, CAPRICHO, clima, batida, ritmo, lim } from './comum.js';
+import { CAMADA, LEVE, CAPRICHO, clima, batida, ritmo, lim } from './comum.js';
 import { Luzes } from './luzes.js';
 import { Particulas } from './particulas.js';
 import { Estouros } from './estouros.js';
@@ -17,7 +17,7 @@ export class Kit {
 	constructor( mundo ) {
 
 		this.mundo = mundo; const g = this.grupo = new THREE.Group(); g.name = 'poderes'; mundo.cena.add( g );
-		this.movel = CELULAR; const q = CAPRICHO;
+		this.movel = LEVE; const q = CAPRICHO;
 		this.altura = ( x, z, y ) => mundo.cidade?.chao?.( x, z, y ) ?? 0;
 		this.luzes = new Luzes( g ); this.po = new Particulas( g, Math.round( 1400 * q ), { lit: true, luzes: { no: this.luzes.no, quantas: this.luzes.quantas }, ordem: 5 } ); this.faisca = new Particulas( g, Math.round( 5200 * q ), { ordem: 8 } ); this.po.ganho = this.faisca.ganho = q;
 		this.estouros = new Estouros( g ); this.chao = new Chao( g, this.altura ); this.fitas = new Fitas( g ); this.feixes = new Feixes( g ); this.vultos = new Vultos( g ); this.cacos = new Cacos( g, this.altura ); this.letras = new Letras( g ); this.tela = new Tela( g, mundo.tela ); this.corpo = new Corpo();

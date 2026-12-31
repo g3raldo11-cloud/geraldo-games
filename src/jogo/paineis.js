@@ -1,6 +1,7 @@
 // Pausa ("JÁ VOLTO"), evolução, Lojinha da Live, figurinhas, parceiros, opções e o resultado da missão.
 import { ELENCO } from '../elenco/dados.js';
 import { RAIZ } from '../elenco/comum.js';
+import { GRAFICOS } from '../elenco/aparelho.js';
 import { progresso } from './progresso.js';
 import { TETO, ARMA } from './contas.js';
 import { DUPLAS } from './parceiros.js';
@@ -11,7 +12,7 @@ let J = null; /** guarda o jogo para as telas que abrem depois dele */ export co
 const el = ( tag, cls, pai, texto ) => { const e = document.createElement( tag ); if ( cls ) e.className = cls; if ( texto !== undefined ) e.textContent = texto; pai?.append( e ); return e; };
 const faz = cls => { const d = el( 'div', 'painel ' + cls, document.body ); d.setAttribute( 'role', 'dialog' ); return d; };
 const bt = ( pai, t, f, cls = 'op' ) => { const b = el( 'button', cls, pai, t ); b.type = 'button'; b.onclick = f; return b; };
-const troca = ( pai, id ) => { const a = el( 'a', 'op', pai, 'Trocar de personagem' ); a.href = './index.html#' + id; };
+const troca = ( pai, id ) => { const a = el( 'a', 'op', pai, 'Trocar de personagem' ); a.href = `./index.html?graficos=${GRAFICOS}#${id}`; };
 const reais = n => n.toLocaleString( 'pt-BR' ), som = ( n, t = 0 ) => J?.mundo.som( n, { volume: .7, tom: t } );
 const cofre = pai => { const p = el( 'p', 'bolso', pai ); const m = () => { p.textContent = reais( progresso.d.moedas ) + ' moedas'; }; m(); return m; };
 

@@ -4,7 +4,7 @@ import { lights, reflector } from 'three/tsl';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { ritmo } from '../elenco/ritmo.js';
 import { RAIZ, CAMADA } from '../elenco/comum.js';
-import { CAPRICHO } from '../elenco/aparelho.js';
+import { CAPRICHO, fichaDe } from '../elenco/aparelho.js';
 import { carregaTexturas, PASSOS } from './texturas.js';
 import { C, Ceu, HORAS, nevoa } from './luz.js';
 import { SombraCidade, PosteDePerto, PERTO } from './sombra.js';
@@ -36,7 +36,7 @@ export class Cidade {
 	constructor( renderer, qualidade ) {
 
 		this.r = renderer; this.q = qualidade; this.cena = new THREE.Scene(); this.cena.name = 'cidade'; this.jogador = new THREE.Vector3(); this.lugares = {}; this.pedidos = 0; this.vivos = []; this.quadro = 0; // no celular o nível detalhado nunca é baixado: o leve já tem vitrine, toldo e placa
-		this.raioPerto = qualidade >= .9 ? 62 : qualidade >= .6 ? 46 : 0; this.raioLeve = qualidade >= .6 ? 230 : qualidade >= .4 ? 56 : 38; this.raioChao = qualidade >= .6 ? 260 : qualidade >= .4 ? 46 : 30;
+		const F = this.ficha = fichaDe( qualidade ); this.raioPerto = qualidade >= .9 ? 62 : qualidade >= .6 ? 46 : 0; this.raioLeve = F.longe; this.raioChao = F.chao;
 
 	}
 
@@ -45,14 +45,14 @@ export class Cidade {
 		let feito = 0; const total = PASSOS + 5, passo = () => aviso?.( Math.min( 1, ++ feito / total ) ), conta = p => p.then( x => { passo(); return x; } ), h = HORAS[ hora ]; this.ceu = new Ceu();
 		const [ dados, base, sol, tx, tCeu ] = await Promise.all( [ conta( baixa( 'cidade.json', 'json' ) ), conta( baixa( 'base.bin' ) ), conta( baixa( 'solidos.bin' ) ), carregaTexturas( this.q, passo ), conta( this.ceu.baixa( h.ceu ) ), MeshoptDecoder.ready ] );
 		this.dados = dados; this.tx = tx; this.chaoC = new Chao( { relevo: dados.relevo, quadras: dados.quadras, limites: dados.limites, solidos: new Float32Array( sol.buffer ), circulos: dados.circulos } );
-		this.luzes(); this.postes = new PosteDePerto( dados.lampadas, this.cena, COR_POSTE, POTENCIA * Math.PI, this.q ); preparaPostes( dados.lampadas, dados.limites, this.postes.no, tx.leve ); const so = lights( [ this.sol ] ); this.mat = { predio: materialPredio( tx, so ), chao: materialChao( tx, so ), longe: materialLonge( tx, so ), pintura: materialPintura( tx, so ), solto: materialPredio( tx, so, true ), folha: materialFolha( tx, so ), vidro: materialVidro(), vaza: materialVaza( ponto ) };
-		const refl = this.refl = reflector( { resolutionScale: this.q >= .9 ? .5 : this.q >= .6 ? .35 : .22, bounces: false, generateMipmaps: true } ); this.cena.add( refl.target ); this.mat.molhado = materialChao( tx, so, refl ); if ( tx.leve ) { const R = refl.reflector, f = R.updateBefore; R.updateBefore = q => this.quadro & 1 || ! this.espelhou ? ( this.espelhou = true, f.call( R, q ) ) : undefined; } // no celular o espelho refaz a imagem um quadro sim, outro não
+		this.luzes(); this.postes = new PosteDePerto( dados.lampadas, this.cena, COR_POSTE, POTENCIA * Math.PI, this.ficha ); preparaPostes( dados.lampadas, dados.limites, this.postes.no, tx.leve ); const so = lights( [ this.sol ] ); this.mat = { predio: materialPredio( tx, so ), chao: materialChao( tx, so ), longe: materialLonge( tx, so ), pintura: materialPintura( tx, so ), solto: materialPredio( tx, so, true ), folha: materialFolha( tx, so ), vidro: materialVidro(), vaza: materialVaza( ponto ) };
+		const refl = this.refl = reflector( { resolutionScale: this.ficha.espelho, bounces: false, generateMipmaps: true } ); this.cena.add( refl.target ); this.mat.molhado = materialChao( tx, so, refl ); if ( tx.leve ) { const R = refl.reflector, f = R.updateBefore; R.updateBefore = q => this.quadro & 1 || ! this.espelhou ? ( this.espelhou = true, f.call( R, q ) ) : undefined; } // no celular o espelho refaz a imagem um quadro sim, outro não
 		this.pedacos( dados, base ); this.quebraveis = new Soltos( this, dados, this.modelos ); this.vivos.push( this.quebraveis ); this.halos = halos( dados.lampadas ); this.fios = fios( dados, this.chaoC, tx.leve ); this.cena.add( this.fios, this.halos, poeira( Math.round( 700 * this.q ) ) ); this.cena.add( this.ceu.malha ); this.ceu.malha.layers.enable( REFLEXO ); this.cena.fogNode = nevoa(); this.lugaresDe( dados ); this.mapaDe( dados ); this.jogador.copy( this.lugares.inicio.pos );
 		this.hora = hora; this.h = { ...h }; this.ceu.poe( 'A', h, tCeu ); this.ceu.k = 0; this.poeLuz( h ); await this.carregaPerto( this.jogador ); passo();
 
 	}
 
-	luzes() { const s = this.sol = new THREE.DirectionalLight( 0xffffff, 1 ); s.castShadow = true; s.layers.enableAll(); s.name = 'sol'; this.sombra = new SombraCidade( s, this.q ); s.shadow.shadowNode = this.sombra; this.cena.add( s, s.target ); }
+	luzes() { const s = this.sol = new THREE.DirectionalLight( 0xffffff, 1 ); s.castShadow = true; s.layers.enableAll(); s.name = 'sol'; this.sombra = new SombraCidade( s, this.ficha ); s.shadow.shadowNode = this.sombra; this.cena.add( s, s.target ); }
 
 	malha( g, q, m, camada = 0 ) { const o = new THREE.Mesh( g, m ), e = 65535 / q.un; o.position.fromArray( q.o ); o.scale.setScalar( e ); o.layers.set( camada ); o.updateMatrixWorld(); o.matrixAutoUpdate = false; o.receiveShadow = true; o.castShadow = true; return o; }
 

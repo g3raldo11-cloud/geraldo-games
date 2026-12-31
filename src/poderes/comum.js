@@ -4,9 +4,9 @@ import { uniform } from 'three/tsl';
 import { ritmo } from '../elenco/ritmo.js';
 import { CAMADA, RAIZ } from '../elenco/comum.js';
 import { U } from '../elenco/materiais.js';
-import { CELULAR, CAPRICHO, LADO } from '../elenco/aparelho.js';
+import { LEVE, CAPRICHO, LADO } from '../elenco/aparelho.js';
 
-export { ritmo, CAMADA, RAIZ, CELULAR, CAPRICHO, LADO }; // no celular tudo diminui por aqui: partículas, fitas, luzes, cacos, desenhos e vultos
+export { ritmo, CAMADA, RAIZ, LEVE, CAPRICHO, LADO }; // no celular tudo diminui por aqui: partículas, fitas, luzes, cacos, desenhos e vultos
 export const VOLTA = Math.PI * 2, g2r = Math.PI / 180, CIMA = new THREE.Vector3( 0, 1, 0 );
 export const lim = ( x, a = 0, b = 1 ) => Math.min( b, Math.max( a, x ) ), entre = ( a, b, t ) => a + ( b - a ) * t;
 export const suave = ( a, b, k, dt ) => a + ( b - a ) * ( 1 - Math.exp( - k * dt ) );

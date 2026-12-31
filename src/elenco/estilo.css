@@ -18,7 +18,7 @@ button { border: 0; background: none; padding: 0; cursor: pointer; text-align: i
 #palco:active { cursor: grabbing; }
 #palco canvas { display: block; width: 100%; height: 100%; }
 
-#tela { position: fixed; inset: 0; padding: calc(var(--borda) * var(--u)); display: grid; pointer-events: none; grid-template: "cartaz . relogio" auto "cartaz . live" 1fr "cartaz . grade" auto "cartaz . jogar" auto / calc(560 * var(--u)) 1fr calc(558 * var(--u)); row-gap: calc(24 * var(--u)); }
+#tela { position: fixed; inset: 0; padding: calc(var(--borda) * var(--u)); display: grid; pointer-events: none; grid-template: "cartaz . relogio" auto "cartaz . live" 1fr "cartaz . grade" auto "cartaz . graficos" auto "cartaz . jogar" auto / calc(560 * var(--u)) 1fr calc(558 * var(--u)); row-gap: calc(24 * var(--u)); }
 #tela > * { pointer-events: auto; }
 
 /* ── cartaz */
@@ -98,7 +98,14 @@ button { border: 0; background: none; padding: 0; cursor: pointer; text-align: i
 .grade button[aria-checked="true"] { z-index: 2; transform: scale(1.13); outline: calc(5 * var(--u)) solid #fff; outline-offset: 0; box-shadow: 0 0 0 calc(9 * var(--u)) #000, 0 calc(6 * var(--u)) calc(14 * var(--u)) rgb(0 0 0 / .6); }
 .grade .barra { position: absolute; left: 0; bottom: 0; height: calc(9 * var(--u)); width: 100%; background: #000; transform-origin: 0 0; transform: scaleX(var(--c, 0)); }
 
-.legenda { grid-area: 3 / 2 / 5; align-self: end; justify-self: center; max-width: calc(620 * var(--u)); text-align: center; font-weight: 800; font-size: calc(36 * var(--u)); line-height: 1.15; paint-order: stroke fill; -webkit-text-stroke: calc(8 * var(--u)) #000; pointer-events: none !important; text-wrap: balance; }
+.legenda { grid-area: 3 / 2 / 6; align-self: end; justify-self: center; max-width: calc(620 * var(--u)); text-align: center; font-weight: 800; font-size: calc(36 * var(--u)); line-height: 1.15; paint-order: stroke fill; -webkit-text-stroke: calc(8 * var(--u)) #000; pointer-events: none !important; text-wrap: balance; }
+
+/* ── gráficos: do mais leve ao mais bonito, coladinho no Jogar */
+.graficos { grid-area: graficos; display: flex; align-items: center; gap: calc(3 * var(--u)); background: #fff; color: #000; padding: calc(7 * var(--u)); font-size: calc(24 * var(--u)); line-height: 1; box-shadow: 0 calc(5 * var(--u)) calc(9 * var(--u)) rgb(0 0 0 / .45); }
+.graficos span { font-weight: 700; padding: 0 calc(12 * var(--u)) 0 calc(8 * var(--u)); }
+.graficos button { flex: 1 1 auto; padding: calc(11 * var(--u)) calc(6 * var(--u)); font-weight: 800; text-align: center; }
+.graficos button:hover { background: #dcdcdc; }
+.graficos button[aria-checked="true"] { background: #000; color: #fff; }
 
 /* ── jogar: a tira maior da tela, na cor de quem está no palco, inchando na batida */
 .jogar { grid-area: jogar; display: block; padding: calc(8 * var(--u)) 0 calc(12 * var(--u)); background: linear-gradient(var(--t1), var(--t2) 55%, var(--t3)); color: #000; font-weight: 900; font-stretch: 100%; font-size: calc(76 * var(--u)); line-height: 1; text-align: center; text-decoration: none; box-shadow: 0 0 0 calc(6 * var(--u)) #000, 0 calc(10 * var(--u)) calc(22 * var(--u)) rgb(0 0 0 / .6); transform: scale(calc(1 + .03 * var(--g, 0))); -webkit-tap-highlight-color: transparent; }
@@ -149,6 +156,7 @@ button { border: 0; background: none; padding: 0; cursor: pointer; text-align: i
 	.relogio { position: fixed; z-index: 4; top: max(calc(12 * var(--u)), env(safe-area-inset-top)); right: calc(12 * var(--u)); }
 	.horas button { flex: 1; justify-content: center; padding: calc(10 * var(--u)) calc(12 * var(--u)); font-size: calc(24 * var(--u)); } .horas svg { display: none; }
 	.live { display: none; }
+	.graficos { padding: calc(6 * var(--u)) calc(10 * var(--u)); box-shadow: none; } .graficos button { padding-block: calc(21 * var(--u)); }
 	.legenda { position: fixed; z-index: 4; left: 0; right: 0; bottom: calc(40svh + 14 * var(--u)); max-width: none; padding: 0 calc(20 * var(--u)); }
 	.jogar { order: 4; position: sticky; bottom: 0; z-index: 5; align-self: stretch; transform: none; font-size: calc(62 * var(--u)); padding-bottom: calc(14 * var(--u) + env(safe-area-inset-bottom)); box-shadow: 0 calc(-6 * var(--u)) 0 #000; }
 	.poderes button { padding-block: calc(11 * var(--u)); }
@@ -168,7 +176,8 @@ button { border: 0; background: none; padding: 0; cursor: pointer; text-align: i
 	.mesa dd { width: calc(46 * var(--u)); } .mesa dt { font-size: calc(21 * var(--u)); font-stretch: 62%; }
 	.virar { font-size: calc(28 * var(--u)); }
 	.live { display: none; }
-	.grade { position: fixed; right: max(calc(16 * var(--u)), env(safe-area-inset-right)); bottom: calc(118 * var(--u)); width: calc(430 * var(--u)); }
+	.grade { position: fixed; right: max(calc(16 * var(--u)), env(safe-area-inset-right)); bottom: calc(200 * var(--u)); width: calc(430 * var(--u)); }
+	.graficos { position: fixed; right: max(calc(16 * var(--u)), env(safe-area-inset-right)); bottom: calc(116 * var(--u)); width: calc(430 * var(--u)); padding: calc(4 * var(--u)); gap: 0; font-size: calc(23 * var(--u)); font-stretch: 76%; } .graficos span { padding: 0 calc(7 * var(--u)) 0 calc(6 * var(--u)); } .graficos button { padding: calc(20 * var(--u)) calc(2 * var(--u)); font-stretch: 76%; }
 	.relogio { position: fixed; top: calc(16 * var(--u)); right: max(calc(16 * var(--u)), env(safe-area-inset-right)); padding: calc(6 * var(--u)); }
 	.horas button { flex: 1; justify-content: center; padding: calc(12 * var(--u)) calc(14 * var(--u)); font-size: calc(24 * var(--u)); } .horas svg { display: none; }
 	.verCreditos { display: block; width: calc(430 * var(--u)); padding: calc(18 * var(--u)); margin-top: calc(10 * var(--u)); box-shadow: none; }

@@ -6,8 +6,8 @@ import { TETO } from '../elenco/armas.js';
 
 export class Imagem {
 
-	/** capricho: 1 no computador; no celular o brilho é feito em menos pontos e o borrão com menos amostras */
-	constructor( r, cena, cam, { capricho = 1, amostras = capricho < .5 ? 0 : 4 } = {} ) {
+	/** capricho: 1 no ULTRA do computador; abaixo disso o borrão usa menos amostras. brilho: parte dos pontos da tela em que o brilho das luzes é feito */
+	constructor( r, cena, cam, { capricho = 1, brilho = capricho < 1 ? .25 : .5, amostras = capricho < .5 ? 0 : 4 } = {} ) {
 
 		this.r = r; const F = this.f = { escuro: uniform( 0 ), clarao: uniform( 0 ), corClarao: uniform( new THREE.Color( 1, .3, .15 ) ), pb: uniform( 0 ), borra: uniform( 0 ), centro: uniform( new THREE.Vector2( .5, .5 ) ), riscos: uniform( 0 ), corRisco: uniform( new THREE.Color( 1, 1, 1 ) ), ar: uniform( .002 ), corAr: uniform( new THREE.Color( .52, .62, .8 ) ), quente: uniform( new THREE.Color( 1, 1, 1 ) ), dor: uniform( 0 ), frio: uniform( 0 ), batida: uniform( 0 ) }; Object.assign( this, F );
 		const p = this.passe = pass( cena, cam, { samples: amostras } ), l = new THREE.Layers(); l.set( 0 ); l.enable( 1 ); l.enable( 2 ); p.setLayers( l );
@@ -19,7 +19,7 @@ export class Imagem {
 			const nevoa = exp( min( z.negate(), 60 ).negate().mul( F.ar ) ).oneMinus(); return mix( c, F.corAr, nevoa );
 
 		} )();
-		const b = this.brilho = bloom( tex, .28, .5, 2.6 ); if ( capricho < 1 ) b.setResolutionScale( .25 ); const somado = cor.add( b.rgb ).mul( F.quente ).mul( F.clarao.mul( 2.6 ).add( 1 ) ).add( F.corClarao.mul( F.clarao ).mul( .5 ) );
+		const b = this.brilho = bloom( tex, .28, .5, 2.6 ); b.setResolutionScale( brilho ); const somado = cor.add( b.rgb ).mul( F.quente ).mul( F.clarao.mul( 2.6 ).add( 1 ) ).add( F.corClarao.mul( F.clarao ).mul( .5 ) );
 		const t = renderOutput( vec4( somado, 1 ), THREE.AgXToneMapping, THREE.SRGBColorSpace ).rgb;
 		const s = t.sub( .5 ).mul( 1.17 ).add( .5 ).add( t.mul( t.oneMinus() ).mul( - .10 ) ).clamp(), v = screenUV.sub( .5 ).mul( vec2( 1.05, 1 ) ), r2 = length( v ), canto = smoothstep( .98, .30, r2 ).mul( F.batida.mul( .10 ).add( .26 ) ).add( float( .74 ).sub( F.batida.mul( .10 ) ) );
 		const g = hash( screenCoordinate.x.add( screenCoordinate.y.mul( 4096 ) ).add( time.mul( 61 ).floor().mul( 97 ) ) ).sub( .5 ).mul( .016 ), sat = saturation( s, 1.14 ), cinza = vec3( luminance( sat ) );

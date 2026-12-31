@@ -32,6 +32,8 @@ export class Imagem {
 	}
 
 	hora( h, exp, ar ) { this.r.toneMappingExposure = exp ?? this.r.toneMappingExposure; if ( ar !== undefined ) this.ar.value = ar; if ( h === 'sol' ) this.corAr.value.setRGB( .52, .62, .80 ); else if ( h === 'tarde' ) this.corAr.value.setRGB( 1.7, 1.05, .60 ); else this.corAr.value.setRGB( .10, .085, .10 ); const n = h === 'noite'; this.brilho.strength.value = n ? .38 : .28; this.brilho.threshold.value = n ? 2.3 : 2.8; TETO.value = n ? 2.6 : 4; }
+	/** parte dos pontos da tela em que a rua é desenhada, de 0 a 1. A tela em volta não muda */
+	nitidez( k ) { this.passe.setResolutionScale( k ); }
 	desenha() { this.linha.render(); }
 	descarta() { this.linha.dispose(); this.passe.dispose?.(); }
 

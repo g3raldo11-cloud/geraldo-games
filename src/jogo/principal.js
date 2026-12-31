@@ -24,6 +24,7 @@ import { progresso } from './progresso.js';
 import { abrePausa, abreFim } from './paineis.js';
 import { PoderesDoJogo } from './encaixe.js';
 import { CELULAR, CAPRICHO, NITIDEZ } from '../elenco/aparelho.js';
+import { Nitidez } from './nitidez.js';
 
 // as outras partes entram sozinhas quando a pasta delas existe; até lá, os dublês
 const parte = async ( achou, nome, reserva ) => { const f = Object.values( achou )[ 0 ]; if ( f && ! ( import.meta.env.DEV && new URLSearchParams( location.search ).has( 'duble' ) ) ) try { const m = await f(); if ( m[ nome ] ) return m[ nome ]; } catch ( e ) { console.warn( nome + ' não abriu, usando a reserva:', e ); } return reserva(); };
@@ -49,7 +50,7 @@ async function comeca() {
 	J.pr = NITIDEZ; const mede = () => { const w = palco.clientWidth || innerWidth, h = palco.clientHeight || innerHeight; r.setPixelRatio( J.pr ); r.setSize( w, h ); cam.aspect = w / h; cam.updateProjectionMatrix(); }; mede(); new ResizeObserver( mede ).observe( palco ); // o iPhone muda o tamanho da página depois de avisar que virou
 	J.leve = CELULAR && ! Q.has( 'cheio' ) || Q.has( 'leve' ); const capricho = J.capricho = Q.has( 'leve' ) ? Math.min( .5, CAPRICHO ) : CAPRICHO; const musica = J.musica = new Musica(), sons = new Som( musica ), hora = Q.get( 'hora' ) ?? 'sol';
 	const Cidade_ = await pegaCidade(), [ cidade, pers ] = await Promise.all( [ Cidade_.cria( r, { hora, qualidade: capricho, aviso: avisa( 'cidade', .35 ) } ), traz( id, { leve: J.leve, aviso: avisa( 'pers', .35 ) } ) ] ); J.cidade = cidade;
-	const fx = new Fx( cidade.cena, cidade.luz ?? 4 ), imagem = J.imagem = new Imagem( r, cidade.cena, cam, { capricho } ); imagem.hora( hora, cidade.exposicao, cidade.ar ); const camera3 = new CameraAcao( cam, cidade );
+	const fx = new Fx( cidade.cena, cidade.luz ?? 4 ), imagem = J.imagem = new Imagem( r, cidade.cena, cam, { capricho } ); J.nitidez = new Nitidez( x => imagem.nitidez( x / NITIDEZ ), { max: NITIDEZ } ); imagem.hora( hora, cidade.exposicao, cidade.ar ); const camera3 = new CameraAcao( cam, cidade );
 	const M = J.mundo = new Mundo( { renderer: r, cidade, camera: cam, camera3, musica, sons, fx, imagem, entrada: J.entrada } ); cidade.cena.add( pers.grupo ); pers.ambiente( cidade.ambiente ); M.inimigos = await ( await pegaInimigos() ).cria( M, avisa( 'haters', .2 ) ); M.itens = new Itens( M ); const eu = J.eu = new Jogador( M, pers, { status: progresso.status( id ), arma: progresso.de( id ).arma } ); M.jogador = eu; M.lutadores.push( eu ); const n0 = Q.has( 'livre' ) ? 0 : daVez(); M.vai( M.casa( MISSOES[ n0 ]?.lugar ) ); await Promise.all( [ cidade.carregaPerto?.( eu.pos ) ] );
 	M.qualidade = capricho; M.teto = capricho >= 1 ? 20 : capricho >= .5 ? 7 : 5; M.poderes = new PoderesDoJogo( await pegaPoderes(), M, { personagem: x => traz( x, { leve: J.leve } ), troca } ); const hud = J.hud = new Hud( $( '#hud' ), $( '#toque' ), M ); M.hud = hud; hud.veste( eu, progresso.nivel ); await M.poderes.prepara( id, pers ); J.entrada.trocou = m => hud.modo( m ); J.entrada.toque( $( '#toque' ), $( '#toque .manche' ) );
 	M.aoPerder = () => { hud.grande( 'CAIU A CONEXÃO', 'Voltando em 2 segundos', 2, 'ruim' ); musica.abafa( 3, 500 ); const t = M.t; const volta = () => { if ( M.t - t < 2 ) { M.emBatidas( .25, volta ); return; } const casa = M.roteiro?.casa; eu.volta( casa?.pos ?? M.ponto( 2.5 ), casa?.rumo ); if ( casa ) M.vai( casa ); M.roteiro?.voltou?.(); }; M.emBatidas( 1, volta ); };
@@ -100,7 +101,7 @@ function pausa( sim ) {
 // ───────────── quadro
 
 let antes = 0; const olha0 = { x: 0, y: 0 };
-function laco( ms ) { const dt = Math.min( .05, ( ms - antes ) / 1000 || 1 / 60 ); antes = ms; quadro( dt ); }
+function laco( ms ) { const dt = Math.min( .05, ( ms - antes ) / 1000 || 1 / 60 ); if ( J.dentro && ! J.mundo.pausado ) J.nitidez.quadro( ( ms - antes ) / 1000 ); antes = ms; quadro( dt ); }
 
 function quadro( dt, desenha = true ) {
 

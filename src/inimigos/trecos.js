@@ -3,6 +3,8 @@ import * as THREE from 'three/webgpu';
 import { attribute, texture, uv, uniform, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAMADA } from '../elenco/comum.js';
+import { CELULAR } from '../elenco/aparelho.js';
+import { miudo } from './leve.js';
 import { BASE } from '../jogo/contas.js';
 import { lim } from '../jogo/lutador.js';
 
@@ -24,7 +26,7 @@ function folha() {
 	{ const [ a, b, l, h ] = FIG.nota; x.fillStyle = '#ffb21a'; x.fillRect( a, b, l, h ); }
 	// caixa-surpresa: listras, estrela e tampa
 	const cx = 40, cy = 970; for ( let i = 0; i < 8; i ++ ) { x.fillStyle = i % 2 ? '#ffd23a' : '#7a22c9'; x.fillRect( cx + i * 32, cy, 32, 50 ); } x.fillStyle = '#ffd23a'; x.fillRect( 300, 970, 100, 50 ); x.fillStyle = '#7a22c9'; x.fillRect( 306, 976, 88, 38 ); x.fillStyle = '#fff'; x.font = '900 36px ' + F; x.fillText( '?', 350, 997 ); x.fillStyle = '#e8262a'; x.fillRect( 410, 970, 50, 50 );
-	const t = new THREE.CanvasTexture( c ); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+	const t = new THREE.CanvasTexture( miudo( c, CELULAR ? 512 : LADO ) ); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 
 }
 const canto = ( g, a, b, l, h ) => { const u = g.attributes.uv; for ( let i = 0; i < u.count; i ++ ) u.setXY( i, ( a + u.getX( i ) * l ) / LADO, 1 - ( b + ( 1 - u.getY( i ) ) * h ) / LADO ); return g; };
@@ -50,10 +52,15 @@ export class Trecos {
 		t.g = M.anuncia( quem, { bate: t.chega, dano: t.dano, area: { pos: t.mira, raio: .55, altura: 9 }, tiro: true, pesado: t.pesado, empurra: 1.6, mudo: t.mudo, adia: n => { t.sai += n; t.chega += n; }, fim: ( q, alvo ) => this.chegou( t, q, alvo ) } ); return t;
 
 	}
+	/** só enfeite: um cartão que cai do céu e estoura no chão na batida `chega` */
+	cai( pos, sai, chega, fig, tam = 1.6 ) { const m = pos.clone(); this.L.push( { so: true, quem: { vivo: true }, fig, sai, chega, tam, a: pos.clone().setY( pos.y + 8 ), pos: pos.clone(), mira: m, miraY: pos.y + .1, giro: R() * 6, lado: 0, alto: 0, brilha: [ .3, .75, 1.5 ] } ); }
+	/** uma defesa na batida manda de volta tudo o que esse inimigo tem no ar */
+	devolveTudo( quem ) { const M = this.m; for ( const t of [ ...this.L ] ) if ( t.quem === quem && ! t.devolvido && ! t.so && t.passou === undefined ) { t.g?.cancela(); this.volta( t, M.jogador ); } }
+	volta( t, alvo ) { const M = this.m; t.a.copy( t.pos ); t.devolvido = true; t.quemMandou = alvo; t.em = t.quem; t.sai = M.bat; t.chega = Math.floor( M.bat ) + 1 + ( M.ritmo.fase > .6 ? 1 : 0 ); t.tam *= 1.15; t.lado = 0; }
 	mira( t ) { t.mira.copy( t.em.pos ); t.miraY = t.em.pos.y + t.em.altura * .62; }
 	chegou( t, q, alvo ) {
 
-		const M = this.m; if ( q === 'defendeu' && t.quem.vivo && t.volta !== 0 ) { t.a.copy( t.pos ); t.devolvido = true; t.quemMandou = alvo; t.em = t.quem; t.sai = M.bat; t.chega = Math.floor( M.bat ) + 1 + ( M.ritmo.fase > .6 ? 1 : 0 ); t.tam *= 1.15; t.lado = 0; M.hud?.numero( alvo, 'DEVOLVIDO', 'texto' ); t.aoDefender?.(); return; }
+		const M = this.m; if ( q === 'defendeu' && t.quem.vivo && t.volta !== 0 ) { this.volta( t, alvo ); M.hud?.numero( alvo, 'DEVOLVIDO', 'texto' ); t.aoDefender?.(); return; }
 		if ( q === 'levou' ) t.aoAcertar?.( alvo ); if ( q === 'errou' || q === 'esquivou' ) { t.passou = M.bat; return; } this.quebra( t );
 
 	}
@@ -79,7 +86,7 @@ export class Trecos {
 
 		const M = this.m, bat = M.bat, L = this.L; this.bat.value = M.ritmo.golpe; let k = 0; for ( let i = L.length - 1; i >= 0; i -- ) {
 
-			const t = L[ i ], u = ( bat - t.sai ) / Math.max( .01, t.chega - t.sai ); if ( ! t.devolvido && ! t.quem.vivo && u < 1 ) { this.quebra( t ); continue; } if ( u < 0 ) { t.pos.copy( t.a ); } if ( u < .7 && t.passou === undefined ) this.mira( t );
+			const t = L[ i ], u = ( bat - t.sai ) / Math.max( .01, t.chega - t.sai ); if ( ! t.devolvido && ! t.quem.vivo && u < 1 ) { this.quebra( t ); continue; } if ( u < 0 ) { t.pos.copy( t.a ); } if ( t.so ) { if ( u >= 1 ) { this.quebra( t ); continue; } } else if ( u < .7 && t.passou === undefined ) this.mira( t );
 			const s = Math.max( 0, u ), my = t.miraY, dx = t.mira.x - t.a.x, dz = t.mira.z - t.a.z, D = Math.hypot( dx, dz ) || 1, arco = Math.sin( Math.PI * Math.min( 1, s ) ); v.set( t.a.x + dx * s + dz / D * t.lado * arco * 2, t.a.y + ( my - t.a.y ) * s + arco * t.alto, t.a.z + dz * s - dx / D * t.lado * arco * 2 ); t.pos.copy( v ); t.giro += dt * 10;
 			if ( t.passou !== undefined && s > 1.8 ) { L.splice( i, 1 ); continue; }
 			if ( t.devolvido && u >= 1 ) { const em = t.em; L.splice( i, 1 ); if ( em.vivo ) { w.copy( em.pos ).sub( t.a ).setY( 0 ).normalize().multiplyScalar( 5 ); w.y = 3; const e = w.clone(); if ( t.aoVoltar ) t.aoVoltar( e ); else M.dano( t.quemMandou, em, t.volta ?? BASE.pesado * 1.5, { tipo: 'pesado', empurra: e, nota: 'perfeito', fraco: true } ); em.osso( 'spine_03', v ); M.fx.impacto( v, [ .4, .9, 1.5 ], 1.4 ); M.som( 'pesado', { pos: em.pos } ); M.tempo.congela( 3 ); } continue; }

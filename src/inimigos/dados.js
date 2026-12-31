@@ -14,10 +14,10 @@ export const TIPOS = [
 	{ id: 'invejoso', nome: 'Hater Invejoso', de: 30, ate: 39, corpos: [ 'invejoso' ], golpes: [ 'tapa', 'gancho' ], fica: 3.6, luta: 'Copia o último poder que você usou', vence: 'Terminar o combo antes da cópia' },
 	{ id: 'caloteiro', nome: 'Hater Caloteiro', de: 40, ate: 49, corpos: [ 'caloteiro' ], golpes: [ 'tapa' ], fica: 4.2, rapido: 1.3, luta: 'Rouba HYPE e foge correndo', vence: 'Alcançar com esquivas no tempo' },
 	{ id: 'troll', nome: 'Hater Troll', de: 50, ate: 59, corpos: [ 'troll' ], golpes: [ 'tapa', 'chute' ], fica: 5.5, luta: 'Espalha armadilhas e ri quando você cai', vence: 'Dano em área revela tudo' },
-	{ id: 'toxico', nome: 'Hater Tóxico', de: 60, ate: 69, corpos: [ 'toxico' ], golpes: [ 'tapa', 'direto' ], fica: 3.4, luta: 'Solta uma nuvem que tira vida', vence: 'Bater de longe ou de dentro do feixe de luz' },
+	{ id: 'toxico', nome: 'Hater Tóxico', de: 60, ate: 69, corpos: [ 'toxico' ], golpes: [ 'tapa', 'direto' ], fica: 2.1, luta: 'Solta uma nuvem que tira vida', vence: 'Bater de longe ou de dentro do feixe de luz' },
 	{ id: 'hacker', nome: 'Hater Hacker', de: 70, ate: 79, corpos: [ 'hacker' ], golpes: [ 'direto', 'gancho', 'chute' ], fica: 5, luta: 'Se teleporta e embaralha o HUD', vence: 'Atordoar no meio do teleporte' },
 	{ id: 'cancelador', nome: 'Hater Cancelador', de: 80, ate: 89, corpos: [ 'cancelador' ], golpes: [ 'tapa', 'pesado' ], fica: 3, luta: 'Usa escudo e bloqueia um poder seu', vence: 'Golpe pesado ou parceiro quebra o escudo' },
-	{ id: 'supremo', nome: 'Hater Supremo', de: 90, ate: 99, corpos: [ 'supremo' ], golpes: [ 'direto', 'gancho', 'chute', 'moinho', 'pesado' ], fica: 2.8, luta: 'Mistura três estilos de luta', vence: 'Fora do tempo, ele leva só 20% do dano' }
+	{ id: 'supremo', nome: 'Hater Supremo', de: 90, ate: 99, corpos: [ 'supremo' ], golpes: [ 'direto', 'gancho', 'chute', 'moinho', 'pesado' ], fica: 2.8, folego: 4, luta: 'Mistura três estilos de luta', vence: 'Fora do tempo, ele leva só 20% do dano' }
 ].map( ( t, i ) => ( { ...t, cor: hex( BRILHO[ i ] ) } ) );
 export const TIPO = Object.fromEntries( TIPOS.map( t => [ t.id, t ] ) );
 export const tipoDoNivel = n => TIPOS[ Math.min( 9, Math.max( 0, Math.floor( n / 10 ) ) ) ];

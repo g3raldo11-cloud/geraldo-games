@@ -336,6 +336,7 @@ addEventListener( 'keydown', ev => {
 // ───────────── câmera
 
 // quadro: [ altura que precisa caber na foto, quanto a foto anda para o lado ], para quem tem algo grande na mão ou atrás
+// rosto: quantas vezes mais longe a câmera fica no zoom do rosto, para quem tem focinho, bico ou cabeça grande
 const refAltura = p => { const f = p.fator ?? 1, a = p.altura * f, q = ELENCO[ p.nome ].quadro; return q ? q[ 0 ] * f : a < 2.1 ? 1.94 : a * ( a > 3.4 ? .97 : 1 ); };
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), alvo = new THREE.Vector3(), olhoV = new THREE.Vector3(); let tc = 0;
 
@@ -345,9 +346,9 @@ function camera( dt ) {
 	const corte = est.corte; est.corte = 0; const S = ( a, b, v ) => corte ? b : suave( a, b, v, dt );
 	est.z = S( est.z, est.zoom, 4.5 ); est.azA = S( est.azA, est.modo === 'andar' ? est.az : 0, 5 ); est.incA = S( est.incA, est.inc, 6 ); est.ref = S( est.ref ?? 1.94, est.altRef, est.ocupado ? 6 : 2.6 );
 	const P = p.grupo.position, R = est.ref, s = est.z, q = curva( s ); est.centro.set( S( est.centro.x, P.x + ( ELENCO[ p.nome ].quadro?.[ 1 ] ?? 0 ), 4 ), 0, S( est.centro.z, P.z, 4 ) );
-	if ( p.malha.olho_e ) { p.malha.olho_e.getWorldPosition( v1 ); p.malha.olho_d.getWorldPosition( v2 ); olhoV.addVectors( v1, v2 ).multiplyScalar( .5 ); } else olhoV.set( P.x, p.altura * .62, P.z );
+	if ( p.malha.olho_e ) { p.malha.olho_e.getWorldPosition( v1 ); p.malha.olho_d.getWorldPosition( v2 ); olhoV.addVectors( v1, v2 ).multiplyScalar( .5 ); } else if ( p.meioOlhos ) p.osso.head.localToWorld( olhoV.copy( p.meioOlhos ) ); else olhoV.set( P.x, p.altura * .62, P.z );
 	est.olho.set( S( est.olho.x, olhoV.x, 7 ), S( est.olho.y, olhoV.y, 7 ), S( est.olho.z, olhoV.z, 7 ) );
-	const longe = est.longe ?? 1, d = Math.exp( mix( Math.log( 2.72 * R * longe ), Math.log( 1.0 * k * Math.max( 1, longe * .92 ) ), s ) );
+	const longe = est.longe ?? 1, d = Math.exp( mix( Math.log( 2.72 * R * longe ), Math.log( ( ELENCO[ p.nome ].rosto ?? 1 ) * k * Math.max( 1, longe * .92 ) ), s ) );
 	alvo.set( mix( est.centro.x, est.olho.x, q ), mix( R * ( est.sobe ?? .50 ), est.olho.y - .035 * k, q ), mix( est.centro.z, est.olho.z - .03 * k, q ) );
 	const el = mix( .018, .012, q ) + est.incA, a = est.azA; v1.set( Math.sin( a ) * Math.cos( el ), Math.sin( el ), Math.cos( a ) * Math.cos( el ) );
 	cam.position.copy( alvo ).addScaledVector( v1, d ); // respiração de câmera na mão e tremor de impacto

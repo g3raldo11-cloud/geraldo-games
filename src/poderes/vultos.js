@@ -41,6 +41,17 @@ export function esqueceSilhueta( pers ) { for ( const k of [ pers, pers?.companh
 /** Esqueleto que não obedece mais ninguém: guarda os ossos do instante da foto */
 class Parado extends THREE.Skeleton { constructor( e ) { super( e.bones, e.boneInverses ); this.computeBoneTexture(); this.parado = true; } update() { if ( ! this.parado ) super.update(); } foto( e ) { e.bones.forEach( b => b.updateWorldMatrix( true, false ) ); this.parado = false; this.boneInverses = e.boneInverses; this.bones = e.bones; super.update(); this.parado = true; this.boneTexture.needsUpdate = true; } }
 
+/** Clipe: guarda o corpo em movimento, já em ossos prontos para a placa, e toca de novo onde quiser */
+export class Clipe {
+
+	constructor( n = 90 ) { this.n = n; this.q = []; this.zera(); }
+	zera() { this.i = 0; this.golpes = []; }
+	/** t em batidas desde o começo da gravação */
+	foto( pers, pos, t ) { const S = silhueta( pers ); if ( ! S || this.i >= this.n ) return; const f = this.q[ this.i ++ ] ??= { m: new Float32Array( S.esqueleto.boneMatrices.length ), pos: new THREE.Vector3() }; S.esqueleto.update(); f.m.set( S.esqueleto.boneMatrices ); f.pos.copy( pos ); f.t = t; }
+	em( t ) { let a = this.q[ 0 ]; for ( let i = 0; i < this.i; i ++ ) { if ( this.q[ i ].t > t ) break; a = this.q[ i ]; } return a; }
+
+}
+
 const JEITO = {
 
 	/** Luz na borda, transparente no meio, comida por ruído quando some */
@@ -89,6 +100,11 @@ export class Vultos {
 
 	/** Foto do corpo agora: fica parada no mundo. dura em batidas */
 	congela( pers, op ) { return this._poe( silhueta( pers ), true, op ); }
+	/** Um vulto que toca um clipe gravado: chame `quadro( o, clipe, t )` e mexa em `o.matrix` */
+	toca( pers, op ) { const o = this._poe( silhueta( pers ), true, { jeito: 'filme', ...op } ); return o; }
+	quadro( o, clipe, t ) { const f = clipe.em( t ), e = o.v.foto; if ( ! f || ! e ) return null; e.boneMatrices.set( f.m ); e.boneTexture.needsUpdate = true; return f; }
+	/** Cópia ao vivo do corpo, em outro lugar: move( o ) arruma `o.matrix` a cada quadro */
+	espelha( pers, move, op ) { return this._poe( silhueta( pers ), false, { jeito: 'filme', dura: 0, move, ...op } ); }
 	/** Casca que acompanha o corpo. dura 0 = até `some` */
 	veste( pers, op ) { return this._poe( silhueta( pers ), false, { jeito: 'casca', incha: .012, dura: 0, ...op } ); }
 	/** O mesmo para quem luta ao lado (o guardião) */

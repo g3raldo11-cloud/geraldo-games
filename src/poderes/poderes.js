@@ -11,7 +11,8 @@ import { Ato } from './ato.js';
 import { esqueceSilhueta, silhueta } from './vultos.js';
 
 const FICHA = {
-	joseph: () => import( './joseph.js' ), b3nny: () => import( './b3nny.js' ), bennet: () => import( './bennet.js' ), omnimark: () => import( './omnimark.js' ), stef: () => import( './stef.js' )
+	joseph: () => import( './joseph.js' ), b3nny: () => import( './b3nny.js' ), bennet: () => import( './bennet.js' ), omnimark: () => import( './omnimark.js' ), stef: () => import( './stef.js' ),
+	geraldo: () => import( './geraldo.js' ), ripduck: () => import( './ripduck.js' ), nexus: () => import( './nexus.js' )
 };
 const idDe = q => q.pers?.nome ?? q.id, cor = {};
 const estrela5 = () => { const s = new THREE.Shape(); for ( let i = 0; i < 10; i ++ ) { const a = i / 10 * Math.PI * 2, r = i % 2 ? .034 : .078; s[ i ? 'lineTo' : 'moveTo' ]( Math.sin( a ) * r, Math.cos( a ) * r ); } s.closePath(); return s; };
@@ -22,7 +23,13 @@ export class Poderes {
 
 		this.mundo = mundo; this.kit = new Kit( mundo ); this.fichas = {}; this.atos = []; this.espera = new WeakMap(); this.filtros = new Set(); this.parados = new Set(); this.b = null;
 		// quem quiser mudar um dano no caminho (bloqueio, escudo, tempo parado) entra aqui: ( d ) => false para cancelar, ou muda d.base e d.em
-		const conta = this.dano0 = mundo.dano; mundo.dano = ( de, em, base, op = {} ) => { const d = { de, em, base, op }; if ( ! op.direto ) for ( const f of [ ...this.filtros ] ) if ( f( d ) === false ) return 0; return conta.call( mundo, d.de, d.em, d.base, d.op ); };
+		const conta = this.dano0 = mundo.dano; mundo.dano = ( de, em, base, op = {} ) => {
+
+			const d = { de, em, base: base * ( de?.multi ?? 1 ), op }; if ( ! op.direto ) for ( const f of [ ...this.filtros ] ) if ( f( d ) === false ) return 0; const r = conta.call( mundo, d.de, d.em, d.base, d.op );
+			// o último golpe de cada hater e os 8 melhores de cada um: os clipes do RIP DUCK vivem disso
+			if ( r > 0 && de && em && ! op.eco && d.base < 400 ) { em.ultimo = { base: d.base, tipo: d.op.tipo, b: batida.b }; const m = de.melhores ??= []; m.push( d.base ); if ( m.length > 8 ) { m.sort( ( x, y ) => y - x ); m.length = 8; } } return r;
+
+		};
 
 	}
 
@@ -76,7 +83,7 @@ export class Poderes {
 	atualiza( dt ) {
 
 		const b = batida.anda(), db = Math.min( 1, Math.max( 0, b - ( this.b ?? b ) ) ); this.b = b; const m = this.mundo;
-		this.kit.corpo.atualiza( dt ); for ( let i = 0; i < this.atos.length; i ++ ) if ( ! this.atos[ i ].passo( dt, db ) ) this.atos.splice( i --, 1 ); this.kit.atualiza( dt, m.camera, m.lutadores ?? [] );
+		this.kit.corpo.atualiza( dt ); for ( let i = 0; i < this.atos.length; i ++ ) if ( ! this.atos[ i ].passo( dt, db ) ) this.atos.splice( i --, 1 ); this.kit.atualiza( dt, m.camera, m.lutadores ?? [] ); if ( ! m.demo ) m.telaPresa = this.kit.tela.u.pb.value > .004; // o jogo não mexe na cor enquanto um poder manda nela
 
 	}
 

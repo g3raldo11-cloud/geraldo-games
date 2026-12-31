@@ -2,7 +2,8 @@
 // níveis de detalhe (0 = de perto, 1 = de longe) lendo o mesmo plano.
 import { N, LUZ, JEITO, lin, vezes, mistura, sorteio, Quadro, painel, arte, caixa, parede, tubo, torno } from './malha.mjs';
 
-const C = o => Object.fromEntries( Object.entries( o ).map( ( [ k, v ] ) => [ k, vezes( lin( v ), .92 ) ] ) );
+const forte = c => { const l = c[ 0 ] * .3 + c[ 1 ] * .59 + c[ 2 ] * .11, s = Math.max( ...c ) - Math.min( ...c ) > .12 ? 1.22 : 1; return c.map( v => Math.max( .004, Math.min( 1, ( l + ( v - l ) * s ) * .74 ) ) ); };
+const C = o => Object.fromEntries( Object.entries( o ).map( ( [ k, v ] ) => [ k, forte( lin( v ) ) ] ) );
 export const COR = C( { branco: '#efeae0', creme: '#f1e0bd', ouro: '#f0ab22', laranja: '#e8632c', vermelho: '#cf3a30', turquesa: '#1c9c8d', azul: '#2b78bd', mar: '#5cb3d2', verde: '#3f9150', menta: '#7dc8a4', rosa: '#ef849c', lilas: '#8a69bd', limao: '#b9cf45', telha: '#b9512c', areia: '#dcbf93', vinho: '#7a2433', noite: '#26324f', cinza: '#8f8d88', carvao: '#2c2b2c', ferro: '#3b4148', aluminio: '#b9bdc0', madeira: '#6b4326', concreto: '#8b867c', preto: '#121214', cobalto: '#1f4fa8', caqui: '#e0912f' } );
 const PAREDES = [ 'ouro', 'laranja', 'vermelho', 'turquesa', 'azul', 'mar', 'verde', 'menta', 'rosa', 'lilas', 'creme', 'branco', 'areia', 'caqui', 'telha', 'creme', 'branco', 'limao' ];
 const PAR = { ouro: 'cobalto', laranja: 'noite', vermelho: 'creme', turquesa: 'ouro', azul: 'ouro', mar: 'laranja', verde: 'creme', menta: 'vinho', rosa: 'turquesa', lilas: 'ouro', creme: 'telha', branco: 'azul', areia: 'vinho', caqui: 'noite', telha: 'creme', limao: 'lilas' };

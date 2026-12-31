@@ -73,7 +73,7 @@ export function materialChao( tx, luzes ) {
 	const ru = texture( tx.ruido, X.mul( .031 ) ), r2 = texture( tx.ruido, X.mul( .23 ).add( .37 ) ), longe = texture( tx.cor, uvS.mul( .37 ).add( .21 ) ).depth( iB ).rgb, dist = positionWorld.sub( cameraPosition ).length();
 	const base = mix( c.rgb, longe, smoothstep( 14, 60, dist ).mul( .5 ) ); let alb = base.mul( p.tinta.rgb.mul( 2 ) ).mul( mix( .80, 1.14, ru.r ) );
 	// rua: trilho dos pneus, remendo de asfalto e terra vermelha juntando na sarjeta
-	const d = p.alt.x, me = p.alt.y, faixa = abs( d.sub( me.mul( .5 ) ) ).sub( .78 ), trilho = exp( faixa.mul( faixa ).mul( - 9 ) ).mul( rua ), remendo = smoothstep( .70, .72, ru.a ).mul( rua ), sarjeta = smoothstep( 1.7, .1, me.sub( d ).add( r2.r.sub( .5 ).mul( 1.6 ) ) ).mul( rua );
+	const d = abs( p.alt.x.sub( 8 ) ), me = p.alt.y, faixa = abs( d.sub( me.mul( .5 ) ) ).sub( .78 ), trilho = exp( faixa.mul( faixa ).mul( - 9 ) ).mul( rua ), remendo = smoothstep( .70, .72, ru.a ).mul( rua ), sarjeta = smoothstep( 1.7, .1, me.sub( d ).add( r2.r.sub( .5 ).mul( 1.6 ) ) ).mul( rua );
 	alb = alb.mul( trilho.mul( .17 ).oneMinus() ).mul( remendo.mul( .34 ).oneMinus() ); const po = max( sarjeta.mul( .60 ), smoothstep( .56, .92, ru.r.mul( .6 ).add( r2.a.mul( .4 ) ) ).mul( mix( .40, .16, rua ) ).mul( mato.oneMinus() ) ); alb = mix( alb, TERRA.mul( r2.b.mul( .5 ).add( .75 ) ), po.mul( agua.oneMinus() ) );
 	alb = mix( alb, alb.mul( vec3( 1.45, 1.05, .55 ) ), smoothstep( .45, .8, ru.a ).mul( mato ).mul( .55 ) );
 	const N = p.n.normalize(), par = step( abs( N.y ), .5 ), f = FORCA.element( iB ), nr = r.xy.mul( 2 ).sub( 1 ).mul( f ).mul( agua.oneMinus() ); m.colorNode = alb; m.normalNode = comRelevo( N, p.uv.xy, nr.x, nr.y ).transformDirection( cameraViewMatrix );

@@ -28,7 +28,7 @@ export function piso( M, f, b, y, cam, cor, ang, o = {} ) {
 const GER = -.166, guiaCor = mistura( COR.concreto, COR.branco, .25 );
 for ( const o of mapa.chao ) {
 	const c = o.f[ 0 ], M = chaoM( ...c ), y = o.y || 0, P = o.l >= 0 ? planos[ o.l ] : null, q = o.q >= 0 ? mapa.quadras[ o.q ] : null, hq = o.q >= 0 ? hash( 'q' + o.q ) : 0;
-	if ( o.t === 'pista' ) { const [ ax, az, dx, dz, me ] = o.e; piso( M, o.f, o.b, y, 'asfalto', vezes( medias.asfalto, .92 ), GER, { tipo: 1, dist: ( x, z ) => [ Math.abs( - ( x - ax ) * dz + ( z - az ) * dx ), me ] } ); }
+	if ( o.t === 'pista' ) { const [ ax, az, dx, dz, me ] = o.e; piso( M, o.f, o.b, y, 'asfalto', vezes( medias.asfalto, .92 ), GER, { tipo: 1, dist: ( x, z ) => [ Math.max( 0, Math.min( 15.9, 8 - ( x - ax ) * dz + ( z - az ) * dx ) ), me ] } ); }
 	else if ( o.t === 'guia' ) piso( M, o.f, o.b, y, 'concreto', guiaCor, GER, { tipo: 2 } );
 	else if ( o.t === 'calcada' ) P ? piso( M, o.f, o.b, y, P.calcada, P.calCor, o.a || 0, { tipo: P.calcada === 'terra' || P.calcada === 'grama' ? 3 : 2 } ) : piso( M, o.f, o.b, y, 'cimento', medias.cimento, GER, {} );
 	else if ( o.t === 'lote' ) piso( M, o.f, o.b, y - ( P.tipo === 'vazio' ? .02 : 0 ), P.piso, P.pisoCor, GER, { tipo: P.piso === 'terra' || P.piso === 'grama' ? 3 : 2 } );

@@ -6,8 +6,8 @@ import { RAIZ } from '../elenco/comum.js';
 
 // dir = para onde fica o sol de verdade em Perdizes naquela hora (x leste, z sul); à noite é a lua, escolhida no olho
 export const HORAS = {
-	sol: { nome: 'Sol', hora: '10h30', ceu: 'sol', solNoCeu: [ .5947, 47.99 ], dir: [ .411, .814, - .411 ], cor: [ 1, .925, .82 ], sol: 8.2, ceuF: 1, exp: .60, poste: 0, janela: .10, mol: 0, ar: .0010, corAr: [ .55, .68, .88 ], terra: 1 },
-	tarde: { nome: 'Tarde', hora: '17h15', ceu: 'tarde', solNoCeu: [ .5957, 10.02 ], dir: [ - .967, .175, - .186 ], cor: [ 1, .60, .30 ], sol: 11.5, ceuF: .62, exp: .62, poste: .15, janela: .5, mol: 0, ar: .0024, corAr: [ 1.05, .74, .50 ], terra: 1 },
+	sol: { nome: 'Sol', hora: '10h30', ceu: 'sol', solNoCeu: [ .5947, 47.99 ], dir: [ .411, .814, - .411 ], cor: [ 1, .925, .82 ], sol: 8.2, ceuF: 1, exp: .60, poste: 0, janela: .10, mol: 0, ar: .0007, corAr: [ .46, .56, .74 ], terra: 1 },
+	tarde: { nome: 'Tarde', hora: '17h15', ceu: 'tarde', solNoCeu: [ .5957, 10.02 ], dir: [ - .967, .175, - .186 ], cor: [ 1, .60, .30 ], sol: 11.5, ceuF: .62, exp: .62, poste: .15, janela: .5, mol: 0, ar: .0018, corAr: [ .95, .70, .50 ], terra: 1 },
 	noite: { nome: 'Noite', hora: '20h30', ceu: 'noite', solNoCeu: [ .10, 40 ], dir: [ - .45, .75, .48 ], cor: [ .55, .68, 1 ], sol: .22, ceuF: .030, exp: 1.30, poste: 1, janela: 1, mol: 1, ar: .0042, corAr: [ .050, .044, .060 ], terra: 0 }
 };
 

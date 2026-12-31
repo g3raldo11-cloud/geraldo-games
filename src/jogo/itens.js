@@ -18,7 +18,7 @@ export class Itens {
 	}
 	malha( g, m, n ) { const o = new THREE.InstancedMesh( g, m, n ); o.count = 0; o.visible = false; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = true; o.layers.set( CAMADA ); this.m.cena.add( o ); return o; }
 	solta( tipo, pos, { alto = 1, n = 1, abre = 1.6 } = {} ) { let ha = 0; for ( const x of this.L ) if ( x.tipo === tipo ) ha ++; for ( let i = 0; i < n && ha + i < ( tipo === 'batata' ? 24 : 60 ); i ++ ) { const a = Math.random() * 6.28, r = Math.random() * abre; this.L.push( { tipo, x: pos.x, y: pos.y + alto, z: pos.z, vx: Math.cos( a ) * r, vy: alto > 4 ? 0 : 3 + Math.random() * 2, vz: Math.sin( a ) * r, g: Math.random() * 6, t: 0, vai: false } ); } }
-	moeda( pos, n ) { this.solta( 'moeda', pos, { n, alto: .8 } ); }
+	moeda( pos, n ) { n = this.m.bonus?.moedas( n ) ?? n; this.solta( 'moeda', pos, { n, alto: .8 } ); }
 	batata( pos, alto = 9 ) { this.solta( 'batata', pos, { alto, abre: .5 } ); }
 
 	atualiza( dt ) {

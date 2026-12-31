@@ -74,3 +74,6 @@ export const nivelDepois = m => 1 + ( NIVEL_MAX - 1 ) * m / MISSOES;
 export function xpTotal( nivel ) { let s = 0; const n = Math.floor( nivel ); for ( let i = 1; i < n; i ++ ) s += xpDoNivel( i ); return s + ( nivel - n ) * xpDoNivel( n ); }
 export const xpDaMissao = m => Math.ceil( xpTotal( nivelDepois( m ) ) - xpTotal( nivelDepois( m - 1 ) ) );
 export function nivelDoXp( xp ) { let n = 1; while ( n < NIVEL_MAX && xp >= xpDoNivel( n ) ) { xp -= xpDoNivel( n ); n ++; } return { nivel: n, resto: n === NIVEL_MAX ? 0 : xp, falta: n === NIVEL_MAX ? 0 : xpDoNivel( n ) }; }
+
+/** tinta de cada um na luta: a do BENNET no cartaz é quase preta e some na rua, então aqui ela acende */
+export const tintaDeLuta = ( id, tinta ) => id === 'bennet' ? [ '#ff3b1f', '#ff8f4a', '#b01205' ] : tinta;

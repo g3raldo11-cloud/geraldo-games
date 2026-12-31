@@ -24,7 +24,7 @@ export class Missao {
 
 	/** câmera de frente para o jogador, sem entrar em parede */
 	frente( giro, dist, alto ) { const J = this.m.jogador, a = J.rumo + giro; v.set( J.pos.x + Math.sin( a ) * dist, J.pos.y, J.pos.z + Math.cos( a ) * dist ); this.m.cidade.empurra( v, .3, 1.6 ); return new THREE.Vector3( v.x, J.pos.y + alto, v.z ); }
-	comeca() { const M = this.m, J = M.jogador, h = M.hud, F = ELENCO[ J.pers.nome ]; this.casa = M.casa( this.d.lugar ); M.vai( this.casa ); M.turno.livre = false; h.grande( this.d.nome.toUpperCase(), 'Missão ' + this.n, 3.4, 'tinta' ); h.tarefa( this.d.nome ); const o = new THREE.Vector3(); M.corte( { pos: this.frente( .75, 3.3, 1.0 ), olha: () => o.set( J.pos.x, J.pos.y + J.altura * .72, J.pos.z ), batidas: 4, fov: 36 } ); M.fala( F.falas[ Math.random() * F.falas.length | 0 ], F.nome ); this.espera = 4; }
+	comeca() { const M = this.m, J = M.jogador, h = M.hud, F = ELENCO[ J.pers.nome ]; this.casa = M.casa( this.d.lugar ); M.vai( this.casa ); M.ligado( 'comeca' ); M.turno.livre = false; h.grande( this.d.nome.toUpperCase(), 'Missão ' + this.n, 3.4, 'tinta' ); h.tarefa( this.d.nome ); const o = new THREE.Vector3(); M.corte( { pos: this.frente( .75, 3.3, 1.0 ), olha: () => o.set( J.pos.x, J.pos.y + J.altura * .72, J.pos.z ), batidas: 4, fov: 36 } ); M.fala( F.falas[ Math.random() * F.falas.length | 0 ], F.nome ); this.espera = 4; }
 	texto( d ) { return d?.todos ?? d?.[ this.m.entrada.modo ] ?? d?.teclado ?? ''; }
 
 	proximo() {

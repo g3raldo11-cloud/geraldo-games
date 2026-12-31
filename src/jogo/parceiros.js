@@ -10,7 +10,7 @@ export const RECARGA = 16; const v = new THREE.Vector3();
 
 export class Parceiro extends Jogador {
 
-	constructor( mundo, pers, vaga ) { super( mundo, pers, { id: 'parceiro-' + pers.nome, lado: 'viewer' } ); this.parceiro = true; this.vaga = vaga; this.fraco = this.mult * .34; this.forte = Math.max( .8, this.mult ); this.mult = this.fraco; this.proximo = 0; this.volta0 = 0; this.poderN = 0; this.presa = null; this.preso = 0; }
+	constructor( mundo, pers, vaga ) { super( mundo, pers, { id: 'parceiro-' + pers.nome, lado: 'viewer' } ); this.parceiro = true; this.vaga = vaga; this.fraco = this.mult * .34; this.forte = Math.max( .8, this.mult ); this.mult = this.fraco; this.proximo = 0; this.volta0 = 0; this.poderN = 0; this.presa = null; this.preso = 0; if ( pers.companheiro ) pers.companheiro.visible = false; }
 
 	/** o lugar dele quando não tem briga: um de cada lado, um passo atrás */
 	lugar( s ) { const J = this.mundo.jogador, a = J.rumo + ( this.vaga ? 1 : - 1 ) * 2.35, r = 1.9; return s.set( J.pos.x + Math.sin( a ) * r, J.pos.y, J.pos.z + Math.cos( a ) * r ); }
@@ -19,7 +19,8 @@ export class Parceiro extends Jogador {
 	passo( dt, bat ) {
 
 		const M = this.mundo, J = M.jogador, d = this.dir; if ( ! this.vivo ) { if ( bat > this.volta0 ) { this.volta( this.pos, this.rumo ); this.vida = this.vidaMax * .6; } else { this.desenha( dt, bat ); return; } }
-		if ( dt > 0 && this.estado !== 'poder' ) this.pensa( dt, bat, J, d ); else d.n = 0; this.mult = this.estado === 'poder' || bat < this.ocupado2 ? this.forte : this.fraco; super.passo( dt, bat );
+		if ( dt > 0 && this.estado !== 'poder' ) this.pensa( dt, bat, J, d ); else d.n = 0; const forte = this.estado === 'poder' || bat < this.ocupado2; this.mult = forte ? this.forte : this.fraco; if ( this.pers.companheiro ) this.pers.companheiro.visible = forte; // o guardião só aparece na hora do poder: a tela é do jogador
+		 super.passo( dt, bat );
 
 	}
 	ocupado2 = - 1;

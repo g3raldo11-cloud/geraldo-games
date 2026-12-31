@@ -11,7 +11,7 @@ import { Ato } from './ato.js';
 import { esqueceSilhueta, silhueta } from './vultos.js';
 
 const FICHA = {
-	joseph: () => import( './joseph.js' ), b3nny: () => import( './b3nny.js' ), bennet: () => import( './bennet.js' ), omnimark: () => import( './omnimark.js' )
+	joseph: () => import( './joseph.js' ), b3nny: () => import( './b3nny.js' ), bennet: () => import( './bennet.js' ), omnimark: () => import( './omnimark.js' ), stef: () => import( './stef.js' )
 };
 const idDe = q => q.pers?.nome ?? q.id, cor = {};
 const estrela5 = () => { const s = new THREE.Shape(); for ( let i = 0; i < 10; i ++ ) { const a = i / 10 * Math.PI * 2, r = i % 2 ? .034 : .078; s[ i ? 'lineTo' : 'moveTo' ]( Math.sin( a ) * r, Math.cos( a ) * r ); } s.closePath(); return s; };

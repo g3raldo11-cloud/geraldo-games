@@ -55,7 +55,13 @@ export const EFEITOS = {
 	queimando: { porBatida: .02, batidas: 8 },    // perde 2% da vida por batida, por 8 batidas
 	intoxicado: { porBatida: .01 },               // o jogador perde vida até se curar
 	cancelado: { batidas: 16 },                   // um poder do jogador fica bloqueado
-	invencivel: { recebe: 0 }
+	invencivel: { recebe: 0 },
+	blindado: { recebe: .2 },                     // leva 80% menos e não balança
+	sem_defesa: { recebe: 1.2 },                  // escudo no chão
+	arrastado: { tempo: 0 },                      // vai para onde puxam
+	caido: {},                                    // no chão até acabar
+	rapido: { corre: 1.35 },
+	voando: {}
 };
 
 // ───────────── evolução: do nível 1 ao 50, 2 pontos por nível

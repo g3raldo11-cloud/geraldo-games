@@ -1,7 +1,7 @@
 // O jogador: lê os apertos na hora da batida e transforma em golpe, esquiva, defesa e pulo. Todo golpe acerta em cima da batida.
 import * as THREE from 'three/webgpu';
 import { Lutador, volta, lim } from './lutador.js';
-import { BASE, JANELA, julga, enche, corre, recebe, NOTAS } from './contas.js';
+import { BASE, JANELA, EFEITOS, julga, enche, corre, recebe, NOTAS } from './contas.js';
 import { ELENCO } from '../elenco/dados.js';
 
 const v = new THREE.Vector3(), w = new THREE.Vector3(), TOM = [ 0, 2, 4, 7 ], CUSTO = { leve: 1, pesado: 2 }, ALCANCE = { leve: 1.75, pesado: 2.35, pancada: 3.5, mergulho: 2.6 }, ARCO = { leve: 1.25, pesado: 1.7, pancada: 4, mergulho: 4 };
@@ -54,6 +54,7 @@ export class Jogador extends Lutador {
 
 		const M = this.mundo, g = this.g; if ( this.estado === 'golpe' && g && ! g.feito ) { if ( g.tipo !== 'pancada' ) this.fila = { tipo, q, b }; return; }
 		if ( this.estado === 'esquiva' && M.t - this.desde < .16 ) { this.fila = { tipo, q, b }; return; }
+		const mudou = M.poderes?.golpe?.( this, tipo, { nota: q } ); if ( mudou ) { this.g = this.fila = this.anel = null; this.muda( 'poder' ); this.ocupado = M.bat + mudou.batidas; return; } // voando, o leve vira mergulho
 		if ( this.noAr && this.alturaAr > .5 ) { this.mergulho( b, q ); return; }
 		const livre = Math.ceil( b + ( tipo === 'leve' ? .35 : 1.35 ) ), i = g && b < g.bate + 1.5 ? Math.max( g.bate + CUSTO[ tipo ], livre - ( livre - b > CUSTO[ tipo ] + .2 ? 1 : 0 ) ) : livre;
 		if ( b - this.ultimo > 2.2 ) this.passoCombo = 0; this.comeca( tipo, i, q, null, b );
@@ -130,6 +131,7 @@ export class Jogador extends Lutador {
 		const M = this.mundo; if ( ! this.eu ) { this.vida -= d; if ( empurra ) this.empurrao.set( empurra.x, 0, empurra.z ); M.som( 'apanha', { pos: this.pos, volume: .5 } ); if ( this.vida <= 0 ) { this.vida = 0; this.vivo = false; this.volta0 = M.bat + 24; this.muda( 'caido' ); this.vel.set( 0, 0, 0 ); this.luta.toca( 'cair', { mistura: .06, segura: true } ); } else if ( this.estado !== 'poder' ) { this.g = null; this.muda( 'dano' ); this.luta.toca( 'dano1', { mistura: .04 } ); } this.intocavel = M.t + 1; return d; }
 		this.vida -= d; M.hud?.vida(); M.dor( Math.min( 1, .35 + d / this.vidaMax * 3 ) ); this.seguidos = 0; M.hud?.combo( 0 ); M.esquenta( - 18 ); this.passoCombo = 0; this.anel = this.fila = this.g = null; if ( empurra ) this.empurrao.set( empurra.x, 0, empurra.z ); this.osso( 'spine_03', v ); M.fx.impacto( v, [ 1.6, .25, .15 ], .9 ); M.som( 'apanha', { pos: this.pos } ); M.treme( .4 ); M.tempo.congela( 3 ); M.entrada?.vibra( .9, 140 ); M.poderes?.interrompe?.( this );
 		if ( this.vida <= 0 ) { this.vida = 0; this.vivo = false; this.muda( 'caido' ); this.vel.set( 0, 0, 0 ); this.luta.toca( 'cair', { mistura: .06, segura: true } ); M.perdeu(); return; }
+		if ( this.tem( 'blindado' ) || this.estado === 'poder' && this.pers.nome === 'bennet' ) { this.intocavel = M.t + .3; return; }
 		this.muda( 'dano' ); this.intocavel = M.t + .55; this.luta.toca( tipo === 'pesado' ? 'dano2' : 'dano' + ( 1 + ( Math.random() * 2 | 0 ) ), { mistura: .04 } );
 
 	}
@@ -142,7 +144,7 @@ export class Jogador extends Lutador {
 
 		const M = this.mundo, T = M.t - this.desde, d = this.dir, L = this.luta; let vx = 0, vz = 0, acel = 30; if ( this.trava && ( ! this.trava.vivo || this.distancia( this.trava ) > 18 ) ) this.trava = this.trava.vivo ? null : M.melhorAlvo( this, 8 );
 		if ( bat - this.ultimoAcerto > 4 && this.seguidos ) { this.seguidos = 0; if ( this.eu ) M.hud?.combo( 0 ); } if ( this.anel && bat > this.anel.bate + .32 ) this.anel = null;
-		const vmax = 5.4 * corre( this.status ) * ( this.pers.nome === 'geraldo' ? .96 : 1 );
+		const vmax = 5.4 * ( this.tem( 'rapido' ) ? EFEITOS.rapido.corre : 1 ) * corre( this.status ) * ( this.pers.nome === 'geraldo' ? .96 : 1 );
 		if ( this.estado === 'livre' ) {
 
 			if ( M.t < ( this.levantando ?? 0 ) ) { /* ainda ficando de pé */ }

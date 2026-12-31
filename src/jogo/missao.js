@@ -34,7 +34,7 @@ export class Missao {
 
 	}
 	/** põe uma onda na rua, meia batida entre um e outro */
-	poe( niveis ) { const M = this.m; this.entrando = niveis.length; niveis.forEach( ( n, k ) => M.emBatidas( .5 + k * .5, () => { this.entrando --; if ( ! this.acabou && M.roteiro === this ) { const h = M.inimigos.nasce( n, M.ponto( 6 + k % 3 ) ); if ( h && M.turno.aula ) { h.casca = this.P.aula; h.vidaMax *= h.casca; h.vida = h.vidaMax; } } } ) ); }
+	poe( niveis ) { const M = this.m; this.entrando = niveis.length; niveis.forEach( ( n, k ) => M.emBatidas( .5 + k * .5, () => M.chega( () => { this.entrando --; if ( ! this.acabou && M.roteiro === this ) { const h = M.inimigos.nasce( n, M.ponto( 6 + k % 3 ) ); if ( h && M.turno.aula ) { h.casca = this.P.aula; h.vidaMax *= h.casca; h.vida = h.vidaMax; } } } ) ) ); }
 	/** aprendeu: os haters voltam ao normal */
 	fimDaAula() { const M = this.m; M.turno.firme = M.turno.aula = false; for ( const h of M.inimigos.vivos ) if ( h.casca ) { h.vidaMax /= h.casca; h.vida = Math.min( h.vida, h.vidaMax ); h.casca = 0; } }
 	mostra() { const P = this.P; this.m.hud.tarefa( P ? P.t : this.d.tarefa, ( P && P.sinal !== 'banido' ? Math.min( this.conta, P.meta ) + '/' + P.meta + '   ' : '' ) + Math.min( this.d.total, this.feitos ) + '/' + this.d.total + ' banidos' ); }

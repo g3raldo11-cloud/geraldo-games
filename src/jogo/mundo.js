@@ -101,6 +101,10 @@ export class Mundo {
 	dor( f ) { this.valor.dor = Math.max( this.valor.dor, f ); }
 	pulso( f ) { this.valor.pulso = Math.max( this.valor.pulso, f ); }
 	som( nome, { pos, tom = 0, volume = 1, bat = null, sala, razao } = {} ) { let lado = 0; if ( pos ) { const c = this.camera3, a = Math.atan2( pos.x - this.camera.position.x, pos.z - this.camera.position.z ), d = Math.hypot( pos.x - this.camera.position.x, pos.z - this.camera.position.z ); lado = - Math.sin( volta( a - c.giro ) ) * .6 * Math.min( 1, d / 6 ); volume *= Math.min( 1, 8 / Math.max( 6, d ) ); } this.sons.toca( nome, { tom, volume, bat, lado, razao, sala: sala ?? ( nome === 'pancada' || nome === 'pesado' ) } ); }
+	/** mais um hater na rua assim que couber: o celular aguenta menos gente junta. `teto` é quantos ficam de pé ao mesmo tempo */
+	chega( fn ) { this.portao.push( fn ); this.abre(); }
+	abre() { if ( this.portao.length && this.bat >= this.abriu + .24 && this.inimigos.vivos.length < this.teto ) { this.abriu = this.bat; this.portao.shift()(); } }
+	portao = []; teto = 20; abriu = - 9;
 	emBatidas( n, fn ) { const e = { b: this.bat + n, fn }; this.fila.push( e ); return () => { e.fn = null; }; }
 	fala( t, quem ) { this.hud?.legenda( t, quem ); }
 	anima( q, nome, bate ) { q.luta?.toca( golpes.tem( q.pers, nome ) ? nome : 'poder', { ini: this.bat, bate, mistura: .08 } ); }
@@ -149,7 +153,7 @@ export class Mundo {
 	passo( dt ) {
 
 		this.musica.acerta(); ritmo.atualiza( 0 ); this.bat = ritmo.n + ritmo.fase; this.t += dt; const cong = this.gelo > 0; if ( cong ) this.gelo -= dt; const lento = this.bat < this.lentoAte ? this.fator : 1, para = this.bat < this.paradoAte;
-		for ( let i = 0; i < this.fila.length; i ++ ) { const e = this.fila[ i ]; if ( this.bat >= e.b ) { this.fila.splice( i --, 1 ); e.fn?.(); } }
+		for ( let i = 0; i < this.fila.length; i ++ ) { const e = this.fila[ i ]; if ( this.bat >= e.b ) { this.fila.splice( i --, 1 ); e.fn?.(); } } this.abre();
 		const b = this.briga; b.n = 0; b.x = b.z = 0; b.perto = 99; const J = this.jogador, H = this.haters; H.length = 0; for ( const l of this.lutadores ) if ( l.lado === 'hater' ) H.push( l ); for ( const h of H ) if ( h.vivo && ! h.copiaDe && ! h.sumido ) { const d = h.distancia( J ); if ( d < 11 ) { b.n ++; b.x += h.pos.x; b.z += h.pos.z; b.perto = Math.min( b.perto, d ); } } if ( b.n ) { b.x /= b.n; b.z /= b.n; }
 		this.passoTodos = cong || para ? 0 : dt * lento; for ( const l of [ this.jogador, ...this.parceiros ] ) l.passo( cong || para && ! this.exceto?.has( l ) ? 0 : dt * ( lento < 1 && ( this.lentoTodos || l !== J ) ? lento : 1 ) * l.tempo, this.bat ); this.inimigos?.atualiza( this.passoTodos ); this.resolve();
 		this.separa(); this.voa( cong ? 0 : dt * lento ); this.poderes?.atualiza( cong ? 0 : dt ); this.aneis(); this.itens?.atualiza( cong ? 0 : dt * lento ); this.fx.atualiza( dt * ( lento < 1 ? Math.max( .4, lento ) : 1 ) );

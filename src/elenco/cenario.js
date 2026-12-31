@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RAIZ, CAMADA } from './comum.js';
-import { CELULAR, encolhe, encolheJa } from './aparelho.js';
+import { CELULAR, LADO, encolhe, encolheJa } from './aparelho.js';
 import { U } from './materiais.js';
 
 const g2r = g => g * Math.PI / 180;
@@ -33,7 +33,8 @@ export const HORAS = {
 
 const E = { noite: uniform( 0 ), janela: uniform( 0 ), ceuF: uniform( 1 ), giro: uniform( 0 ), pes: uniformArray( Array.from( { length: 6 }, () => new THREE.Vector4( 0, - 9, 0, .01 ) ), 'vec4' ) };
 
-const imagem = new THREE.TextureLoader(), carregaG = new GLTFLoader(), carregaImg = { load: u => imagem.load( u, t => encolheJa( t ) ) }, SOMBRA = CELULAR ? .5 : 1;
+const FUNDO = CELULAR ? LADO / 2 : LADO; // o cenário fica desfocado: no celular ele leva metade do tamanho
+const imagem = new THREE.TextureLoader(), carregaG = new GLTFLoader(), carregaImg = { load: u => imagem.load( u, t => encolheJa( t, FUNDO ) ) }, SOMBRA = CELULAR ? .5 : 1;
 function tex( nome ) {
 
 	const T = ( f, srgb ) => { const t = carregaImg.load( `${RAIZ}assets/tex/${nome}/${f}.webp` ); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if ( srgb ) t.colorSpace = THREE.SRGBColorSpace; return t; };
@@ -121,9 +122,9 @@ export class Cenario {
 	async monta( aviso ) {
 
 		const C = this.cena; let feito = 0; const conta = p => p.then( x => { aviso?.( ++ feito / 9 ); return x; } );
-		const G = n => conta( carregaG.loadAsync( `${RAIZ}assets/mod/${n}/${n}.gltf` ).then( g => encolhe( g.scene ) ) );
+		const G = n => conta( carregaG.loadAsync( `${RAIZ}assets/mod/${n}/${n}.gltf` ).then( g => encolhe( g.scene, FUNDO ) ) );
 		this.luzes(); this.ceuMalha(); this.chao(); this.casas();
-		const [ arv, poste, banco, vaso, moita, planta, cad, som ] = await Promise.all( [ conta( carregaG.loadAsync( `${RAIZ}assets/mod/jacaranda/jacaranda.glb` ).then( g => encolhe( g.scene ) ) ), G( 'street_lamp_01' ), G( 'painted_wooden_bench' ), G( 'planter_box_01' ), G( 'shrub_02' ), G( 'pachira_aquatica_01' ), G( 'plastic_monobloc_chair_01' ), G( 'boombox' ) ] );
+		const [ arv, poste, banco, vaso, moita, planta, cad, som ] = await Promise.all( [ conta( carregaG.loadAsync( `${RAIZ}assets/mod/jacaranda/jacaranda.glb` ).then( g => encolhe( g.scene, FUNDO ) ) ), G( 'street_lamp_01' ), G( 'painted_wooden_bench' ), G( 'planter_box_01' ), G( 'shrub_02' ), G( 'pachira_aquatica_01' ), G( 'plastic_monobloc_chair_01' ), G( 'boombox' ) ] );
 		this.arvores( arv ); this.moveis( { poste, banco, vaso, moita, planta, cad, som } ); this.varal(); this.petalas();
 		C.traverse( o => { if ( o.isMesh && ! o.userData.semSombra ) { o.receiveShadow = true; o.castShadow = ! o.userData.chao; } } );
 

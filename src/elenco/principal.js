@@ -74,7 +74,7 @@ const colunas = [ ...document.querySelectorAll( '#mesa dd' ) ];
 
 function pintaCartaz( id ) {
 
-	const e = ELENCO[ id ]; tinta( cartaz, e.tinta ); cartaz.classList.toggle( 'brasa', !! e.escuro );
+	const e = ELENCO[ id ]; tinta( cartaz, e.tinta ); tinta( jogar, e.tinta ); cartaz.classList.toggle( 'brasa', !! e.escuro );
 	danca.poe( e.nome, 138 * u() ); $( '#tipo' ).textContent = e.tipo; $( '#classe' ).textContent = e.classe;
 	colunas.forEach( ( c, i ) => { c.style.setProperty( '--v', e.status[ i ] ); c.firstChild.textContent = e.status[ i ]; } );
 	const ol = $( '#poderes' ); ol.textContent = '';

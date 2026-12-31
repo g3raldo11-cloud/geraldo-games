@@ -11,18 +11,18 @@ const v = new THREE.Vector3(), w = new THREE.Vector3(), R = Math.random, um = a 
 
 export class Hater extends Lutador {
 
-	constructor( mundo, T, nivel, pos, { verificado = false, copiaDe = null, roupa, escala, vida, nome, nick: apelido, chefe = null, dano, contas = 0 } = {} ) {
+	constructor( mundo, T, nivel, pos, { verificado = false, copiaDe = null, roupa, escala, vida, nome, nick: apelido, chefe = null, dano, contas = 0, bon: corpo = null } = {} ) {
 
-		const I = mundo.inimigos, E = escala ?? .95 + R() * .1, cor = corDoNivel( nivel ), bon = I.corpos.nasce( { roupa: roupa ?? um( T.corpos ), escala: E, cor, selo: verificado ? 1 : 0, solto: T.id === 'hacker' ? 1 : 0, contas } );
+		const I = mundo.inimigos, E = escala ?? .95 + R() * .1, cor = corDoNivel( nivel ), bon = corpo ?? I.corpos.nasce( { roupa: roupa ?? um( T.corpos ), escala: E, cor, selo: verificado ? 1 : 0, solto: T.id === 'hacker' ? 1 : 0, contas } );
 		super( mundo, 'hater', { raio: .34 * E, altura: bon.altura, vida: vida ?? vidaHater( nivel ) * ( verificado ? VERIFICADO.vida : 1 ) } );
 		Object.assign( this, { bon, T, tipo: T.id, nivel, nick: copiaDe?.nick ?? apelido ?? nick(), nome: nome ?? T.nome, cor, verificado, copiaDe, chefe, dano: dano ?? danoHater( nivel ) * ( copiaDe ? .5 : 1 ), X: chefe ? {} : TRUQUES[ T.id ] ?? {} } );
-		this.pos.copy( pos ); this.pos.y = mundo.cidade.chao( pos.x, pos.z, 50 ); this.rumo = this.rumoPara( mundo.jogador.pos ); this.estado = 'chega'; this.desde = mundo.t; this.atk = null; this.gira = R() < .5 ? 1 : - 1; this.humor = R() * 6; this.tonto = - 9; this.aberto = - 9; this.golpeN = 0; this.vez0 = 0; this.sumido = 0; this.m = { x: 0, z: 0, a: 9, olha: null };
+		this.pos.copy( pos ); this.pos.y = mundo.cidade.chao( pos.x, pos.z, 50 ); this.rumo = this.rumoPara( mundo.jogador.pos ); this.estado = 'chega'; this.desde = mundo.t; this.atk = null; this.gira = R() < .5 ? 1 : - 1; this.humor = R() * 6; this.tonto = - 9; this.aberto = - 9; this.golpeN = 0; this.seguidos = 0; this.ultimaDor = - 9; this.vez0 = 0; this.sumido = 0; this.m = { x: 0, z: 0, a: 9, olha: null };
 		bon.fim = 1; bon.semSombra = copiaDe ? 1 : 0; bon.falha = ( copiaDe ? 1.5 : .75 ) + nivel * .006; bon.olho = 3.2; bon.pos.copy( this.pos ); bon.rumo = this.rumo; if ( ! copiaDe ) this.X.nasce?.( this );
 
 	}
 	osso( nome, saida = v ) { return this.bon.osso( nome, saida ); }
 	muda( e ) { this.estado = e; this.desde = this.mundo.t; }
-	get atacavel() { return this.vivo && this.estado !== 'chega'; }
+	get atacavel() { return this.vivo && this.estado !== 'chega' && this.estado !== 'escapa'; }
 	get pronto() { return this.vivo && this.estado === 'cerca' && this.tonto <= this.mundo.bat && this.tempo > 0 && ! this.tem( 'medo' ) && this.mundo.t - this.desde > .25; }
 	texto( t ) { this.mundo.hud?.numero( this, t, 'texto' ); }
 
@@ -48,7 +48,7 @@ export class Hater extends Lutador {
 		if ( ! A.avisou && ! this.avisa( A, bat, J, D ) ) return;
 		if ( ! A.bateu ) {
 
-			B.aviso = falta > 0 ? .35 + .65 * Math.pow( 1 - Math.min( 1, falta ), 2 ) : 1; if ( ! parado && D > chega ) { const q = lim( ( D - chega ) / Math.max( .10, falta * M.spb ), 0, falta < .45 ? 6 : 2.2 ) * Math.max( 1, B.escala * .9 ); m.x = Math.sin( r ) * q; m.z = Math.cos( r ) * q; m.a = 30; }
+			B.aviso = falta > 0 ? .35 + .65 * Math.pow( 1 - Math.min( 1, falta ), 2 ) : 1; if ( ! parado && D > chega ) { const q = lim( ( D - chega ) / Math.max( .10, falta * M.spb ), 0, falta < .45 ? 6 : this.chefe ? 4.4 : 2.2 ) * Math.max( 1, B.escala * .9 ); m.x = Math.sin( r ) * q; m.z = Math.cos( r ) * q; m.a = 30; }
 			if ( A.solta ) { if ( bat >= A.bate ) { A.bateu = true; B.aviso = 0; A.solta( A ); } } else if ( bat > A.bate + .5 ) { A.bateu = true; B.aviso = 0; }
 
 		} else if ( bat > A.bate + ( A.resto ?? .9 ) || A.segue?.length && bat > A.bate + .12 ) { if ( A.segue?.length ) { const p = A.segue.shift(); this.ataca( A.bate + p.d, p.nome, { ...p, segue: A.segue, certo: true } ); } else { this.atk = null; this.muda( 'cerca' ); this.golpeN ++; } }
@@ -74,14 +74,22 @@ export class Hater extends Lutador {
 	/** chamado pelo mundo com a conta já feita. Devolve quanto tirou de verdade */
 	leva( d, { tipo = 'leve', empurra, de, nota } = {} ) {
 
-		const M = this.mundo, B = this.bon, forte = tipo !== 'leve'; this.defendeu = false; if ( ! this.vivo || this.estado === 'chega' ) return 0; if ( M.bat < this.aberto ) d *= FRAQUEZA;
+		const M = this.mundo, B = this.bon, forte = tipo !== 'leve'; this.defendeu = false; if ( ! this.vivo || this.estado === 'chega' || this.estado === 'escapa' ) return 0; if ( M.bat < this.aberto ) d *= FRAQUEZA;
 		const p = { d, tipo, forte, empurra, de, nota }; if ( this.X.leva?.( this, p ) === false ) { this.defendeu = true; B.clarao = .5; return 0; } d = Math.max( 1, Math.round( p.d ) );
-		this.vida -= d; B.clarao = 1; if ( this.copiaDe ) this.vida = 0; if ( this.vida <= 0 ) { this.cai( empurra, tipo, de ); return d; } if ( this.firme?.( p ) ) return d;
+		this.vida -= d; B.clarao = 1; if ( this.copiaDe ) this.vida = 0; if ( this.vida <= 0 ) { this.cai( empurra, tipo, de ); return d; } if ( this.firme?.( p ) ) return d; if ( this.cansou( p ) ) return d;
 		const era = this.estado, A = this.atk; if ( era === 'ataca' && ! forte && A && ! A.bateu && ( M.turno.firme || A.avisou && A.bate - M.bat < .35 && this.golpeN % 2 ) ) return d; // já está batendo: aguenta e termina o golpe
 		A?.g?.cancela(); this.atk = null; B.aviso = 0; if ( empurra ) this.empurrao.set( empurra.x, 0, empurra.z ); if ( forte && empurra?.y > 0 ) { this.noAr = true; this.vel.y = empurra.y; this.muda( 'voa' ); B.toca( 'voa', { mistura: .05 } ); if ( de ) this.rumo = this.rumoPara( de.pos ); }
 		else if ( era !== 'voa' ) { this.muda( 'dano' ); B.toca( ( this.golpeN ++ ) % 2 ? 'dano1' : 'dano2', { mistura: .04 } ); if ( de ) this.vira( this.rumoPara( de.pos ), 60, .05 ); } return d;
 
 	}
+	/** apanhou demais sem parar: pula para trás, respira e já devolve o truque. Anônimo, cópia e quem está tonto não escapam */
+	cansou( p ) {
+
+		const M = this.mundo; this.seguidos = M.bat - this.ultimaDor < 2.6 ? this.seguidos + 1 : 1; this.ultimaDor = M.bat; if ( this.T.id === 'anonimo' || this.copiaDe || M.bat < this.aberto || M.turno.firme || this.noAr || this.estado === 'voa' || this.seguidos < ( this.T.folego ?? 5 ) ) return false;
+		this.seguidos = 0; this.atk?.g?.cancela(); this.atk = null; this.bon.aviso = 0; this.muda( 'escapa' ); this.bon.toca( 'esquiva_tras', { mistura: .04, vel: 1.15 } ); this.rumo = p.de ? this.rumoPara( p.de.pos ) : this.rumo; M.fx.poeira( this.pos, Math.sin( this.rumo ) * 1.4, Math.cos( this.rumo ) * 1.4, 7 ); M.som( 'esquiva', { pos: this.pos, volume: .7 } ); return true;
+
+	}
+	e_escapa( dt, bat, T ) { const m = this.m, q = 8.5 * Math.max( 0, 1 - T / .5 ); m.x = - Math.sin( this.rumo ) * q; m.z = - Math.cos( this.rumo ) * q; m.a = 60; if ( T < .55 ) return; this.muda( 'cerca' ); if ( this.mundo.turno.livre && this.mundo.jogador.vivo ) this.joga( Math.ceil( bat ) + 1 ); }
 	cai( empurra, tipo, de ) {
 
 		const M = this.mundo, B = this.bon; if ( ! this.vivo ) return; this.atk?.g?.cancela(); this.vivo = false; this.atk = null; B.aviso = 0; this.vida = 0; this.sumido = 0; if ( empurra ) this.empurrao.set( empurra.x * .8, 0, empurra.z * .8 ); this.muda( 'banido' );
@@ -101,7 +109,7 @@ export class Hater extends Lutador {
 		else if ( this.estado === 'voa' ) { if ( T > .85 && ! this.noAr ) { this.muda( 'levanta' ); B.toca( 'levantar', { mistura: .10, vel: 1.25 } ); } }
 		else if ( this.estado === 'levanta' ) { if ( T > .85 ) this.muda( 'cerca' ); }
 		else if ( this.estado === 'banido' ) this.apaga( T );
-		else this.X[ this.estado ]?.( this, dt, bat, T );
+		else if ( this[ 'e_' + this.estado ] ) this[ 'e_' + this.estado ]( dt, bat, T ); else this.X[ this.estado ]?.( this, dt, bat, T );
 		if ( m.olha ) this.vira( this.rumoPara( m.olha ), 8, dt ); const k = 1 - Math.exp( - m.a * dt ); this.vel.x += ( m.x - this.vel.x ) * k; this.vel.z += ( m.z - this.vel.z ) * k; this.corpo( dt ); if ( this.vivo ) this.X.quadro?.( this, dt, bat );
 		B.pos.copy( this.pos ); B.rumo = this.rumo; B.vento += ( Math.min( 1.4, Math.hypot( this.vel.x, this.vel.z ) / 4 ) - B.vento ) * ( 1 - Math.exp( - 5 * dt ) ); B.passo( dt, bat, M.spb );
 

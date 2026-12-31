@@ -118,7 +118,39 @@ def supremo(id,nome):
     r=Roupa(id);c=r.c;p=partes(c);y,x,z=p['y'],p['x'],p['z'];nu=1-c.pele*(c.mao>.5);t=np.maximum(p['camisa'],p['braco']*nu);r.tinge(t,(.045,.02,.026),.9,.15).tinge(p['perna'],(.05,.025,.03),.9,.15).tinge(p['sapato'],(.04,.02,.022),.8);ou=(.78,.56,.16)
     q=c.P*np.array([1,.8,1]);v1=np.abs(ruido(q,9,1)-.5);v2=np.abs(ruido(q,17,6)-.5);tr=np.maximum(suave(.026,.008,v1),suave(.018,.006,v2)*.8)*suave(.35,.6,ruido(c.P,4,4));r.pinta(tr*np.maximum(t,p['perna']),(1,.05,.05),1);r.pinta(linha(np.abs(x),.075,.010)*c.frente*(c.tronco>.5)*(y<1.42),ou).pinta(linha(y,.965,.024)*(c.tronco>.5),ou).pinta(linha(np.abs(x),.485,.014)*(p['braco']>.4),ou).pinta(linha(y,.36,.014)*(c.canela>.4),ou)
     im,d=tela(300,300);d.polygon([(90,700),(60,230),(270,430),(450,120),(630,430),(840,230),(810,700)],fill='#ffd257');d.rectangle((90,740,810,810),fill='#ffd257');r.estampa(pronto(im),0,1.27,.17,luz=.8);r.estampa(texto('SUPREMO',240),0,1.33,.34,False,cor=(1,.78,.3),luz=.7);r.salva(nome)
-TIPOS=dict(anonimo=('m09',anonimo),anonima=('f08',anonimo),teclado=('m01',teclado),fake=('m07',fake),invejoso=('f12',invejoso),caloteiro=('m30',caloteiro),troll=('m13',troll),toxico=('f01',toxico),hacker=('m09',hacker),cancelador=('m07',cancelador),supremo=('m13',supremo))
+# ───────────── chefes
+def avatar(px=200): # a figura de quem não tem foto
+    im,d=tela(px,px);k=px*3/900;d.ellipse((20*k,20*k,880*k,880*k),fill='#9aa1ac',outline='#f2f4f7',width=int(44*k));d.ellipse((310*k,190*k,590*k,470*k),fill='#f2f4f7');d.pieslice((190*k,500*k,710*k,1000*k),180,360,fill='#f2f4f7');return pronto(im)
+def sr_print(id,nome): # terno cheio de prints colados e marca de recorte acesa
+    r=Roupa(id);c=r.c;p=partes(c);y,x,z=p['y'],p['x'],p['z'];nu=1-c.pele*(c.mao>.5);t=np.maximum(p['camisa'],p['braco']*nu);r.tinge(t,(.050,.062,.100),.9,.14).tinge(p['perna'],(.036,.042,.066),.9).tinge(p['sapato'],(.025,.027,.036),.7).tinge(p['mao'],(.05,.06,.09),.6,.05,False)
+    rng=np.random.default_rng(11)
+    for i in range(26): # retângulos de print, cada um torto de um jeito
+        f=i%2==0;im,d=tela(150,190);a=tuple(int(v) for v in rng.integers(40,200,3));d.rectangle((0,0,449,569),fill='#e9e6dd');d.rectangle((30,30,420,430),fill=a);d.ellipse((165,90,285,210),fill='#fff');d.rounded_rectangle((110,225,340,430),60,fill='#fff');d.rectangle((60,470,300,500),fill='#8a8a90');im=pronto(im).rotate(rng.uniform(-30,30),expand=True,resample=Image.BICUBIC)
+        if i<18: r.estampa(im,rng.uniform(-.19,.19),rng.uniform(.98,1.42),rng.uniform(.060,.095),f,.12)
+        else: s=1 if i%4<2 else -1;r.estampa(im,s*rng.uniform(.08,.16),rng.uniform(.35,.85),rng.uniform(.055,.080),f,.12,m=(c.coxa+c.canela>.5))
+    im,d=tela(300,300)
+    for sx,sy in ((0,0),(1,0),(0,1),(1,1)):
+        X,Y=60+sx*780,60+sy*780;d.line((X,Y,X+(200 if sx==0 else -200),Y),fill='#fff',width=54);d.line((X,Y,X,Y+(200 if sy==0 else -200)),fill='#fff',width=54)
+    d.ellipse((400,400,500,500),fill='#fff')
+    for f in (True,False): r.estampa(pronto(im),0,1.24,.30,f,cor=(.25,.72,1),luz=1)
+    r.pinta(linha(np.abs(x),.150,.006)*(c.coxa+c.canela>.4)*(np.abs(z)<.05),(.25,.72,1),.9);r.salva(nome,1024)
+def flood(id,nome): # agasalho preto com as barras do som em volta do corpo
+    r=Roupa(id);c=r.c;p=partes(c);y,x,z=p['y'],p['x'],p['z'];tudo=np.maximum(np.maximum(p['camisa'],p['braco']),np.maximum(p['perna'],p['mao']*0));r.tinge(tudo,(.030,.030,.042),.9,.15).tinge(p['sapato'],(.80,.82,.86),.7);ve,ro=np.array((.10,1,.42)),np.array((1,.10,.62))
+    col=np.floor(np.arctan2(x,z)*.17/.026);h=((col*37)%11)/11;alt=.10+.26*h;seg=(np.abs(((y*46)%1)-.5)<.32)*(np.abs(((np.arctan2(x,z)*.17/.026)%1)-.5)<.36);b=(c.tronco>.5)*(y>1.0)*(y<1.0+alt)*seg;k=suave(1.05,1.30,y)[...,None];r.pinta(b,(0,0,0));cor=ve*(1-k)+ro*k;a=(b*c.pano)[...,None];r.cor=r.cor*(1-a)+cor*a;r.luz=np.maximum(r.luz,b*c.pano)
+    lado=np.abs(np.arctan2(z,np.abs(x)-.10))<.22;r.pinta(lado*(c.coxa+c.canela>.4)*(np.abs(((y*20)%1)-.5)<.36),ro,.95);q=np.abs(x);r.pinta((linha(q,.40,.012)+linha(q,.45,.012)+linha(q,.50,.012))*(p['braco']+c.sup>.4),ve,.95);r.pinta(linha(y,.965,.022)*(c.tronco>.5),(.55,.57,.62))
+    r.estampa(texto('DJ FLOOD',240),0,1.42,.32,False,cor=(.10,1,.42),luz=1);r.salva(nome,1024)
+def multiconta(id,nome): # corpo feito de contas sem foto, costuradas umas nas outras
+    r=Roupa(id);c=r.c;p=partes(c);y,x,z=p['y'],p['x'],p['z'];membro=(c.coxa+c.canela+c.sup+c.ante+c.mao>.5);u=np.where(membro,np.arctan2(x-np.sign(x)*np.where(c.coxa+c.canela>.5,.11,.42),z)*.07+x*.4,np.arctan2(x,z)*.16);T=.074;l=np.floor(y/T);U=u/T+.5*(l%2);a,b=U-np.floor(U)-.5,y/T-l-.5;h=((np.floor(U)*7919+l*104729)%23)/23
+    tudo=np.ones((N,N),np.float32);r.tinge(tudo,(.10,.105,.12),.8,.15);bg=(np.hypot(a,b)<.44)*1.;fig=((np.hypot(a,b-.12)<.145)|((np.hypot(a,b+.34)<.27)&(b<-.07)&(np.hypot(a,b)<.40)))*1.;tom=(.42+.30*h)[...,None]*np.array([1,1.03,1.10]);k=(bg*c.pano)[...,None];d=np.clip(c.det,.6,1.4)[...,None]**.6;r.cor=r.cor*(1-k)+tom*d*k;r.luz=np.maximum(r.luz,(h>.82)*bg*.5);r.pinta(fig,(.92,.93,.96),0);r.pinta(fig*(h>.82),(1,.42,.10),1)
+    r.cor=np.where((c.rosto&(c.cabeca+c.pescoco>.3))[...,None],(r.cor@np.array([.3,.6,.1],np.float32))[...,None]*.42,r.cor);r.salva(nome,1024)
+def geral(id,nome): # farda vermelha com dourado, luva branca e bota
+    r=Roupa(id);c=r.c;p=partes(c);y,x,z=p['y'],p['x'],p['z'];q=np.abs(x);t=np.maximum(p['camisa'],p['braco']);ou=(.86,.62,.18);r.tinge(t,(.36,.018,.030),.85,.12).tinge(p['perna'],(.060,.050,.066),.85).tinge(np.maximum(p['sapato'],(c.canela>.4)*suave(.44,.42,y)),(.022,.018,.020),.7,.05,False).tinge(p['mao'],(.88,.87,.84),.6,.04,False)
+    tr=c.tronco>.5;lado=np.abs(np.arctan2(z,q-.11))<.16;r.pinta(lado*(c.coxa+c.canela>.4)*(y>.44),(.62,.03,.04)).pinta(linha(y,.435,.012)*(c.canela>.4),ou);r.pinta(linha(q,.085,.006)*tr*c.frente*(y>.99)*(y<1.44),ou).pinta(linha(y,.975,.030)*tr,(.03,.025,.025)).pinta((np.hypot(x,(y-.975))<.030)*tr*c.frente,ou,.2)
+    for i in range(6): r.pinta((np.hypot(q-.058,y-(1.04+i*.066))<.012)*tr*c.frente,(1,.80,.34),.25)
+    fa=linha(y-1.22,x*1.15,.040)*tr;r.pinta(fa,(.93,.90,.86)).pinta(linha(y-1.22,x*1.15,.013)*tr,(.75,.02,.04),.4);r.pinta(linha(q,.565,.010)*(p['braco']>.4)+linha(q,.540,.008)*(p['braco']>.4)+linha(q,.520,.006)*(p['braco']>.4),ou)
+    im,d=tela(420,150);d.rounded_rectangle((20,20,1240,430),50,outline='#ffd9cf',width=34);fo=ImageFont.truetype(FONTE,200);b=fo.getbbox('CANCELADO');d.text((630-b[2]/2,110),'CANCELADO',font=fo,fill='#ffd9cf');r.estampa(pronto(im).rotate(12,expand=True,resample=Image.BICUBIC),0,1.27,.34,False,.7);r.salva(nome,1024)
+TIPOS=dict(anonimo=('m09',anonimo),anonima=('f08',anonimo),teclado=('m01',teclado),fake=('m07',fake),invejoso=('f12',invejoso),caloteiro=('m30',caloteiro),troll=('m13',troll),toxico=('f01',toxico),hacker=('m09',hacker),cancelador=('m07',cancelador),supremo=('m13',supremo),
+    print=('m07',sr_print),flood=('m09',flood),multiconta=('m09',multiconta),geral=('m30',geral))
 if __name__=='__main__':
     FONTE=sys.argv[1];os.makedirs(f'{RAIZ}/public/assets/inimigos',exist_ok=True)
     for n in sys.argv[2:] or TIPOS: TIPOS[n][1](TIPOS[n][0],n)

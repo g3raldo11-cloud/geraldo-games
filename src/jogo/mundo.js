@@ -83,7 +83,7 @@ export class Mundo {
 	dano( de, em, base, { tipo = 'leve', empurra, nota = 'bom', fraco = false } = {} ) {
 
 		if ( ! em?.vivo || em.tem( 'invencivel' ) ) return 0; let d; const viewer = de && de.lado !== 'hater';
-		if ( viewer ) { d = danoGolpe( base, de.status, { arma: de.arma, ritmo: nota ?? 'fora', nota: this.nota, fraco } ) * de.mult * ( this.bonus?.( de, em, tipo, nota ) ?? 1 ); }
+		if ( viewer ) { d = danoGolpe( base, de.status, { arma: de.arma, ritmo: nota ?? 'fora', nota: this.nota, fraco } ) * de.mult * ( this.bonus?.dano( de, tipo ) ?? 1 ); }
 		else d = base; if ( de?.tem?.( 'mogado' ) ) d *= EFEITOS.mogado.causa; for ( const k of em.efeitos.keys() ) d *= EFEITOS[ k ]?.recebe ?? 1; if ( em.lado !== 'hater' ) d *= recebe( em.status );
 		if ( de && em.tem( 'medo' ) && Math.abs( volta( em.rumoPara( de.pos ) - em.rumo ) ) > 1.6 ) d *= EFEITOS.medo.costas;
 		d = Math.max( 1, Math.round( d ) ); const tirou = em.leva( d, { tipo, empurra, de, nota } ) ?? d; if ( viewer && tirou > 0 ) { this.hud?.numero( em, Math.round( tirou ), tipo === 'leve' ? nota : 'forte' ); if ( em.lado === 'hater' ) em.marcado = this.bat + 8; } return tirou;
@@ -97,7 +97,8 @@ export class Mundo {
 	// ───────────── corte, tremida, som, recado
 
 	corte( c ) { this.camera3.corte( c, this.bat ); }
-	treme( f ) { this.camera3.treme( f ); }
+	treme( f ) { this.camera3.treme( f * this.tremor ); }
+	tremor = 1; corAviso = null;
 	dor( f ) { this.valor.dor = Math.max( this.valor.dor, f ); }
 	pulso( f ) { this.valor.pulso = Math.max( this.valor.pulso, f ); }
 	som( nome, { pos, tom = 0, volume = 1, bat = null, sala, razao } = {} ) { let lado = 0; if ( pos ) { const c = this.camera3, a = Math.atan2( pos.x - this.camera.position.x, pos.z - this.camera.position.z ), d = Math.hypot( pos.x - this.camera.position.x, pos.z - this.camera.position.z ); lado = - Math.sin( volta( a - c.giro ) ) * .6 * Math.min( 1, d / 6 ); volume *= Math.min( 1, 8 / Math.max( 6, d ) ); } this.sons.toca( nome, { tom, volume, bat, lado, razao, sala: sala ?? ( nome === 'pancada' || nome === 'pesado' ) } ); }
@@ -172,7 +173,7 @@ export class Mundo {
 		const J = this.jogador, F = this.fx, g = ritmo.golpe, n = [ 0, 1, 0 ]; if ( ! J ) return; const y = J.solo + .035, luta = this.briga.n ? 1 : .35, c = J.cor; if ( J.vivo && ! this.semAnel ) { const k = 1 - ritmo.fase; F.fixa( 0, 3, J.pos.x, y, J.pos.z, n, .62, [ c[ 0 ] * ( .35 + g * .9 ) * luta, c[ 1 ] * ( .35 + g * .9 ) * luta, c[ 2 ] * ( .35 + g * .9 ) * luta ], .09, .3 ); F.fixa( 1, 3, J.pos.x, y + .005, J.pos.z, n, .62 + k * .75, [ .9 * luta * ( 1 - k ), .9 * luta * ( 1 - k ), .9 * luta * ( 1 - k ) ], .035, .3 ); } else { F.tira( 0 ); F.tira( 1 ); }
 		const A = J.anel; if ( A?.alvo?.vivo ) { A.alvo.osso( 'spine_03', w ); const k = Math.max( 0, A.bate - this.bat ), q = Math.abs( A.bate - this.bat ) * this.spb < .12 ? 2.4 : 1; F.fixa( 2, 3, w.x, w.y, w.z, null, .46 + k * 1.5, [ 1.5 * q, 1.25 * q, .2 * q ], .10, .3 ); F.fixa( 3, 3, w.x, w.y, w.z, null, .46, [ 1.2, 1.2, 1.2 ], .06, .3 ); } else { F.tira( 2 ); F.tira( 3 ); }
 		const m = J.trava?.vivo ? J.trava : null; if ( m ) { m.osso( 'spine_02', w ); F.fixa( 4, 3, m.pos.x, m.solo + .04, m.pos.z, n, .75 + g * .08, [ 1.4, .2, .12 ], .12, .3 ); } else F.tira( 4 );
-		let i = 5; for ( const h of this.golpesVindo ) { if ( i > 11 ) break; const k = h.bate - this.bat; if ( k > 1 || h.de.lado !== 'hater' || h.op.tiro ) continue; const A = h.op.area; if ( A ) F.fixa( i ++, 0, A.pos.x, ( A.pos.y ?? 0 ) + .045, A.pos.z, n, A.raio, [ 1.5 * ( 1.2 - k ), .22, .10 ], .06, .1 ); else F.fixa( i ++, 3, h.de.pos.x, ( h.de.solo ?? h.de.pos.y ) + .045, h.de.pos.z, n, .5 + Math.max( 0, k ) * 1.3, [ 1.5, .22, .10 ], .08, .3 ); } for ( ; i <= 11; i ++ ) F.tira( i );
+		const cA = this.corAviso ?? [ 1.5, .22, .10 ]; let i = 5; for ( const h of this.golpesVindo ) { if ( i > 11 ) break; const k = h.bate - this.bat; if ( k > 1 || h.de.lado !== 'hater' || h.op.tiro ) continue; const A = h.op.area; if ( A ) F.fixa( i ++, 0, A.pos.x, ( A.pos.y ?? 0 ) + .045, A.pos.z, n, A.raio, cA, .06, .1 ); else F.fixa( i ++, 3, h.de.pos.x, ( h.de.solo ?? h.de.pos.y ) + .045, h.de.pos.z, n, .5 + Math.max( 0, k ) * 1.3, cA, .08, .3 ); } for ( ; i <= 11; i ++ ) F.tira( i );
 
 	}
 

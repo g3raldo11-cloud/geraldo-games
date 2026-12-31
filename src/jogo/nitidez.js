@@ -15,10 +15,13 @@ export class Nitidez {
 	get atual() { return this.niveis[ this.i ]; }
 	vai( i, quieto = .5 ) { i = Math.max( 0, Math.min( this.niveis.length - 1, i ) ); if ( i === this.i ) return; this.i = i; this.aplica( this.niveis[ i ] ); this.soma = this.n = 0; this.quieto = quieto; this.lentas = this.folga = 0; }
 
+	/** escolha da pessoa: um degrau fixo, ou null para ajustar sozinha */
+	trava( i ) { this.fixo = i; if ( i !== null ) this.vai( i ); }
+
 	/** dt: tempo verdadeiro entre dois quadros, em segundos */
 	quadro( dt ) {
 
-		if ( dt > .25 || ! ( dt > 0 ) ) { this.soma = this.n = 0; this.quieto = Math.max( this.quieto, .5 ); return; } // voltou de outra aba ou travou carregando: não conta
+		if ( this.fixo != null ) return; if ( dt > .25 || ! ( dt > 0 ) ) { this.soma = this.n = 0; this.quieto = Math.max( this.quieto, .5 ); return; } // voltou de outra aba ou travou carregando: não conta
 		this.subiu += dt; if ( this.quieto > 0 ) { this.quieto -= dt; return; } this.soma += dt; this.n ++; if ( this.soma < JANELA || this.n < 12 ) return;
 		const m = this.soma / this.n; this.soma = this.n = 0; this.media = m;
 		// as descidas não mudaram nada: quem está lento é outra coisa (ou o aparelho travou em 30 quadros para poupar bateria). Volta a nitidez

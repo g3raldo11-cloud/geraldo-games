@@ -1,7 +1,7 @@
 // O jogador: lê os apertos na hora da batida e transforma em golpe, esquiva, defesa e pulo. Todo golpe acerta em cima da batida.
 import * as THREE from 'three/webgpu';
 import { Lutador, volta, lim } from './lutador.js';
-import { BASE, JANELA, EFEITOS, julga, enche, corre, recebe, NOTAS } from './contas.js';
+import { BASE, JANELA, EFEITOS, vidaMax, julga, enche, corre, recebe, tintaDeLuta } from './contas.js';
 import { ELENCO } from '../elenco/dados.js';
 
 const v = new THREE.Vector3(), w = new THREE.Vector3(), TOM = [ 0, 2, 4, 7 ], CUSTO = { leve: 1, pesado: 2 }, ALCANCE = { leve: 1.75, pesado: 2.35, pancada: 3.5, mergulho: 2.6 }, ARCO = { leve: 1.25, pesado: 1.7, pancada: 4, mergulho: 4 };
@@ -15,7 +15,9 @@ export class Jogador extends Lutador {
 	}
 
 	/** troca de corpo (o B3NNY vira BENNET e volta) */
-	veste( pers ) { this.pers = pers; this.grupo = pers.grupo; this.luta = pers.luta; this.altura = pers.altura; this.tinta = ELENCO[ pers.nome ].tinta.map( c => new THREE.Color( c ) ).map( c => [ c.r, c.g, c.b ] ); this.mult = pers.nome === 'b3nny' ? .4 : pers.nome === 'bennet' ? 2 : 1; pers.modo = 'parado'; }
+	veste( pers ) { this.pers = pers; this.grupo = pers.grupo; this.luta = pers.luta; this.altura = pers.altura; this.tinta = tintaDeLuta( pers.nome, ELENCO[ pers.nome ].tinta ).map( c => new THREE.Color( c ) ).map( c => [ c.r, c.g, c.b ] ); this.mult = pers.nome === 'b3nny' ? .4 : pers.nome === 'bennet' ? 2 : 1; pers.modo = 'parado'; }
+	/** ganhou ponto, arma ou figurinha: refaz o que depende disso */
+	evolui( status, arma ) { this.status = [ ...status ]; this.arma = arma; this.vidaMax = vidaMax( status ); }
 	get cor() { return this.tinta[ 0 ]; }
 	/** só quem está sendo jogado mexe na tela, na nota e no controle; parceiro luta igual, mas quieto */
 	get eu() { return this.mundo.jogador === this; }
@@ -87,7 +89,7 @@ export class Jogador extends Lutador {
 	poder( i, q, ms ) {
 
 		const M = this.mundo, P = M.poderes; if ( ! P || this.estado === 'dano' || this.estado === 'poder' || this.noAr && this.alturaAr > 1.2 ) return; if ( M.poderBloqueado( this, i ) ) { M.hud?.dica( i === 5 ? 'HYPE INCOMPLETO' : 'PODER CANCELADO' ); return; } if ( ! P.pode( this, i ) ) { M.hud?.nega( i ); return; }
-		const r = P.usa( this, i, { nota: q } ); if ( ! r ) return; M.hud?.julgou( q, ms ); this.g = this.fila = this.anel = null; this.muda( 'poder' ); this.ocupado = M.bat + ( r.batidas ?? 1 ); this.ultimoPoder = i; M.poderUsado( this, i );
+		this.ultimoPoder = i; const r = P.usa( this, i, { nota: q } ); if ( ! r ) return; M.hud?.julgou( q, ms ); this.g = this.fila = this.anel = null; this.muda( 'poder' ); this.ocupado = M.bat + ( r.batidas ?? 1 ); this.ultimoPoder = i; M.poderUsado( this, i );
 
 	}
 
@@ -152,7 +154,7 @@ export class Jogador extends Lutador {
 
 				this.corrida = d.n > .7 && ! M.briga.n ? this.corrida + dt : 0; const v0 = vmax * d.n * ( this.corrida > 1.1 ? 1.32 : 1 ); vx = d.x * v0; vz = d.z * v0; if ( d.n > .1 ) this.vira( Math.atan2( d.x, d.z ), 13, dt ); else if ( M.briga.n && this.alvo?.vivo && this.distancia( this.alvo ) < 4 ) this.vira( this.rumoPara( this.alvo.pos ), 7, dt );
 				const v = Math.hypot( this.vel.x, this.vel.z ); if ( this.noAr ) { if ( L.atual.nome !== 'pulo' || L.acabou || T > .3 ) L.toca( 'noar', { mistura: .12 } ); } else if ( this.pousou ) { L.toca( 'pousa', { mistura: .05 } ); this.pousouEm = M.t; M.fx.poeira( this.pos, 0, 0, 5 ); M.som( 'passo', { volume: 1.4, pos: this.pos } ); }
-				else if ( v > .7 ) { const c = v > 6.9 ? 'disparar' : 'correr', cv = ( c === 'disparar' ? 6.6 : L.clipes.correr.userData.vel ?? 5 ) * this.pers.escala * ( this.pers.fator ?? 1 ); L.toca( c, { mistura: .13, vel: Math.max( .55, v / cv ) } ); const f = L.atual.t / L.atual.clip.duration * 2 | 0; if ( f !== this.pe ) { this.pe = f; M.som( 'passo', { pos: this.pos, volume: .7, tom: f } ); } }
+				else if ( v > .7 ) { const c = v > 6.9 ? 'disparar' : 'correr', cv = ( L.clipes[ c ].userData.vel ?? 5 ) * this.pers.escala * ( this.pers.fator ?? 1 ); L.toca( c, { mistura: .13, vel: lim( v / cv, .55, 2.1 ) } ); const f = L.atual.t / L.atual.clip.duration * 2 | 0; if ( f !== this.pe ) { this.pe = f; M.som( 'passo', { pos: this.pos, volume: .7, tom: f } ); } }
 				else if ( M.t - ( this.pousouEm ?? - 1 ) > .16 ) { if ( M.briga.n ) L.toca( 'guarda', { mistura: .20, compasso: 2 } ); else L.toca( 'parado', { mistura: .30 } ); }
 
 			}

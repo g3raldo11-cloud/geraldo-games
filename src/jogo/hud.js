@@ -4,7 +4,7 @@ import { ritmo } from '../elenco/ritmo.js';
 import { RAIZ } from '../elenco/comum.js';
 import { ELENCO } from '../elenco/dados.js';
 import { Chat } from '../elenco/chat.js';
-import { NOTAS, JANELA, janelaPerfeita } from './contas.js';
+import { NOTAS, JANELA, janelaPerfeita, tintaDeLuta } from './contas.js';
 
 const v = new THREE.Vector3(), $ = ( p, s ) => p.querySelector( s ), el = ( tag, cls, pai ) => { const e = document.createElement( tag ); if ( cls ) e.className = cls; pai?.append( e ); return e; }, lim = ( x, a, b ) => Math.min( b, Math.max( a, x ) );
 const TECLA = { teclado: [ '1', '2', '3', '4', '5', 'R' ], controle: [ 'RB+A', 'RB+B', 'RB+X', 'RB+Y', 'RB+LB', 'L3+R3' ], toque: [ '', '', '', '', '', '' ] };
@@ -44,7 +44,7 @@ export class Hud {
 	/** monta o que depende do personagem */
 	veste( j, nivel = 1 ) {
 
-		const id = j.pers.nome, D = ELENCO[ id ], E = this.e, R = document.documentElement.style; D.tinta.forEach( ( c, i ) => R.setProperty( '--t' + ( i + 1 ), c ) ); E.foto.src = `${RAIZ}assets/tela/retrato/${id}.webp`; E.nome.textContent = D.nome; E.nivel.textContent = 'Nv. ' + nivel; this.chat.assunto( id ); this.j = j;
+		const id = j.pers.nome, D = ELENCO[ id ], E = this.e, R = document.documentElement.style; tintaDeLuta( id, D.tinta ).forEach( ( c, i ) => R.setProperty( '--t' + ( i + 1 ), c ) ); E.foto.src = `${RAIZ}assets/tela/retrato/${id}.webp`; E.nome.textContent = D.nome; E.nivel.textContent = 'Nv. ' + nivel; this.chat.assunto( id ); this.j = j;
 		E.poderes.innerHTML = ''; this.slots = D.poderes.map( ( p, i ) => { const b = aoAlcance( el( 'button', 'poder', E.poderes ), 'p' + ( i + 1 ) ), curto = p[ 0 ].replace( /^Sugestão: /, '' ); b.type = 'button'; b.style.setProperty( '--fs', Math.min( 12, 118 / Math.max( ...curto.split( /[ -]/ ).map( x => x.length ) ) ).toFixed( 1 ) ); b.dataset.acao = 'p' + ( i + 1 ); b.innerHTML = `<kbd></kbd><span></span><i class="falta"></i><b></b>`; b.children[ 1 ].textContent = p[ 0 ]; b.tabIndex = - 1; return { b, nome: b.children[ 1 ], todo: p[ 0 ], curto, tecla: b.children[ 0 ], falta: b.children[ 2 ], n: b.children[ 3 ], era: - 1, total: + p[ 1 ] || 8 }; } ); E.hype.querySelector( 'em' ).textContent = D.especial?.[ 0 ] ?? 'ESPECIAL'; this.modo( this.m.entrada.modo ); this.vida(); this.hype(); this.recargas();
 
 	}

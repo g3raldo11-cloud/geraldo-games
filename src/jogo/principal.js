@@ -21,7 +21,10 @@ import { Itens } from './itens.js';
 import { Missao, MISSOES } from './missao.js';
 import { Diretor } from './diretor.js';
 import { progresso } from './progresso.js';
-import { abrePausa, abreFim } from './paineis.js';
+import { tintaDeLuta } from './contas.js';
+import { abrePausa, abreFim, liga, navega } from './paineis.js';
+import { Bonus, statusDeLuta } from './figurinhas.js';
+import { aplica } from './opcoes.js';
 import { PoderesDoJogo } from './encaixe.js';
 import { CELULAR, CAPRICHO, NITIDEZ } from '../elenco/aparelho.js';
 import { Nitidez } from './nitidez.js';
@@ -37,7 +40,7 @@ addEventListener( 'hashchange', () => location.reload() );
 
 function abreCapa() {
 
-	const D = ELENCO[ id ]; D.tinta.forEach( ( c, i ) => document.documentElement.style.setProperty( '--t' + ( i + 1 ), c ) ); document.documentElement.dataset.modo = J.entrada.modo;
+	const D = ELENCO[ id ]; tintaDeLuta( id, D.tinta ).forEach( ( c, i ) => document.documentElement.style.setProperty( '--t' + ( i + 1 ), c ) ); document.documentElement.dataset.modo = J.entrada.modo;
 	capa.innerHTML = `<img alt="" src="${RAIZ}assets/tela/retrato/${id}.webp"><div class="capa-t"><h1></h1><p class="sub"></p><dl></dl><div class="barra"><i></i></div><button class="entrar" type="button" hidden>ENTRAR AO VIVO</button></div>`; capa.querySelector( 'h1' ).textContent = D.nome; capa.querySelector( '.sub' ).textContent = D.classe ?? D.tipo;
 	for ( const [ t, d ] of [ [ 'Clique', 'golpe leve, 1 batida' ], [ 'Botão direito', 'golpe pesado, 2 batidas' ], [ 'Shift', 'esquiva' ], [ 'F', 'defesa' ], [ '1 a 5', 'poderes' ], [ 'R', 'especial com o HYPE cheio' ] ] ) { const a = document.createElement( 'dt' ), b = document.createElement( 'dd' ); a.textContent = t; b.textContent = d; capa.querySelector( 'dl' ).append( a, b ); }
 	capa.querySelector( '.entrar' ).addEventListener( 'click', aoEntrar ); vigia( () => pausa( true ) );
@@ -52,8 +55,8 @@ async function comeca() {
 	J.leve = CELULAR && ! Q.has( 'cheio' ) || Q.has( 'leve' ); const capricho = J.capricho = Q.has( 'leve' ) ? Math.min( .5, CAPRICHO ) : CAPRICHO; const musica = J.musica = new Musica(), sons = new Som( musica ), hora = Q.get( 'hora' ) ?? 'sol';
 	const Cidade_ = await pegaCidade(), [ cidade, pers ] = await Promise.all( [ Cidade_.cria( r, { hora, qualidade: capricho, aviso: avisa( 'cidade', .35 ) } ), traz( id, { leve: J.leve, aviso: avisa( 'pers', .35 ) } ) ] ); J.cidade = cidade;
 	const fx = new Fx( cidade.cena, cidade.luz ?? 4 ), imagem = J.imagem = new Imagem( r, cidade.cena, cam, { capricho } ); J.nitidez = new Nitidez( x => imagem.nitidez( x / NITIDEZ ), { max: NITIDEZ } ); imagem.hora( hora, cidade.exposicao, cidade.ar ); const camera3 = new CameraAcao( cam, cidade );
-	const M = J.mundo = new Mundo( { renderer: r, cidade, camera: cam, camera3, musica, sons, fx, imagem, entrada: J.entrada } ); cidade.cena.add( pers.grupo ); pers.ambiente( cidade.ambiente ); M.inimigos = await ( await pegaInimigos() ).cria( M, avisa( 'haters', .2 ) ); M.itens = new Itens( M ); const eu = J.eu = new Jogador( M, pers, { status: progresso.status( id ), arma: progresso.de( id ).arma } ); M.jogador = eu; M.lutadores.push( eu ); const n0 = Q.has( 'livre' ) ? 0 : daVez(); M.vai( M.casa( MISSOES[ n0 ]?.lugar ) ); await Promise.all( [ cidade.carregaPerto?.( eu.pos ) ] );
-	M.qualidade = capricho; M.teto = capricho >= 1 ? 20 : capricho >= .5 ? 7 : 5; M.poderes = new PoderesDoJogo( await pegaPoderes(), M, { personagem: x => traz( x, { leve: J.leve } ), troca } ); const hud = J.hud = new Hud( $( '#hud' ), $( '#toque' ), M ); M.hud = hud; hud.veste( eu, progresso.nivel ); await M.poderes.prepara( id, pers ); J.entrada.trocou = m => hud.modo( m ); J.entrada.toque( $( '#toque' ), $( '#toque .manche' ) );
+	const M = J.mundo = new Mundo( { renderer: r, cidade, camera: cam, camera3, musica, sons, fx, imagem, entrada: J.entrada } ); cidade.cena.add( pers.grupo ); pers.ambiente( cidade.ambiente ); M.inimigos = await ( await pegaInimigos() ).cria( M, avisa( 'haters', .2 ) ); M.itens = new Itens( M ); const eu = J.eu = new Jogador( M, pers, { status: statusDeLuta( id ), arma: progresso.de( id ).arma } ); M.dono = id; M.jogador = eu; M.lutadores.push( eu ); const n0 = Q.has( 'livre' ) ? 0 : daVez(); M.vai( M.casa( MISSOES[ n0 ]?.lugar ) ); await Promise.all( [ cidade.carregaPerto?.( eu.pos ) ] );
+	M.qualidade = capricho; M.teto = capricho >= 1 ? 20 : capricho >= .5 ? 7 : 5; M.poderes = new PoderesDoJogo( await pegaPoderes(), M, { personagem: x => traz( x, { leve: J.leve } ), troca } ); const hud = J.hud = new Hud( $( '#hud' ), $( '#toque' ), M ); M.hud = hud; hud.veste( eu, progresso.nivel ); await M.poderes.prepara( id, pers ); new Bonus( M ); aplica( J ); liga( J ); J.entrada.trocou = m => hud.modo( m ); J.entrada.toque( $( '#toque' ), $( '#toque .manche' ) );
 	M.aoPerder = () => { hud.grande( 'CAIU A CONEXÃO', 'Voltando em 2 segundos', 2, 'ruim' ); musica.abafa( 3, 500 ); const t = M.t; const volta = () => { if ( M.t - t < 2 ) { M.emBatidas( .25, volta ); return; } const casa = M.roteiro?.casa; eu.volta( casa?.pos ?? M.ponto( 2.5 ), casa?.rumo ); if ( casa ) M.vai( casa ); M.roteiro?.voltou?.(); }; M.emBatidas( 1, volta ); };
 	M.turma = new Turma( M ); M.acao = a => { if ( a.startsWith( 'parceiro' ) ) M.turma.chama( + a.slice( - 1 ) - 1 ); }; avisa( 'fim', .1 )( 1 ); quadro( 1 / 60 ); if ( ! TESTE ) r.setAnimationLoop( laco ); const bt = capa.querySelector( '.entrar' ); capa.querySelector( '.barra' ).hidden = true; bt.hidden = false;
 	const entra = () => { if ( J.dentro ) return; J.dentro = true; J.entrada.ouve = null; J.entrada.ligada = true; J.entrada.fila.length = 0; musica.liga().then( () => sons.aquece() ); capa.classList.add( 'saindo' ); setTimeout( () => { capa.hidden = true; }, 460 ); $( '#hud' ).hidden = false; hud.modo( J.entrada.modo ); M.diretor = new Diretor( M ); if ( ! Q.has( 'so' ) ) chegaTurma(); if ( Q.has( 'livre' ) ) livre(); else missao( daVez() ); if ( J.entrada.modo === 'toque' ) document.documentElement.requestFullscreen?.( { navigationUI: 'hide' } )?.then?.( () => screen.orientation?.lock?.( 'landscape' ).catch( () => {} ) )?.catch?.( () => {} ); };
@@ -63,11 +66,13 @@ async function comeca() {
 
 // ───────────── parceiros: baixam com o jogo andando e entram quando ficam prontos
 
+let chamando = 0;
 async function chegaTurma() {
 
-	const M = J.mundo, quem = ( progresso.d.dupla?.length === 2 ? progresso.d.dupla : DUPLAS[ id ] ).filter( x => x !== id && ELENCO[ x ] ); for ( const [ i, x ] of quem.entries() ) try {
+	const M = J.mundo, vez = ++ chamando, quem = ( progresso.d.dupla?.length === 2 ? progresso.d.dupla : DUPLAS[ id ] ).filter( x => x !== id && ELENCO[ x ] ).slice( 0, 2 ); for ( const i of [ 0, 1 ] ) { const p = M.turma.L[ i ]; if ( p && p.pers.nome !== quem[ i ] ) M.turma.sai( i ); }
+	for ( const [ i, x ] of quem.entries() ) if ( ! M.turma.L[ i ] ) try {
 
-		const p = await traz( x, { leve: true } ); p.ambiente( M.cidade.ambiente ); p.grupo.position.y = - 50; M.cena.add( p.grupo ); if ( ! TESTE ) await J.r.compileAsync( p.grupo, J.cam, M.cena ); await M.poderes.prepara( x, p ); M.turma.entra( p, i );
+		const p = await traz( x, { leve: true } ); if ( vez !== chamando ) { p.descarta?.(); return; } p.ambiente( M.cidade.ambiente ); p.grupo.position.y = - 50; M.cena.add( p.grupo ); if ( ! TESTE ) await J.r.compileAsync( p.grupo, J.cam, M.cena ); await M.poderes.prepara( x, p ); if ( vez !== chamando ) { p.grupo.removeFromParent(); p.descarta?.(); return; } M.turma.entra( p, i );
 
 	} catch ( e ) { console.warn( 'parceiro não veio:', x, e ); }
 
@@ -94,7 +99,7 @@ function solta() { J.fim = null; J.entrada.ouve = null; J.entrada.ligada = true;
 let painel = null;
 function pausa( sim ) {
 
-	if ( ! J.dentro || J.fim || sim === !! painel ) return; const M = J.mundo; if ( sim ) { M.pausado = true; J.musica.dorme(); document.exitPointerLock?.(); J.entrada.ligada = false; J.entrada.ouve = ac => { if ( ac === 'pausa' ) pausa( false ); return true; }; painel = abrePausa( J, id, () => pausa( false ) ); }
+	if ( ! J.dentro || J.fim || sim === !! painel ) return; const M = J.mundo; if ( sim ) { M.pausado = true; J.musica.dorme(); document.exitPointerLock?.(); J.entrada.ligada = false; J.entrada.ouve = ac => { if ( ac === 'pausa' ) pausa( false ); else navega( ac ); return true; }; painel = abrePausa( J, id, () => pausa( false ) ); }
 	else { painel.remove(); painel = null; J.musica.acorda(); M.pausado = false; J.entrada.ligada = true; J.entrada.ouve = null; J.entrada.soltaTudo(); }
 
 }
@@ -106,7 +111,7 @@ function laco( ms ) { const dt = Math.min( .05, ( ms - antes ) / 1000 || 1 / 60 
 
 function quadro( dt, desenha = true ) {
 
-	const M = J.mundo, E = J.entrada, j = J.eu, c = M.camera3; if ( ! M.pausado ) {
+	const M = J.mundo, E = J.entrada, j = J.eu, c = M.camera3; if ( M.pausado ) E.atualiza( dt ); else {
 
 		E.atualiza( dt ); const m = E.move, n = Math.hypot( m.x, m.y ), d = j.dir; const s = Math.sin( c.giro ), k = Math.cos( c.giro ); d.n = J.dentro ? Math.min( 1, n ) : 0; if ( n > .01 ) { d.x = ( s * m.y - k * m.x ) / n; d.z = ( k * m.y + s * m.x ) / n; }
 		if ( J.dentro ) for ( const a of E.fila ) { if ( a.a === 'pausa' ) { E.fila.length = 0; pausa( true ); break; } if ( a.a[ 0 ] === '-' ) j.solta( a.a.slice( 1 ) ); else if ( a.a !== 'mic' && ! a.a.startsWith( 'parceiro' ) ) j.aperta( a.a, J.musica.batida( a.ms ) - j.calibra / 1000 / M.spb ); else M.acao?.( a.a ); } E.fila.length = 0; if ( M.pausado ) return;
@@ -116,5 +121,5 @@ function quadro( dt, desenha = true ) {
 	if ( desenha ) J.imagem.desenha();
 
 }
-Object.assign( J, { quadro, pausa, parede, ritmo, missao, livre, progresso } );
+Object.assign( J, { trocaDupla: chegaTurma, quadro, pausa, parede, ritmo, missao, livre, progresso } );
 comeca().catch( e => { console.error( e ); capa.innerHTML = '<p class="abrindo"></p>'; capa.firstChild.textContent = 'O jogo não abriu: ' + ( e.message ?? e ) + '. Recarregue a página.'; } );

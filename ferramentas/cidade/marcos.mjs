@@ -6,7 +6,7 @@ import { COR, m, liso, solido, janela, moldura, telhado, grades } from './casas.
 const BR = [ .82, .82, .82 ], AZ = vezes( lin( '#54748c' ), .8 ), CAL = vezes( COR.branco, 1.06 );
 export default function marcos( ctx ) {
 
-	const { mapa, medias, A, h, perto, longe, S, circulos } = ctx, duas = ( x, z, f ) => { f( perto( x, z ), 0 ); f( longe( x, z ), 1 ); }; ctx.lugares ||= {};
+	const { mapa, medias, A, h, perto, longe, S, circulos } = ctx, duas = ( x, z, f ) => { f( perto( x, z ), 0 ); f( longe( x, z ), 1 ); f( ctx.vulto( x, z ), 1 ); }; ctx.lugares ||= {};
 	igreja(); monumento(); for ( const k of mapa.marcos ) civico( k );
 
 	function igreja() { // fachada para o sul, com rampa; anexo do lado da praça

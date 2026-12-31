@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { RAIZ } from '../elenco/comum.js';
 import { CAMADAS } from './camadas.js';
 import { abre } from './decodifica.js';
+import { encolheImagem } from '../elenco/aparelho.js';
 
 const PASTA = `${RAIZ}assets/cidade/`;
 
@@ -33,13 +34,17 @@ function ruido( L = 256 ) {
 
 }
 
+/** tamanho das texturas conforme o capricho: computador, celular e celular simples */
+const GRAU = q => q >= .6 ? { cor: 1024, rel: 1024, arte: 2048, folha: 2048, af: 8, pasta: '', tex: 'tex/' } : q >= .4 ? { cor: 512, rel: 256, arte: 1024, folha: 1024, af: 4, pasta: 'p/', tex: '' } : { cor: 256, rel: 256, arte: 512, folha: 512, af: 2, pasta: 'p/', tex: '' };
+
 export async function carregaTexturas( qualidade, passo ) {
 
-	const lado = qualidade >= .7 ? 1024 : 512, ladoA = qualidade >= .7 ? 2048 : 1024, n = CAMADAS.length, af = qualidade >= .7 ? 8 : 4, cor = pilha( lado, n, true, af ), rel = pilha( lado, n, false, af ), art = pilha( ladoA, 4, true, af );
-	art.wrapS = art.wrapT = THREE.ClampToEdgeWrapping; const E = equipe( Math.min( 6, Math.max( 2, ( navigator.hardwareConcurrency || 4 ) - 2 ) ) ), poe = ( t, i, o ) => E.abre( { ...o, url: new URL( PASTA + o.url, location.href ).href } ).then( d => { t.image.data.set( d, i * d.length ); passo(); } );
-	const fl = new THREE.TextureLoader().loadAsync( PASTA + 'folhas.webp' ).then( t => { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; passo(); return t; } );
-	await Promise.all( [ ...[ 0, 1, 2, 3 ].map( i => poe( art, i, { url: `arte${i}.webp`, lado: ladoA } ) ), ...CAMADAS.flatMap( ( c, i ) => [ poe( cor, i, { url: `tex/${c.id}_c.webp`, lado } ), poe( rel, i, { url: `tex/${c.id}_r.webp`, lado, relevo: true } ) ] ) ] );
-	E.fim(); for ( const t of [ cor, rel, art ] ) t.needsUpdate = true; return { cor, rel, art, ruido: ruido(), folha: await fl };
+	const G = GRAU( qualidade ), P = PASTA + G.pasta, n = CAMADAS.length, cor = pilha( G.cor, n, true, G.af ), rel = pilha( G.rel, n, false, G.af ), art = pilha( G.arte, 4, true, G.af ), solta = async u => { const t = await new THREE.TextureLoader().loadAsync( u ); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = Math.min( 4, G.af ); return t; };
+	art.wrapS = art.wrapT = THREE.ClampToEdgeWrapping; const E = equipe( Math.min( 6, Math.max( 2, ( navigator.hardwareConcurrency || 4 ) - 2 ) ) ), poe = ( t, i, o ) => E.abre( { ...o, url: new URL( P + o.url, location.href ).href } ).then( d => { t.image.data.set( d, i * d.length ); passo(); } );
+	const fl = solta( P + 'folhas.webp' ).then( async t => { t.image = await encolheImagem( t.image, G.folha ); t.needsUpdate = true; passo(); return t; } ), ch = solta( PASTA + 'chao.webp' );
+	await Promise.all( [ ...[ 0, 1, 2, 3 ].map( i => poe( art, i, { url: `arte${i}.webp`, lado: G.arte } ) ), ...CAMADAS.flatMap( ( c, i ) => [ poe( cor, i, { url: `${G.tex}${c.id}_c.webp`, lado: G.cor } ), poe( rel, i, { url: `${G.tex}${c.id}_r.webp`, lado: G.rel, relevo: true } ) ] ) ] );
+	E.fim(); for ( const t of [ cor, rel, art ] ) { t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; }; } // já está na placa de vídeo: devolve a memória do aparelho
+	return { cor, rel, art, ruido: ruido(), folha: await fl, chao: await ch, leve: qualidade < .6 };
 
 }
 export const PASSOS = 5 + CAMADAS.length * 2;

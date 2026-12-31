@@ -14,7 +14,9 @@
 	#barraHoras { position: fixed; top: max( 14px, env( safe-area-inset-top ) ); left: 50%; transform: translateX( -50% ); display: flex; gap: 6px; z-index: 3; }
 	button { font: inherit; color: #fff4e0; background: #1c1510cc; border: 2px solid #fff4e033; border-radius: 10px; padding: 9px 16px; cursor: pointer; } button[aria-pressed=true] { background: #ffb020; color: #24160a; border-color: #ffb020; } button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 	#onde { position: fixed; left: max( 16px, env( safe-area-inset-left ) ); bottom: max( 14px, env( safe-area-inset-bottom ) ); text-shadow: 0 1px 6px #000; z-index: 3; } #onde small { display: block; font-weight: 500; opacity: .85; }
-	#controle { position: fixed; left: 26px; bottom: 74px; width: 124px; height: 124px; border-radius: 50%; border: 2px solid #fff4e055; background: #0003; touch-action: none; display: none; z-index: 3; } #controle i { position: absolute; left: 37px; top: 37px; width: 50px; height: 50px; border-radius: 50%; background: #ffb020; } @media ( pointer: coarse ) { #controle { display: block; } .teclas { display: none !important; } }
+	#controle { position: fixed; left: 26px; bottom: 74px; width: 124px; height: 124px; border-radius: 50%; border: 2px solid #fff4e055; background: #0003; touch-action: none; display: none; z-index: 3; } #controle i { position: absolute; left: 37px; top: 37px; width: 50px; height: 50px; border-radius: 50%; background: #ffb020; } 
+	/* no dedo: alvo de 64 px ou mais, longe da borda e do entalhe, legível em 740 x 360 */
+	.dedo #controle { display: block; left: calc( env( safe-area-inset-left ) + 28px ); bottom: calc( env( safe-area-inset-bottom ) + 24px ); width: 144px; height: 144px; } .dedo #controle i { left: 40px; top: 40px; width: 64px; height: 64px; } .dedo .teclas { display: none; } .dedo button { min-width: 84px; min-height: 64px; font-size: 18px; } .dedo #barraHoras { left: auto; right: calc( env( safe-area-inset-right ) + 16px ); transform: none; gap: 8px; } .dedo #onde { left: 50%; transform: translateX( -50% ); font-size: 18px; }
 </style>
 </head>
 <body>

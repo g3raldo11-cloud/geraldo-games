@@ -2,6 +2,7 @@
 // de perto, quem aparece na versão leve e o que já foi quebrado; os cacos caem com peso e somem depois.
 import * as THREE from 'three/webgpu';
 import { ritmo } from '../elenco/ritmo.js';
+import { PERTO } from './sombra.js';
 
 const ARVORE = new Set( [ 'oiti', 'ipe', 'rosa', 'palmeira' ] ), CARRO = new Set( [ 'hatch', 'seda', 'caminhonete', 'paredao', 'perua' ] ), PLANTA = new Set( [ 'moita', 'hibisco', 'capim' ] ), MIUDO = new Set( [ 'papelao', 'cone', 'cavalete', 'lixeira', 'tambor', 'caixote', 'banco', 'cadeira', 'mesa', 'xripa', 'xlasca', 'xchapa', 'xbola' ] );
 const BAILA = { oiti: 1, ipe: 1, rosa: 1, palmeira: 1, hatch: 2, seda: 2, caminhonete: 2, paredao: 2, perua: 2, cone: 3, caixote: 3, papelao: 3, lixeira: 3, tambor: 3, cadeira: 3, mesa: 3, som: 4, barraca: 5, moita: 6, hibisco: 6, capim: 6, cavalete: 7 };
@@ -14,16 +15,16 @@ const COR = new THREE.Color(), Q = new THREE.Quaternion(), Y = new THREE.Vector3
 /** cópias de um modelo: uma chamada de desenho para todas */
 class Copias {
 
-	constructor( geos, mats, n, movel ) {
+	constructor( geos, mats, n, sombra = true ) {
 
 		const at = k => { const a = new THREE.InstancedBufferAttribute( new Float32Array( n * k ), k ); a.setUsage( THREE.DynamicDrawUsage ); return a; }; this.pos = at( 4 ); this.giro = at( 4 ); this.cor = at( 4 ); this.n = 0; this.max = n;
-		this.malhas = geos.map( ( { g, q }, i ) => { const o = new THREE.InstancedBufferGeometry(); for ( const [ k, a ] of Object.entries( g.attributes ) ) o.setAttribute( k, a ); o.setIndex( g.index ); o.setAttribute( 'iPos', this.pos ); o.setAttribute( 'iGiro', this.giro ); o.setAttribute( 'iCor', this.cor ); o.instanceCount = 0; const m = new THREE.Mesh( o, mats[ i ] ), e = 65535 / q.un; m.position.fromArray( q.o ); m.scale.setScalar( e ); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; m.name = q.c; if ( ! PLANTA.has( q.c.split( '.' )[ 0 ] ) && ! MIUDO.has( q.c ) ) m.layers.enable( 3 ); return m; } ); void movel;
+		this.malhas = geos.map( ( { g, q }, i ) => { const o = new THREE.InstancedBufferGeometry(); for ( const [ k, a ] of Object.entries( g.attributes ) ) o.setAttribute( k, a ); o.setIndex( g.index ); o.setAttribute( 'iPos', this.pos ); o.setAttribute( 'iGiro', this.giro ); o.setAttribute( 'iCor', this.cor ); o.instanceCount = 0; const m = new THREE.Mesh( o, mats[ i ] ), e = 65535 / q.un; m.position.fromArray( q.o ); m.scale.setScalar( e ); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; m.name = q.c; const id = q.c.split( '.' )[ 0 ]; if ( ! PLANTA.has( id ) && ! MIUDO.has( id ) ) m.layers.enable( 3 ); if ( sombra ) m.layers.enable( PERTO ); return m; } );
 
 	}
 
 	zera() { this.n = 0; }
 	poe( o ) { const i = this.n ++ * 4, p = this.pos.array, g = this.giro.array, c = this.cor.array; p[ i ] = o.x; p[ i + 1 ] = o.y; p[ i + 2 ] = o.z; p[ i + 3 ] = o.e; g[ i ] = o.qx; g[ i + 1 ] = o.qy; g[ i + 2 ] = o.qz; g[ i + 3 ] = o.qw; c[ i ] = o.r; c[ i + 1 ] = o.g; c[ i + 2 ] = o.b; c[ i + 3 ] = o.f; }
-	pronto() { for ( const m of this.malhas ) { m.geometry.instanceCount = this.n; m.visible = this.n > 0; } if ( this.n ) this.pos.needsUpdate = this.giro.needsUpdate = this.cor.needsUpdate = true; }
+	pronto() { for ( const m of this.malhas ) { m.geometry.instanceCount = this.n; m.visible = this.n > 0; } if ( this.n ) for ( const a of [ this.pos, this.giro, this.cor ] ) { a.clearUpdateRanges(); a.addUpdateRange( 0, this.n * 4 ); a.needsUpdate = true; } }
 
 }
 
@@ -33,8 +34,12 @@ export class Soltos {
 
 		this.cid = cid; this.chao = cid.chaoC; this.tipos = new Map(); this.onde = new THREE.Vector3( 1e9, 0, 0 ); this.quebrados = []; this.vivos = []; this.fx = this.fz = 0; this.ouvintes = new Set(); const M = cid.mat, cores = dados.cores.map( c => new THREE.Color( c ) ), lista = new Map(), q = cid.q;
 		dados.soltos.forEach( ( [ id, x, y, z, rumo, esc, cor, circ ], i ) => { const o = { id, x, y, z, e: esc, qx: 0, qy: Math.sin( rumo / 2 ), qz: 0, qw: Math.cos( rumo / 2 ), r: cores[ cor ].r, g: cores[ cor ].g, b: cores[ cor ].b, f: ( ( i * 5 ) % 32 ) / 32 + ( BAILA[ id ] || 0 ), cor, circ, rumo }; if ( ! lista.has( id ) ) lista.set( id, [] ); lista.get( id ).push( o ); } );
-		const copias = ( ids, n ) => { const g = ids.filter( i => geo[ i ] ); return g.length ? new Copias( g.map( i => geo[ i ] ), g.map( i => /\.f1?$/.test( i ) ? M.folha : M.solto ), n ) : null; };
-		for ( const [ id, l ] of lista ) { const a = ARVORE.has( id ), c = CARRO.has( id ), p = PLANTA.has( id ), t = { id, l, n0: copias( [ id, id + '.f' ], l.length ), n1: a || c || id === 'barraca' || id === 'som' ? copias( [ id + '.1', id + '.f1' ], l.length ) : p ? copias( [ id + '.f1' ], l.length ) : null, d0: ( a ? 46 : c ? 34 : p ? 20 : id === 'barraca' ? 40 : id === 'som' ? 30 : 70 ) * ( .55 + .45 * q ), d1: ( a ? 900 : c ? 190 : p ? 62 : id === 'barraca' ? 220 : 120 ) * ( a ? Math.max( .4, q ) : .4 + .6 * q ) }; for ( const k of [ t.n0, t.n1 ] ) if ( k ) { for ( const m of k.malhas ) { if ( p ) m.castShadow = q > .8 && k === t.n0; cid.cena.add( m ); } } this.tipos.set( id, t ); }
+		const copias = ( ids, n, sombra ) => { const g = ids.filter( i => geo[ i ] ); return g.length ? new Copias( g.map( i => geo[ i ] ), g.map( i => /\.f\d?$/.test( i ) ? M.folha : M.solto ), n, sombra ) : null; }, leve = q < .6, k = q >= .4 ? 1 : .68, m = .55 + .45 * q;
+		// de perto para longe: [ modelos, até quantos metros, entra na sombra de perto ]. No celular não existe o primeiro nível do computador
+		const escada = id => ARVORE.has( id ) ? leve ? [ [ [ id + '.f1' ], 24 * k, 1 ], [ [ id + '.f2' ], 420 * k, 1 ] ] : [ [ [ id, id + '.f' ], 46 * m, 1 ], [ [ id + '.f1' ], 200 * m, 1 ], [ [ id + '.f2' ], 900, 0 ] ]
+			: CARRO.has( id ) ? leve ? [ [ [ id + '.1' ], 85 * k, 1 ] ] : [ [ [ id ], 34 * m, 1 ], [ [ id + '.1' ], 190, 1 ] ] : PLANTA.has( id ) ? leve ? [ [ [ id + '.f1' ], 24 * k, 0 ] ] : [ [ [ id + '.f' ], 20 * m, 1 ], [ [ id + '.f1' ], 62, 0 ] ]
+				: geo[ id + '.1' ] ? leve ? [ [ [ id + '.1' ], ( MIUDO.has( id ) ? 34 : 90 ) * k, 1 ] ] : [ [ [ id ], ( MIUDO.has( id ) ? 24 : 40 ) * m, 1 ], [ [ id + '.1' ], MIUDO.has( id ) ? 85 : 220, 1 ] ] : [ [ [ id ], leve ? 34 * k : 70, 1 ] ];
+		this.todos = leve ? 20 : 30; this.sol = leve ? 84 : 140; for ( const [ id, l ] of lista ) { const t = { id, l, volta: ARVORE.has( id ) || CARRO.has( id ) ? this.sol : this.todos, niveis: escada( id ).map( ( [ ids, d, s ] ) => ( { d: d * d, c: copias( ids, l.length, s ) } ) ).filter( n => n.c ) }; for ( const n of t.niveis ) for ( const m of n.c.malhas ) cid.cena.add( m ); this.tipos.set( id, t ); }
 		// vitrines: vidro inteiro que estilhaça
 		this.vidros = dados.vidros.map( ( [ x, y, z, rumo, w, h ], i ) => ( { id: 'vidro', x, y, z, rumo, w, h, f: i } ) ); this.vidraca = this.fazVidros( M.vidro ); cid.cena.add( this.vidraca );
 		this.cacos = new Map(); for ( const k of [ 'xripa', 'xlasca', 'xchapa', 'xbola' ] ) { const c = new Copias( [ geo[ k ] ], [ M.solto ], 140 ); for ( const m of c.malhas ) cid.cena.add( m ); this.cacos.set( k, c ); }
@@ -44,8 +49,12 @@ export class Soltos {
 	fazVidros( mat ) { const g = new THREE.PlaneGeometry( 1, 1 ), m = new THREE.InstancedMesh( g, mat, this.vidros.length ); m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; m.renderOrder = 3; m.name = 'vitrines'; this.poeVidros( m ); return m; }
 	poeVidros( m = this.vidraca ) { const M4 = new THREE.Matrix4(), s = new THREE.Vector3(); let n = 0; for ( const v of this.vidros ) if ( ! v.morto ) m.setMatrixAt( n ++, M4.compose( W.set( v.x, v.y, v.z ), Q.setFromAxisAngle( Y, v.rumo ), s.set( v.w, v.h, 1 ) ) ); m.count = n; m.instanceMatrix.needsUpdate = true; }
 
-	/** refaz as listas de perto e de longe quando a câmera anda */
-	arruma( olho, fx = 0, fz = 0 ) { for ( const t of this.tipos.values() ) { t.n0?.zera(); t.n1?.zera(); const a = t.d0 * t.d0, b = t.d1 * t.d1; for ( const o of t.l ) { if ( o.morto ) continue; const d = ( o.x - olho.x ) ** 2 + ( o.z - olho.z ) ** 2; if ( d < a ) t.n0.poe( o ); else if ( d < b && t.n1 && ( d < 19600 || ( o.x - olho.x ) * fx + ( o.z - olho.z ) * fz > Math.sqrt( d ) * .40 ) ) t.n1.poe( o ); } t.n0?.pronto(); t.n1?.pronto(); } }
+	/** refaz as listas quando a câmera anda ou vira: perto entra tudo (a sombra precisa), longe só o que está na frente */
+	arruma( olho, fx = 0, fz = 0 ) {
+
+		for ( const t of this.tipos.values() ) { const N = t.niveis, n = N.length, v2 = t.volta * t.volta, fim = N[ n - 1 ].d; for ( const k of N ) k.c.zera(); for ( const o of t.l ) { if ( o.morto ) continue; const dx = o.x - olho.x, dz = o.z - olho.z, d = dx * dx + dz * dz; if ( d >= fim || d > v2 && dx * fx + dz * fz < Math.sqrt( d ) * .40 ) continue; for ( let i = 0; i < n; i ++ ) if ( d < N[ i ].d ) { N[ i ].c.poe( o ); break; } } for ( const k of N ) k.c.pronto(); }
+
+	}
 
 	quebra( pos, raio, forca = 1 ) {
 

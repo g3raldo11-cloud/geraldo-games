@@ -1,11 +1,12 @@
 # Ajustes do HATE RUSH deste site
 
 A pasta `hate-rush/` é o jogo já montado. O código dele fica no branch `claude/ecstatic-gauss-rop9nj`, que não tem estes ajustes.
-Antes de trocar o jogo por uma versão mais nova, aplique os quatro programas e o remendo na cópia do código, nesta ordem, monte, e passe o último na pasta montada:
+Antes de trocar o jogo por uma versão mais nova, aplique os quatro programas e os dois remendos na cópia do código, nesta ordem, monte, e passe o último na pasta montada:
 
 ```bash
 for x in sem_amigos monta_antes hater_preso carrega_rapido; do python3 $x.py <pasta do código> || break; done
 patch -p1 -d <pasta do código> < troca_na_hora.patch
+patch -p1 -d <pasta do código> < evoluir.patch
 bash aplica.sh <pasta do jogo montado> <pasta do código>
 ```
 
@@ -14,6 +15,7 @@ bash aplica.sh <pasta do jogo montado> <pasta do código>
 - `hater_preso.py`: o hater não nasce mais do outro lado de uma mureta; se ficar preso, reaparece perto.
 - `carrega_rapido.py`: faz o jogo abrir mais rápido (veja abaixo).
 - `troca_na_hora.patch`: deixa o elenco inteiro instalado no menu, e o clique só troca quem está na praça (veja abaixo). Também conserta a capa do OMNIMARK, que na luta ficava esticada até o céu.
+- `evoluir.patch`: deixa subir de nível mais fácil e refaz a tela Evoluir (veja abaixo). Vem depois do outro.
 - `aplica.sh`: põe nas duas páginas o `celular.js` (abre em celular simples ou com navegador antigo, e reabre mais leve se a página cair) e o `cedo.js` (baixa tudo de uma vez), e copia a luz pronta de `luz/`.
 
 Os quatro programas param com um aviso se o trecho que eles trocam mudou. O `patch` avisa quais pedaços não entraram.
@@ -35,3 +37,16 @@ Os quatro programas param com um aviso se o trecho que eles trocam mudou. O `pat
 - **Quem está na praça fica nítido logo depois de entrar.** As pinturas grandes vêm uma de cada vez e saem da memória quando ele sai (`nitido.js`). No ALTO e no ULTRA do computador, a malha cheia também.
 - **Aparelho fraco não carrega todos.** Com internet contada, 2 GB de memória ou menos, ou depois de uma queda da página, cada um só é buscado quando é chamado.
 - **O `motor.js` muda alguns trechos do three.js na montagem.** Se a versão do three mudar e um trecho não for achado, a montagem para com um aviso.
+
+## Como se sobe de nível
+
+Os números ficam juntos em `src/jogo/contas.js`, e quem paga é o `src/jogo/evolucao.js`.
+
+- **Todo hater banido dá experiência na hora**, na missão e na rua. Antes, só terminar a missão dava. Hater verificado vale 3, o de ouro 6 e chefe 12. A nota da luta multiplica de 1 a 2 vezes.
+- **Terminar a missão paga por cima.** Repetir nunca vale menos que meio nível.
+- **Cada nível dá 3 pontos** (eram 2), moedas, vida cheia e 25 de HYPE. De 5 em 5 níveis vem uma figurinha.
+- **As moedas que caem na rua ficam guardadas.** Antes sumiam ao sair.
+- **A curva de nível não mudou.** Quem já tinha progresso continua no mesmo nível, e recebe os pontos e prêmios que faltavam.
+- **Subir não deixa a luta mais difícil.** O hater da rua cresce com os pontos que o personagem já gastou.
+- **A tela Evoluir abre com a tecla E**, ou no botão amarelo do celular. "Distribuir para mim" gasta tudo de uma vez, e tirar um ponto é de graça. Com "Distribuir sozinho" ligado, cada nível novo já entra nos status.
+- **O tipo novo de hater é montado com a luta parada** (`prepara` no `diretor.js`). No meio da briga, ele dava um tranco na tela.

@@ -1,0 +1,620 @@
+diff --git a/src/inimigos/hater.js b/src/inimigos/hater.js
+index c854b3d..ea3cac6 100644
+--- a/src/inimigos/hater.js
++++ b/src/inimigos/hater.js
+@@ -127,7 +127,7 @@ export class Hater extends Lutador {
+ 	/** virou pixel: sem sangue, só blocos e o carimbo de banido */
+ 	apaga( T ) {
+ 
+-		const M = this.mundo, B = this.bon, z = this.rapidoFim, dur = z ? .3 : 1.05; B.fim = lim( ( T - ( z ? 0 : .28 ) ) / dur, 0, 1 ); B.falha = 1 + T * 5; if ( ! this.estourou && T > ( z ? .02 : .42 ) ) { this.estourou = true; this.osso( 'pelvis', w ); w.y = Math.max( .05, w.y - .5 ); M.fx.pixels( w, this.altura * .8, this.cor, z ? 16 : 44 ); if ( ! z ) { M.som( 'banido', { pos: this.pos } ); M.hud?.carimbo( w.setY( w.y + 1 ) ); } } if ( B.fim >= 1 ) this.sumiu = true;
++		const M = this.mundo, B = this.bon, z = this.rapidoFim, dur = z ? .3 : 1.05; B.fim = lim( ( T - ( z ? 0 : .28 ) ) / dur, 0, 1 ); B.falha = 1 + T * 5; if ( ! this.estourou && T > ( z ? .02 : .42 ) ) { this.estourou = true; this.osso( 'pelvis', w ); w.y = Math.max( .05, w.y - .5 ); M.fx.pixels( w, this.altura * .8, this.cor, z ? 16 : 44 ); if ( ! z ) { M.som( 'banido', { pos: this.pos } ); M.hud?.carimbo( w.setY( w.y + 1 ), this.xp ); } } if ( B.fim >= 1 ) this.sumiu = true;
+ 
+ 	}
+ 
+diff --git a/src/jogo/contas.js b/src/jogo/contas.js
+index efd5173..d5206fb 100644
+--- a/src/jogo/contas.js
++++ b/src/jogo/contas.js
+@@ -64,15 +64,22 @@ export const EFEITOS = {
+ 	voando: {}
+ };
+ 
+-// ───────────── evolução: do nível 1 ao 50, 2 pontos por nível
++// ───────────── evolução: do nível 1 ao 50, 3 pontos por nível
+ 
+-export const NIVEL_MAX = 50, PONTOS_POR_NIVEL = 2, MISSOES = 30;
+-/** Experiência de cada subida: cresce devagar, para as primeiras missões já darem nível */
++export const NIVEL_MAX = 50, PONTOS_POR_NIVEL = 3, MISSOES = 30, ESPACOS = 3; // espaços: quantas figurinhas valem ao mesmo tempo
++/** Experiência de cada subida: cresce devagar, para as primeiras lutas já darem nível */
+ export const xpDoNivel = n => 60 + 12 * n;
+ /** Quem joga as 30 missões uma vez chega ao 50: a missão m paga o que falta até o nível dela */
+ export const nivelDepois = m => 1 + ( NIVEL_MAX - 1 ) * m / MISSOES;
+ export function xpTotal( nivel ) { let s = 0; const n = Math.floor( nivel ); for ( let i = 1; i < n; i ++ ) s += xpDoNivel( i ); return s + ( nivel - n ) * xpDoNivel( n ); }
+ export const xpDaMissao = m => Math.ceil( xpTotal( nivelDepois( m ) ) - xpTotal( nivelDepois( m - 1 ) ) );
++/** Todo hater banido paga na hora, na missão ou na rua. Quanto melhor a nota da luta, mais ele vale: de 1 a 2 vezes */
++export const XP_DA_NOTA = [ 1, 1.15, 1.3, 1.6, 2 ];
++export const xpDoHater = ( nivel, { nota = 0, verificado = false, ouro = false, chefe = false } = {} ) => Math.round( ( 8 + 1.5 * nivel ) * XP_DA_NOTA[ nota ] * ( chefe ? 12 : ouro ? 6 : verificado ? 3 : 1 ) );
++/** Fim de missão, além do que os haters já deram. Repetir nunca vale menos que meio nível */
++export const xpDoFim = ( m, nivel, nota ) => Math.round( Math.max( xpDaMissao( m ), xpDoNivel( Math.min( nivel, NIVEL_MAX - 1 ) ) * .5 ) * XP_DA_NOTA[ nota ] );
++/** Moedas que cada nível novo dá */
++export const moedasDoNivel = n => 30 + 10 * n;
+ export function nivelDoXp( xp ) { let n = 1; while ( n < NIVEL_MAX && xp >= xpDoNivel( n ) ) { xp -= xpDoNivel( n ); n ++; } return { nivel: n, resto: n === NIVEL_MAX ? 0 : xp, falta: n === NIVEL_MAX ? 0 : xpDoNivel( n ) }; }
+ 
+ /** tinta de cada um na luta: a do BENNET no cartaz é quase preta e some na rua, então aqui ela acende */
+diff --git a/src/jogo/diretor.js b/src/jogo/diretor.js
+index f8011d1..7d56a8f 100644
+--- a/src/jogo/diretor.js
++++ b/src/jogo/diretor.js
+@@ -1,6 +1,7 @@
+-// Diretor de Hype: nunca passam 8 segundos sem algo acontecendo. Aos 3 o chat provoca, aos 5 aparece alguma coisa, aos 8 é emboscada.
++// Diretor de Hype: nunca passam 8 segundos sem algo acontecendo. Aos 3 o chat provoca, aos 5 aparece alguma coisa, aos 8 é emboscada. Na rua sem parar tudo isso vem na metade do tempo.
+ import * as THREE from 'three/webgpu';
+ import { progresso } from './progresso.js';
++import { tipoDoNivel } from '../inimigos/dados.js';
+ 
+ const R = Math.random, um = a => a[ R() * a.length | 0 ];
+ const PROVOCA = [ '-dormiu no meio da live?', '-tá parado por quê?', '+tem hater no mapa, corre lá', '-vou trocar de canal hein', '+mexe esse boneco', '-prometeu ação e tá passeando' ];
+@@ -11,12 +12,15 @@ export class Diretor {
+ 	constructor( mundo ) { this.m = mundo; this.sem = 0; this.passo3 = this.passo5 = false; this.antigos = []; this.lutas = 0; this.livre = false; this.maiorVazio = 0; this.ev = null; this.n = 0; }
+ 	/** ligado sozinho na rua (modo livre): ele manda em tudo. Durante a missão, só cobre os buracos */
+ 	soltaRua() { const M = this.m; this.livre = true; this.n = 0; M.turno.livre = true; M.turno.compasso = 3; M.turno.juntos = 1; M.hud.tarefa( 'Perdizes sem parar', 'recorde ' + ( progresso.d.recordes.rua ?? 0 ) ); this.sem = 4; }
+-	get nivel() { return Math.max( 1, Math.min( 9, Math.round( progresso.nivel * .5 ) ) ); }
++	/** o hater da rua cresce com os pontos que este personagem já gastou, e não com o nível: subir nunca deixa a luta mais difícil */
++	get nivel() { return Math.min( 9, 1 + ( progresso.gastos( this.m.dono ) / 10 | 0 ) ); }
++	/** com a luta parada, deixa pronto o tipo de hater que vem aí: montado no meio da briga, ele dava um tranco na tela. Com os pontos entrando sozinhos, a folga é maior */
++	prepara() { this.m.inimigos.chama( tipoDoNivel( this.nivel + ( progresso.d.opcoes.sozinho ? 9 : 7 ) ) ); }
+ 
+ 	atualiza( dt ) {
+ 
+ 		const M = this.m, J = M.jogador; if ( M.pausado || ! J.vivo || M.roteiro?.acabou ) return; const acao = M.briga.n > 0 && M.briga.perto < 7.5 || M.bat - J.ultimoAcerto < 3 || M.golpesVindo.length || M.camera3.cena || this.ev?.dura > M.bat; this.ev?.passo?.( dt ); if ( acao ) { this.sem = 0; this.passo3 = this.passo5 = false; if ( ! this.ev ) M.hud.meta = null; return; }
+-		this.sem += dt; this.maiorVazio = Math.max( this.maiorVazio, this.sem );
++		this.sem += this.livre ? dt * 1.9 : dt; this.maiorVazio = Math.max( this.maiorVazio, this.sem );
+ 		if ( this.sem > 3 && ! this.passo3 ) { this.passo3 = true; M.hud.chat.manda( um( PROVOCA ) ); const h = M.inimigos.vivos[ 0 ]; M.hud.meta = h ? h.pos : M.ponto( 11, new THREE.Vector3() ); M.som( 'tique', { volume: .8 } ); }
+ 		if ( this.sem > 5 && ! this.passo5 ) { this.passo5 = true; this.passa(); }
+ 		if ( this.sem > 7.6 ) { this.sem = 0; this.passo3 = this.passo5 = false; if ( this.livre ) { this.lutas ++; if ( this.lutas % 3 === 0 ) this.evento(); else this.emboscada(); } else for ( const h of M.inimigos.vivos ) if ( h.distancia( J ) > 9 ) { h.pos.copy( M.ponto( 6 ) ); M.fx.pixels( h.pos, 1.7, h.cor ?? [ 1, 1, 1 ], 24 ); } }
+@@ -24,7 +28,7 @@ export class Diretor {
+ 	}
+ 	/** 5 segundos: cai um item perto */
+ 	passa() { const M = this.m, J = M.jogador; if ( J.vida < J.vidaMax * .8 || R() < .4 ) M.itens.batata( M.ponto( 3.2 ), 9 ); else { const p = M.ponto( 4 ); p.y += 6; M.itens.moeda( p, 8 ); } M.hud.meta = null; }
+-	emboscada() { const M = this.m, n = 3 + ( R() * 4 | 0 ), N = this.nivel; M.hud.grande( 'EMBOSCADA', n + ' haters', 1.4 ); M.som( 'aviso', { tom: - 3 } ); M.turno.compasso = this.lutas > 4 ? 2 : 3; const de = M.roteiro; for ( let i = 0; i < n; i ++ ) M.emBatidas( .5 + i * .5, () => M.chega( () => { if ( M.roteiro === de && ! de?.acabou ) M.inimigos.nasce( Math.max( 1, N + ( R() * 3 | 0 ) - 1 ), M.ponto( 6 + i % 3 ) ); } ) ); this.ev = { dura: M.bat + n * .5 + 1.5 }; }
++	emboscada() { const M = this.m, n = 3 + ( R() * 4 | 0 ) + ( this.nivel / 2 | 0 ), N = this.nivel; M.hud.grande( 'EMBOSCADA', n + ' haters', 1.4 ); M.som( 'aviso', { tom: - 3 } ); M.turno.compasso = this.lutas > 4 ? 2 : 3; const de = M.roteiro; for ( let i = 0; i < n; i ++ ) M.emBatidas( .5 + i * .5, () => M.chega( () => { if ( M.roteiro === de && ! de?.acabou ) M.inimigos.nasce( Math.max( 1, N + ( R() * 3 | 0 ) - 1 ), M.ponto( 6 + i % 3 ) ); } ) ); this.ev = { dura: M.bat + n * .5 + 1.5 }; }
+ 
+ 	evento() {
+ 
+diff --git a/src/jogo/entrada.js b/src/jogo/entrada.js
+index fe06c97..1a6de5f 100644
+--- a/src/jogo/entrada.js
++++ b/src/jogo/entrada.js
+@@ -2,7 +2,7 @@
+ import { CELULAR, vibra } from '../elenco/aparelho.js';
+ import { TELA, ponto } from './tela.js';
+ 
+-const TECLAS = { KeyW: 'frente', ArrowUp: 'frente', KeyS: 'tras', ArrowDown: 'tras', KeyA: 'esq', ArrowLeft: 'esq', KeyD: 'dir', ArrowRight: 'dir', Space: 'pulo', ShiftLeft: 'esquiva', ShiftRight: 'esquiva', KeyF: 'defesa', KeyJ: 'leve', KeyK: 'pesado', KeyL: 'defesa', Digit1: 'p1', Digit2: 'p2', Digit3: 'p3', Digit4: 'p4', Digit5: 'p5', KeyR: 'especial', KeyQ: 'parceiro1', KeyE: 'parceiro2', KeyV: 'mic', KeyT: 'trava', Tab: 'trava', KeyP: 'pausa', Escape: 'pausa', KeyC: 'usa', Enter: 'pula' };
++const TECLAS = { KeyW: 'frente', ArrowUp: 'frente', KeyS: 'tras', ArrowDown: 'tras', KeyA: 'esq', ArrowLeft: 'esq', KeyD: 'dir', ArrowRight: 'dir', Space: 'pulo', ShiftLeft: 'esquiva', ShiftRight: 'esquiva', KeyF: 'defesa', KeyJ: 'leve', KeyK: 'pesado', KeyL: 'defesa', Digit1: 'p1', Digit2: 'p2', Digit3: 'p3', Digit4: 'p4', Digit5: 'p5', KeyR: 'especial', KeyQ: 'parceiro1', KeyE: 'evoluir', KeyV: 'mic', KeyT: 'trava', Tab: 'trava', KeyP: 'pausa', Escape: 'pausa', KeyC: 'usa', Enter: 'pula' };
+ const PAD = { 0: 'pulo', 1: 'esquiva', 2: 'leve', 3: 'pesado', 4: 'defesa', 7: 'mic', 8: 'trava', 9: 'pausa', 12: 'usa', 13: 'baixo', 14: 'parceiro1', 15: 'parceiro2' }, PADRB = { 0: 'p1', 1: 'p2', 2: 'p3', 3: 'p4', 4: 'p5' };
+ const lim = ( x, a, b ) => Math.min( b, Math.max( a, x ) );
+ 
+diff --git a/src/jogo/evolucao.js b/src/jogo/evolucao.js
+new file mode 100644
+index 0000000..9559b5c
+--- /dev/null
++++ b/src/jogo/evolucao.js
+@@ -0,0 +1,40 @@
++// Subir de nível: todo hater banido dá experiência na hora, na missão ou na rua.
++// O nível novo enche a vida, dá HYPE, 3 pontos, moedas e, de 5 em 5, uma figurinha.
++import { progresso } from './progresso.js';
++import { FIGURINHAS } from './figurinhas.js';
++import { xpDoHater, moedasDoNivel, PONTOS_POR_NIVEL, NIVEL_MAX } from './contas.js';
++
++const R = Math.random, NO_NIVEL = { 5: 'batatao', 10: 'cheguei', 15: 'raspao', 20: 'muralha', 25: 'cofrinho', 30: 'compasso', 35: 'pancadao', 40: 'couro', 45: 'ouro' };
++
++/** o que o nível n dá. Quem já tem a figurinha leva o preço dela em moedas */
++export function premioDo( n ) { const f = NO_NIVEL[ n ], tem = f && progresso.d.figurinhas[ f ]; return { nivel: n, moedas: moedasDoNivel( n ) + ( tem ? FIGURINHAS[ f ].preco ?? 300 : 0 ) + ( n === NIVEL_MAX ? 1000 : 0 ), figurinha: tem ? null : f ?? null }; }
++
++/** entrega os prêmios dos níveis alcançados e ainda não pagos: quem já jogava recebe os atrasados */
++export function recebe() {
++
++	const d = progresso.d, G = { moedas: 0, figurinhas: [] }; while ( d.premio < progresso.nivel ) { const p = premioDo( ++ d.premio ); G.moedas += p.moedas; if ( p.figurinha ) { progresso.figurinha( p.figurinha ); G.figurinhas.push( FIGURINHAS[ p.figurinha ].nome ); } }
++	if ( G.moedas ) { progresso.moedas( G.moedas ); progresso.guarda(); } return G;
++
++}
++
++/** os próximos prêmios para mostrar: o do nível que vem e as duas figurinhas mais perto */
++export function proximos() { const n = progresso.nivel, L = n < NIVEL_MAX ? [ premioDo( n + 1 ) ] : []; for ( const k of Object.keys( NO_NIVEL ).map( Number ) ) if ( k > n + 1 && L.length < 3 && premioDo( k ).figurinha ) L.push( premioDo( k ) ); return L; }
++
++export class Evolucao {
++
++	constructor( mundo ) { this.m = mundo; mundo.evolucao = this; }
++
++	/** hater banido: soma e devolve a experiência que ele deu */
++	banido( h ) { if ( progresso.nivel >= NIVEL_MAX ) return 0; const M = this.m, xp = xpDoHater( h.nivel ?? 1, { nota: M.nota, verificado: h.verificado, ouro: h.ouro, chefe: !! h.chefe } ), subiu = progresso.ganha( xp ); if ( subiu ) this.sobe( subiu ); else M.hud?.evolucao(); return xp; }
++
++	sobe( quantos ) {
++
++		const M = this.m, J = M.jogador, G = recebe(), n = progresso.nivel, s = progresso.d.opcoes.sozinho; M.moedas = ( M.moedas ?? 0 ) + G.moedas; if ( s ) progresso.distribui( M.dono ); M.bonus?.le(); // pontos e figurinha novos já valem neste golpe
++		if ( J.vivo ) { J.vida = J.vidaMax; M.hud?.vida(); M.hype( J, 25 ); }
++		const c = J.cor, p = J.pos; M.fx.onda( p, 5, c, 1.5 ); M.fx.estouro( p, c, 30 ); for ( let i = 0; i < 46; i ++ ) { const a = i * 2.4, r = .45 + R() * .5; M.fx.faisca( p.x + Math.cos( a ) * r, p.y + R() * .3, p.z + Math.sin( a ) * r, 0, 3.5 + R() * 4, 0, .6 + R() * .5, i % 3 ? c : [ 1.4, 1.35, 1.2 ], .05 + R() * .05, i % 2 ? 2 : 0, - .5, .5, i / 46 * .35 ); }
++		M.pulso( .6 ); M.som( 'sobe', { volume: 1, tom: 4 } ); M.som( 'perfeita', { volume: .9, bat: Math.ceil( M.bat + .15 ) } ); M.entrada.vibra( .7, 180 ); M.hud?.chat.manda( [ `+NÍVEL ${n}!!!`, '+SUBIU DE NÍVEL', '+tá ficando forte hein', '+evoluiu ao vivo' ][ n % 4 ] );
++		M.hud?.subiu( n, [ s ? 'mais forte' : `+${quantos * PONTOS_POR_NIVEL} pontos`, `+${G.moedas} moedas`, ...G.figurinhas.map( x => 'figurinha ' + x ) ].join( ' · ' ) );
++
++	}
++
++}
+diff --git a/src/jogo/figurinhas.js b/src/jogo/figurinhas.js
+index 202b98d..301b839 100644
+--- a/src/jogo/figurinhas.js
++++ b/src/jogo/figurinhas.js
+@@ -1,5 +1,6 @@
+ // Figurinhas e o que o dinheiro dos haters compra: 3 espaços para bônus, 5 melhorias de arma e 3 níveis em cada poder.
+ import { progresso } from './progresso.js';
++import { ESPACOS } from './contas.js';
+ 
+ export const FIGURINHAS = {
+ 	raspao: { nome: 'De Raspão', faz: 'Esquiva perfeita dá 10 de HYPE', preco: 160 },
+@@ -12,7 +13,8 @@ export const FIGURINHAS = {
+ 	couro: { nome: 'Couro Grosso', faz: 'Você leva 10% menos dano', preco: 240 },
+ 	ouro: { nome: 'Hater de Ouro', faz: 'Seus poderes causam 15% mais dano. Só o Hater de Ouro solta' }
+ };
+-export const ESPACOS = 3, PRECO_ARMA = [ 120, 260, 480, 800, 1300 ], PRECO_PODER = [ 90, 240 ], POR_NIVEL_DO_PODER = .25;
++export { ESPACOS };
++export const PRECO_ARMA = [ 120, 260, 480, 800, 1300 ], PRECO_PODER = [ 90, 240 ], POR_NIVEL_DO_PODER = .25;
+ 
+ /** status do personagem já com as figurinhas que mexem nele */
+ export function statusDeLuta( id ) { const s = progresso.status( id ); if ( progresso.usa( 'compasso' ) ) s[ 4 ] += 8; if ( progresso.usa( 'couro' ) ) s[ 2 ] += 5; return s; }
+diff --git a/src/jogo/hud.js b/src/jogo/hud.js
+index d040afc..96117cb 100644
+--- a/src/jogo/hud.js
++++ b/src/jogo/hud.js
+@@ -5,17 +5,19 @@ import { RAIZ } from '../elenco/comum.js';
+ import { TELA, caixa } from './tela.js';
+ import { ELENCO } from '../elenco/dados.js';
+ import { Chat } from '../elenco/chat.js';
+-import { NOTAS, JANELA, janelaPerfeita, tintaDeLuta } from './contas.js';
++import { NOTAS, JANELA, janelaPerfeita, tintaDeLuta, nivelDoXp } from './contas.js';
++import { progresso } from './progresso.js';
+ 
+ const v = new THREE.Vector3(), $ = ( p, s ) => p.querySelector( s ), el = ( tag, cls, pai ) => { const e = document.createElement( tag ); if ( cls ) e.className = cls; pai?.append( e ); return e; }, lim = ( x, a, b ) => Math.min( b, Math.max( a, x ) );
+ const TECLA = { teclado: [ '1', '2', '3', '4', '5', 'R' ], controle: [ 'RB+A', 'RB+B', 'RB+X', 'RB+Y', 'RB+LB', 'L3+R3' ], toque: [ '', '', '', '', '', '' ] };
++const TECLA_EVOLUIR = { teclado: 'E', controle: '→', toque: '' };
+ const TECLA_AMIGO = { teclado: [ 'Q', 'E' ], controle: [ '←', '→' ], toque: [ '', '' ] };
+ /** Botões do toque em volta do LEVE, onde o polegar direito descansa: [ ângulo (0 = esquerda, 90 = cima), distância, tamanho ], em pontos de uma tela de 360 de altura */
+ const ALCANCE = { leve: [ 0, 0, 88 ], pesado: [ - 6, 86, 66 ], esquiva: [ 45, 86, 66 ], defesa: [ 96, 86, 66 ], p1: [ - 8, 160, 64 ], p2: [ 17.5, 160, 64 ], p3: [ 43, 160, 64 ], p4: [ 68.5, 160, 64 ], p5: [ 94, 160, 64 ], pulo: [ 12, 234, 64 ], especial: [ 30, 234, 74 ], parceiro1: [ 52, 234, 64 ], parceiro2: [ 76, 234, 64 ] };
+ const aoAlcance = ( b, nome ) => { const [ a, r, d ] = ALCANCE[ nome ], t = a * Math.PI / 180; b.style.setProperty( '--x', ( - r * Math.cos( t ) ).toFixed( 1 ) ); b.style.setProperty( '--y', ( - r * Math.sin( t ) ).toFixed( 1 ) ); b.style.setProperty( '--d', d ); return b; };
+ const NOME_EFEITO = { raiva: 'COM RAIVA', mogado: 'MOGADO', lento: 'LENTO', travado: 'TRAVADO', medo: 'COM MEDO', queimando: 'QUEIMANDO', intoxicado: 'INTOXICADO', cancelado: 'CANCELADO', invencivel: 'INVENCÍVEL' };
+ const HTML = `
+-<section class="eu"><img class="foto" alt=""><div class="eu-dados"><p class="eu-nome"><b></b><i class="nivel"></i></p><div class="vida" role="img"><i class="perdeu"></i><i class="cheio"></i><b></b></div><p class="efeitos"></p></div></section>
++<section class="eu"><img class="foto" alt=""><div class="eu-dados"><p class="eu-nome"><b></b><i class="nivel"></i></p><div class="vida" role="img"><i class="perdeu"></i><i class="cheio"></i><b></b></div><div class="xis" role="img"><i></i></div><p class="efeitos"></p></div></section>
+ <section class="live"><b>AO VIVO</b><span class="gente">0</span></section>
+ <section class="chefao" hidden><p><b></b><i></i></p><div class="vida"><i class="perdeu"></i><i class="cheio"></i></div></section>
+ <p class="cofre" hidden><b>0</b> moedas</p>
+@@ -33,23 +35,36 @@ export class Hud {
+ 
+ 	constructor( raiz, toque, mundo ) {
+ 
+-		this.raiz = raiz; this.m = mundo; raiz.innerHTML = HTML; const q = s => $( raiz, s ); this.e = { eu: q( '.eu' ), foto: q( '.foto' ), nome: q( '.eu-nome b' ), nivel: q( '.nivel' ), vida: q( '.eu .vida' ), vidaC: q( '.eu .cheio' ), vidaP: q( '.eu .perdeu' ), vidaN: q( '.eu .vida b' ), efeitos: q( '.efeitos' ), gente: q( '.gente' ), chefao: q( '.chefao' ), serie: q( '.serie' ), nota: q( '.nota' ), calor: q( '.calor i' ), golpes: q( '.golpes' ), golpesN: q( '.golpes b' ), poderes: q( '.poderes' ), regua: q( '.regua' ), julgou: q( '.julgou' ), hype: q( '.hype' ), hypeN: q( '.hype span' ), hypeC: q( '.hype i' ), tarefa: q( '.tarefa' ), mapa: q( '.mapa' ), hora: q( '.hora' ), etiquetas: q( '.etiquetas' ), numeros: q( '.numeros' ), carimbos: q( '.carimbos' ), grande: q( '.grande' ), legenda: q( '.legenda' ), amigos: q( '.amigos' ), cofre: q( '.cofre' ) };
++		this.raiz = raiz; this.m = mundo; raiz.innerHTML = HTML; const q = s => $( raiz, s ); this.e = { eu: q( '.eu' ), foto: q( '.foto' ), nome: q( '.eu-nome b' ), nivel: q( '.nivel' ), vida: q( '.eu .vida' ), vidaC: q( '.eu .cheio' ), vidaP: q( '.eu .perdeu' ), vidaN: q( '.eu .vida b' ), xis: q( '.xis' ), efeitos: q( '.efeitos' ), gente: q( '.gente' ), chefao: q( '.chefao' ), serie: q( '.serie' ), nota: q( '.nota' ), calor: q( '.calor i' ), golpes: q( '.golpes' ), golpesN: q( '.golpes b' ), poderes: q( '.poderes' ), regua: q( '.regua' ), julgou: q( '.julgou' ), hype: q( '.hype' ), hypeN: q( '.hype span' ), hypeC: q( '.hype i' ), tarefa: q( '.tarefa' ), mapa: q( '.mapa' ), hora: q( '.hora' ), etiquetas: q( '.etiquetas' ), numeros: q( '.numeros' ), carimbos: q( '.carimbos' ), grande: q( '.grande' ), legenda: q( '.legenda' ), amigos: q( '.amigos' ), cofre: q( '.cofre' ) };
+ 		this.tics = [ ...raiz.querySelectorAll( '.tic' ) ]; this.chat = new Chat( q( '.chat' ) ); this.gente = 1180; this.genteAlvo = 1180; this.ctx = this.e.mapa.getContext( '2d' ); this.quadro = 0; this.vistos = '';
+ 		this.etq = Array.from( { length: 8 }, () => { const d = el( 'div', 'etq', this.e.etiquetas ); d.innerHTML = '<p class="nick"></p><p class="tipoN"></p><div class="vida"><i class="perdeu"></i><i class="cheio"></i></div>'; d.hidden = true; return { d, nick: d.children[ 0 ], tipo: d.children[ 1 ], barra: d.children[ 2 ].children[ 1 ], perdeu: d.children[ 2 ].children[ 0 ], h: null }; } );
+-		this.nums = Array.from( { length: 16 }, () => el( 'b', 'num', this.e.numeros ) ); this.numI = 0; this.carim = Array.from( { length: 6 }, () => { const b = el( 'b', 'carimbo', this.e.carimbos ); b.textContent = 'BANIDO'; return b; } ); this.carI = 0; this.marcas = Array.from( { length: 5 }, () => el( 'i', 'marca', this.e.regua ) ); this.marI = 0;
++		this.nums = Array.from( { length: 16 }, () => el( 'b', 'num', this.e.numeros ) ); this.numI = 0; this.carim = Array.from( { length: 6 }, () => { const b = el( 'b', 'carimbo', this.e.carimbos ); b.textContent = 'BANIDO'; el( 'small', '', b ); return b; } ); this.carI = 0; this.marcas = Array.from( { length: 5 }, () => el( 'i', 'marca', this.e.regua ) ); this.marI = 0;
+ 		this.toque = toque; toque.innerHTML = '<div class="manche"><i></i></div><button data-acao="pausa" class="bt pausa" type="button" tabindex="-1" aria-label="Pausa"><i></i><i></i></button><div class="acoes"></div>'; this.acoes = $( toque, '.acoes' ); aoAlcance( this.e.hype, 'especial' );
+ 		for ( const x of [ 'leve', 'pesado', 'esquiva', 'defesa', 'pulo' ] ) { const b = aoAlcance( el( 'button', 'bt ' + x, this.acoes ), x ); b.type = 'button'; b.tabIndex = - 1; b.dataset.acao = x; b.textContent = x.toUpperCase(); }
++		const g = this.gasta = el( 'button', 'gasta', raiz ); g.type = 'button'; g.tabIndex = - 1; g.dataset.acao = 'evoluir'; g.hidden = true; g.innerHTML = '<kbd></kbd><span>Evoluir</span><i></i>';
+ 
+ 	}
+ 
+ 	/** monta o que depende do personagem */
+-	veste( j, nivel = 1 ) {
++	veste( j ) {
+ 
+-		const id = j.pers.nome, D = ELENCO[ id ], E = this.e, R = document.documentElement.style; tintaDeLuta( id, D.tinta ).forEach( ( c, i ) => R.setProperty( '--t' + ( i + 1 ), c ) ); E.foto.src = `${RAIZ}assets/tela/retrato/${id}.webp`; E.nome.textContent = D.nome; E.nivel.textContent = 'Nv. ' + nivel; this.chat.assunto( id ); this.j = j;
+-		E.poderes.innerHTML = ''; this.slots = D.poderes.map( ( p, i ) => { const b = aoAlcance( el( 'button', 'poder', E.poderes ), 'p' + ( i + 1 ) ), curto = p[ 0 ].replace( /^Sugestão: /, '' ); b.type = 'button'; b.style.setProperty( '--fs', Math.min( 12, 118 / Math.max( ...curto.split( /[ -]/ ).map( x => x.length ) ) ).toFixed( 1 ) ); b.dataset.acao = 'p' + ( i + 1 ); b.innerHTML = `<kbd></kbd><span></span><i class="falta"></i><b></b>`; b.children[ 1 ].textContent = p[ 0 ]; b.tabIndex = - 1; return { b, nome: b.children[ 1 ], todo: p[ 0 ], curto, tecla: b.children[ 0 ], falta: b.children[ 2 ], n: b.children[ 3 ], era: - 1, total: + p[ 1 ] || 8 }; } ); E.hype.querySelector( 'em' ).textContent = D.especial?.[ 0 ] ?? 'ESPECIAL'; this.modo( this.m.entrada.modo ); this.vida(); this.hype(); this.recargas();
++		const id = j.pers.nome, D = ELENCO[ id ], E = this.e, R = document.documentElement.style; tintaDeLuta( id, D.tinta ).forEach( ( c, i ) => R.setProperty( '--t' + ( i + 1 ), c ) ); E.foto.src = `${RAIZ}assets/tela/retrato/${id}.webp`; E.nome.textContent = D.nome; this.chat.assunto( id ); this.j = j;
++		E.poderes.innerHTML = ''; this.slots = D.poderes.map( ( p, i ) => { const b = aoAlcance( el( 'button', 'poder', E.poderes ), 'p' + ( i + 1 ) ), curto = p[ 0 ].replace( /^Sugestão: /, '' ); b.type = 'button'; b.style.setProperty( '--fs', Math.min( 12, 118 / Math.max( ...curto.split( /[ -]/ ).map( x => x.length ) ) ).toFixed( 1 ) ); b.dataset.acao = 'p' + ( i + 1 ); b.innerHTML = `<kbd></kbd><span></span><i class="falta"></i><b></b>`; b.children[ 1 ].textContent = p[ 0 ]; b.tabIndex = - 1; return { b, nome: b.children[ 1 ], todo: p[ 0 ], curto, tecla: b.children[ 0 ], falta: b.children[ 2 ], n: b.children[ 3 ], era: - 1, total: + p[ 1 ] || 8 }; } ); E.hype.querySelector( 'em' ).textContent = D.especial?.[ 0 ] ?? 'ESPECIAL'; this.modo( this.m.entrada.modo ); this.vida(); this.hype(); this.recargas(); this.evolucao();
+ 
+ 	}
+-	modo( m ) { this.modoAtual = m; this.wEra = null; document.documentElement.dataset.modo = m; this.toque.hidden = m !== 'toque'; const T = TECLA[ m ]; this.slots?.forEach( ( s, i ) => { s.tecla.textContent = T[ i ]; s.nome.textContent = m === 'toque' ? s.curto : s.todo; } ); this.e.hype.querySelector( 'em' ).dataset.tecla = T[ 5 ]; if ( m === 'toque' ) { this.acoes.append( this.e.poderes, this.e.hype, this.e.amigos ); this.e.hype.dataset.acao = 'especial'; } else { this.raiz.append( this.e.poderes, this.e.hype, this.e.amigos ); this.am?.forEach( ( a, i ) => { if ( a ) a.k.textContent = TECLA_AMIGO[ m ]?.[ i ] ?? ''; } ); delete this.e.hype.dataset.acao; } }
++	modo( m ) { this.modoAtual = m; this.wEra = null; document.documentElement.dataset.modo = m; this.toque.hidden = m !== 'toque'; const T = TECLA[ m ]; this.slots?.forEach( ( s, i ) => { s.tecla.textContent = T[ i ]; s.nome.textContent = m === 'toque' ? s.curto : s.todo; } ); this.e.hype.querySelector( 'em' ).dataset.tecla = T[ 5 ]; this.gasta.firstChild.textContent = TECLA_EVOLUIR[ m ]; ( m === 'toque' ? this.toque : this.raiz ).append( this.gasta ); if ( m === 'toque' ) { this.acoes.append( this.e.poderes, this.e.hype, this.e.amigos ); this.e.hype.dataset.acao = 'especial'; } else { this.raiz.append( this.e.poderes, this.e.hype, this.e.amigos ); this.am?.forEach( ( a, i ) => { if ( a ) a.k.textContent = TECLA_AMIGO[ m ]?.[ i ] ?? ''; } ); delete this.e.hype.dataset.acao; } }
++
++	// ───────────── nível
++
++	/** nível, barra de experiência e o aviso de pontos para gastar (na aula ele espera) */
++	evolucao() {
++
++		const E = this.e, { nivel, resto, falta } = nivelDoXp( progresso.d.xp ), q = this.m.roteiro?.poderes ? 0 : progresso.sobra( this.m.dono ), g = this.gasta; E.nivel.textContent = 'Nível ' + nivel; E.xis.firstChild.style.scale = ( falta ? resto / falta : 1 ).toFixed( 3 ) + ' 1'; E.xis.setAttribute( 'aria-label', falta ? `Experiência: ${resto} de ${falta}` : 'Nível máximo' );
++		g.hidden = ! q; if ( q ) { g.lastChild.textContent = q; g.setAttribute( 'aria-label', `Evoluir: ${q} ${q === 1 ? 'ponto' : 'pontos'} para gastar` ); }
++
++	}
++	/** nível novo: a barra recomeça e o recado sai grande. Se já tem outro na tela, espera a vez dele acabar */
++	subiu( n, ganho ) { const E = this.e, b = E.xis.firstChild, g = this.gasta; b.style.transition = 'none'; b.style.scale = '0 1'; void b.offsetWidth; b.style.transition = ''; this.evolucao(); this.moedas( progresso.d.moedas ); for ( const x of [ E.eu, g ] ) { x.classList.remove( 'subiu' ); void x.offsetWidth; x.classList.add( 'subiu' ); } const M = this.m, diz = espera => { const falta = ( this.grandeAte ?? 0 ) - M.t; if ( falta <= 0 ) this.grande( 'NÍVEL ' + n, ganho, 2, 'tinta' ); else if ( espera ) M.emBatidas( falta / M.spb + .1, () => diz( false ) ); else this.legenda( `${ganho}.`, 'Nível ' + n ); }; diz( true ); }
+ 
+ 	// ───────────── vida, efeitos, hype
+ 
+@@ -85,14 +100,14 @@ export class Hud {
+ 
+ 	tela( p, s ) { v.copy( p ).project( this.m.camera ); s.x = ( v.x * .5 + .5 ) * this.w; s.y = ( .5 - v.y * .5 ) * this.h; s.z = v.z; return s; }
+ 	numero( em, d, tipo ) { const n = this.nums[ this.numI = ( this.numI + 1 ) % 16 ], s = this._s ??= {}; em.osso( 'head', v ); v.x += ( Math.random() - .5 ) * .6; v.y += .25 + Math.random() * .25; this.tela( v.clone(), s ); if ( s.z > 1 ) return; n.textContent = d; n.className = 'num ' + tipo; n.style.left = lim( s.x, 40, this.w - 40 ) + 'px'; n.style.top = lim( s.y, 50, this.h - 60 ) + 'px'; n.getAnimations().forEach( a => a.cancel() ); const dx = ( Math.random() - .5 ) * 60; n.animate( [ { opacity: 1, transform: 'translate(-50%,-50%) scale(1.7)' }, { opacity: 1, transform: `translate(calc(-50% + ${dx * .4}px),-90%) scale(1)`, offset: .2 }, { opacity: 1, transform: `translate(calc(-50% + ${dx * .8}px),-150%) scale(1)`, offset: .65 }, { opacity: 0, transform: `translate(calc(-50% + ${dx}px),-190%) scale(.9)` } ], { duration: 760, fill: 'forwards', easing: 'cubic-bezier(.2,.8,.4,1)' } ); }
+-	carimbo( p ) { const b = this.carim[ this.carI = ( this.carI + 1 ) % 6 ], s = this._s ??= {}; this.tela( p, s ); if ( s.z > 1 ) return; b.style.left = lim( s.x, 90, this.w - 90 ) + 'px'; b.style.top = lim( s.y, 60, this.h - 70 ) + 'px'; const r = - 14 + Math.random() * 10; b.getAnimations().forEach( a => a.cancel() ); b.animate( [ { opacity: 0, transform: `translate(-50%,-50%) rotate(${r - 8}deg) scale(2.4)` }, { opacity: 1, transform: `translate(-50%,-50%) rotate(${r}deg) scale(.94)`, offset: .10 }, { opacity: 1, transform: `translate(-50%,-50%) rotate(${r}deg) scale(1)`, offset: .16 }, { opacity: 1, transform: `translate(-50%,-50%) rotate(${r}deg) scale(1)`, offset: .75 }, { opacity: 0, transform: `translate(-50%,-50%) rotate(${r}deg) scale(1)` } ], { duration: 1000, fill: 'forwards' } ); this.m.som( 'carimbo', { volume: .7 } ); }
++	carimbo( p, xp = 0 ) { const b = this.carim[ this.carI = ( this.carI + 1 ) % 6 ], s = this._s ??= {}; b.lastChild.textContent = xp ? `+${xp} XP` : ''; this.tela( p, s ); if ( s.z > 1 ) return; b.style.left = lim( s.x, 90, this.w - 90 ) + 'px'; b.style.top = lim( s.y, 60, this.h - 70 ) + 'px'; const r = - 14 + Math.random() * 10; b.getAnimations().forEach( a => a.cancel() ); b.animate( [ { opacity: 0, transform: `translate(-50%,-50%) rotate(${r - 8}deg) scale(2.4)` }, { opacity: 1, transform: `translate(-50%,-50%) rotate(${r}deg) scale(.94)`, offset: .10 }, { opacity: 1, transform: `translate(-50%,-50%) rotate(${r}deg) scale(1)`, offset: .16 }, { opacity: 1, transform: `translate(-50%,-50%) rotate(${r}deg) scale(1)`, offset: .75 }, { opacity: 0, transform: `translate(-50%,-50%) rotate(${r}deg) scale(1)` } ], { duration: 1000, fill: 'forwards' } ); this.m.som( 'carimbo', { volume: .7 } ); }
+ 	soltou( h ) { for ( const e of this.etq ) if ( e.h === h ) { e.h = null; e.d.hidden = true; } }
+ 
+ 	/** ali já tem texto ou botão? */
+ 	tapado( x, y, w, h ) {
+ 
+-		const U = this.u; if ( this.modoAtual !== 'toque' ) return x < 640 * U && y < 210 * U || x > this.w - 330 * U && y < 390 * U; const k = U / .5625; if ( x - w / 2 < 236 * k && y < 172 * k || Math.abs( x - this.w / 2 ) < 122 * k + w / 2 && y < 46 * k ) return true;
+-		const C = this.discos ??= [ ...this.toque.querySelectorAll( '[data-acao]' ) ].map( b => { const r = caixa( b.getBoundingClientRect() ); return [ r.left + r.width / 2, r.top + r.height / 2, r.width / 2 ]; } ); for ( const [ a, b, r ] of C ) { const dx = Math.max( 0, Math.abs( a - x ) - w / 2 ), dy = Math.max( 0, y - b, b - y - h ); if ( dx * dx + dy * dy < r * r ) return true; } return false;
++		const U = this.u; if ( this.modoAtual !== 'toque' ) return x < 640 * U && y < 250 * U || x > this.w - 330 * U && y < 390 * U; const k = U / .5625; if ( x - w / 2 < 236 * k && y < 172 * k || Math.abs( x - this.w / 2 ) < 122 * k + w / 2 && y < 46 * k ) return true;
++		const C = this.discos ??= [ ...this.toque.querySelectorAll( '[data-acao]:not(.gasta)' ) ].map( b => { const r = caixa( b.getBoundingClientRect() ); return [ r.left + r.width / 2, r.top + r.height / 2, r.width / 2 ]; } ); for ( const [ a, b, r ] of C ) { const dx = Math.max( 0, Math.abs( a - x ) - w / 2 ), dy = Math.max( 0, y - b, b - y - h ); if ( dx * dx + dy * dy < r * r ) return true; } return false;
+ 
+ 	}
+ 	etiquetas() {
+@@ -121,7 +136,7 @@ export class Hud {
+ 	}
+ 	amigosBate() { const t = this.turma; if ( ! t ) return; this.am.forEach( ( a, i ) => { const p = t.L[ i ], r = ! p ? 0 : p.vivo ? t.recarga( i ) : - 1; if ( r === a.era ) return; if ( r === 0 && a.era > 0 ) this.m.som( 'tique', { volume: .6, tom: 4 } ); a.era = r; a.d.classList.toggle( 'pronto', r === 0 ); a.d.classList.toggle( 'caido', r < 0 ); a.n.textContent = r < 0 ? 'CAIU' : r || ''; const q = r < 0 ? 1 : lim( r / 16, 0, 1 ); a.falta.style.scale = `1 ${q}`; a.d.style.setProperty( '--f', q.toFixed( 3 ) ); } ); }
+ 	amigoNao( i ) { const a = this.am?.[ i ]; if ( a ) { a.d.classList.remove( 'nao' ); void a.d.offsetWidth; a.d.classList.add( 'nao' ); } }
+-	moedas( n ) { const c = this.e.cofre; c.hidden = false; c.firstChild.textContent = n; c.getAnimations().forEach( a => a.cancel() ); c.animate( [ { scale: 1.2 }, { scale: 1 } ], 140 ); }
++	moedas( n ) { const c = this.e.cofre; c.hidden = false; c.firstChild.textContent = n.toLocaleString( 'pt-BR' ); c.getAnimations().forEach( a => a.cancel() ); c.animate( [ { scale: 1.2 }, { scale: 1 } ], 140 ); }
+ 	tarefa( t, conta = '' ) { const e = this.e.tarefa; e.children[ 0 ].textContent = t; e.children[ 1 ].textContent = conta; }
+ 	chefe( h ) { const c = this.e.chefao; this.boss = h; c.hidden = ! h; if ( h ) { $( c, 'b' ).textContent = h.nome; $( c, 'p i' ).textContent = 'Nv. ' + h.nivel; this.bossK = - 1; } }
+ 
+diff --git a/src/jogo/itens.js b/src/jogo/itens.js
+index c3d7ffb..86f747d 100644
+--- a/src/jogo/itens.js
++++ b/src/jogo/itens.js
+@@ -2,6 +2,7 @@
+ import * as THREE from 'three/webgpu';
+ import { mix, vec3, positionLocal, mx_noise_float, mx_fractal_noise_float } from 'three/tsl';
+ import { CAMADA } from '../elenco/comum.js';
++import { progresso } from './progresso.js';
+ 
+ const v = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3( 1, 1, 1 );
+ 
+@@ -35,7 +36,7 @@ export class Itens {
+ 		for ( const [ m, n ] of [ [ this.batatas, nb ], [ this.moedas, nm ] ] ) { m.count = n; m.visible = n > 0; if ( n ) m.instanceMatrix.needsUpdate = true; }
+ 
+ 	}
+-	pega( o ) { const W = this.m, J = W.jogador; if ( o.tipo === 'batata' ) { W.cura( J, J.vidaMax * .10 ); W.som( 'sobe', { volume: .5 } ); W.ligado( 'batata' ); } else { this.tom = W.t < this.ate ? Math.min( 7, this.tom + 1 ) : 0; this.ate = W.t + .6; W.som( 'moeda', { tom: this.tom, volume: .7 } ); W.moedas = ( W.moedas ?? 0 ) + 1; W.hud?.moedas( W.moedas ); } }
++	pega( o ) { const W = this.m, J = W.jogador; if ( o.tipo === 'batata' ) { W.cura( J, J.vidaMax * .10 ); W.som( 'sobe', { volume: .5 } ); W.ligado( 'batata' ); } else { this.tom = W.t < this.ate ? Math.min( 7, this.tom + 1 ) : 0; this.ate = W.t + .6; W.som( 'moeda', { tom: this.tom, volume: .7 } ); W.moedas = ( W.moedas ?? 0 ) + 1; const total = progresso.moedas( 1 ); progresso.guarda(); W.hud?.moedas( total ); } }
+ 	limpa() { this.L.length = 0; }
+ 
+ }
+diff --git a/src/jogo/jogo.css b/src/jogo/jogo.css
+index 2d8c774..19d8e3a 100644
+--- a/src/jogo/jogo.css
++++ b/src/jogo/jogo.css
+@@ -20,12 +20,15 @@ i { font-style: normal; } ul { list-style: none; padding: 0; } [hidden] { displa
+ .vida .perdeu { background: #fff; transition: scale .35s 1s ease-in; }
+ 
+ /* eu */
+-.eu { left: max(var(--m), var(--il)); top: calc(26 * var(--u)); display: flex; align-items: flex-end; gap: calc(14 * var(--u)); }
++.eu { left: max(var(--m), var(--il)); top: calc(26 * var(--u)); display: flex; align-items: flex-start; gap: calc(14 * var(--u)); }
+ .foto { width: calc(118 * var(--u)); height: calc(118 * var(--u)); object-fit: cover; object-position: 50% 12%; background: linear-gradient(160deg, var(--t1), var(--t3)); border: calc(5 * var(--u)) solid #000; box-shadow: 0 0 0 calc(3 * var(--u)) rgb(255 255 255 / calc(var(--g, 0) * .8)); }
+ .eu-dados { width: calc(400 * var(--u)); }
+-.eu-nome { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: calc(5 * var(--u)); } .eu-nome b { font-weight: 900; font-size: calc(38 * var(--u)); font-stretch: 96%; line-height: .95; } .nivel { font-size: calc(24 * var(--u)); }
++.eu-nome { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: calc(5 * var(--u)); } .eu-nome b { font-weight: 900; font-size: calc(38 * var(--u)); font-stretch: 96%; line-height: .95; } .nivel { font-weight: 800; font-size: calc(26 * var(--u)); white-space: nowrap; font-variant-numeric: tabular-nums; }
+ .eu .vida { height: calc(36 * var(--u)); } .eu .vida b { position: absolute; right: calc(10 * var(--u)); top: 50%; translate: 0 -50%; font-size: calc(24 * var(--u)); font-weight: 900; line-height: 1; }
+ .eu.mal .cheio { background: var(--verm); } .eu.bateu .foto { animation: bateu .3s; } @keyframes bateu { 0% { translate: calc(-10 * var(--u)) 0; filter: brightness(2.4) saturate(0); } 40% { translate: calc(8 * var(--u)) 0; } 100% { translate: 0 0; } }
++.xis { height: calc(14 * var(--u)); margin-top: calc(4 * var(--u)); padding: calc(3 * var(--u)); background: rgb(0 0 0 / .72); } .xis i { display: block; height: 100%; background: var(--papel); transform-origin: 0 50%; transition: scale .25s cubic-bezier(.2, .9, .3, 1); }
++.eu.subiu .nivel { animation: subiu 1.5s; } .eu.subiu .xis { animation: acende 1.5s; } .gasta.subiu { animation: chama .47s 5 cubic-bezier(.1, .7, .3, 1); } @keyframes subiu { 0%, 70% { background: var(--t1); color: #000; text-shadow: none; box-shadow: 0 0 0 calc(6 * var(--u)) var(--t1); } 8% { scale: 1.5; } 24% { scale: 1; } } @keyframes acende { 0%, 60% { box-shadow: 0 0 0 calc(3 * var(--u)) var(--t1); } } @keyframes chama { 0% { scale: 1.14; } 60%, 100% { scale: 1; } }
++.gasta { position: absolute; left: calc(max(var(--m), var(--il)) + 134 * var(--u)); top: calc(192 * var(--u)); display: flex; align-items: center; gap: calc(10 * var(--u)); padding: calc(8 * var(--u)) calc(12 * var(--u)); background: var(--t1); color: #000; font-weight: 900; font-size: calc(28 * var(--u)); line-height: 1; text-shadow: none; transform-origin: 0 50%; } .gasta kbd { font: inherit; padding: calc(4 * var(--u)) calc(9 * var(--u)); background: #000; color: var(--t1); } .gasta i { padding: calc(4 * var(--u)) calc(9 * var(--u)); background: var(--verm); color: #fff; font-variant-numeric: tabular-nums; }
+ .efeitos { min-height: calc(28 * var(--u)); margin-top: calc(5 * var(--u)); color: #ff9d8c; font-weight: 800; }
+ 
+ /* live */
+@@ -37,7 +40,7 @@ i { font-style: normal; } ul { list-style: none; padding: 0; } [hidden] { displa
+ .mapa { width: calc(200 * var(--u)); height: calc(200 * var(--u)); border: calc(5 * var(--u)) solid #000; clip-path: polygon(0 0, 100% 0, 100% 92%, 92% 100%, 0 100%); } .hora:empty { display: none; }
+ .tarefa b { display: block; font-weight: 900; font-size: calc(27 * var(--u)); line-height: 1.05; text-wrap: balance; } .tarefa span { font-size: calc(30 * var(--u)); font-weight: 900; color: var(--t1); font-variant-numeric: tabular-nums; }
+ 
+-.cofre { left: calc(max(var(--m), var(--il)) + 134 * var(--u)); top: calc(138 * var(--u)); color: #ffd24a; } .cofre b { font-size: calc(30 * var(--u)); font-weight: 900; font-variant-numeric: tabular-nums; }
++.cofre { left: calc(max(var(--m), var(--il)) + 134 * var(--u)); top: calc(154 * var(--u)); color: #ffd24a; } .cofre b { font-size: calc(30 * var(--u)); font-weight: 900; font-variant-numeric: tabular-nums; }
+ 
+ /* combo e nota */
+ .serie { right: max(var(--m), var(--ir)); top: calc(430 * var(--u)); text-align: right; } .nota { font-weight: 900; font-size: calc(84 * var(--u)); font-stretch: 100%; line-height: .86; letter-spacing: -.02em; transform-origin: 100% 50%; color: var(--papel); scale: calc(1 + var(--g, 0) * .035); }
+@@ -69,7 +72,7 @@ i { font-style: normal; } ul { list-style: none; padding: 0; } [hidden] { displa
+ /* no mundo */
+ .etq { position: absolute; left: 0; top: 0; width: calc(250 * var(--u)); text-align: center; will-change: transform; line-height: 1; } .etq .nick { font-weight: 900; font-size: calc(26 * var(--u)); color: var(--c); white-space: nowrap; } .etq .tipoN { font-size: calc(24 * var(--u)); font-stretch: 68%; white-space: nowrap; margin: calc(2 * var(--u)) 0 calc(5 * var(--u)); } .etq .vida { height: calc(15 * var(--u)); margin: 0 calc(30 * var(--u)); } .etq .vida i { inset: calc(3 * var(--u)); } .etq .cheio { background: var(--c); } .etq.selo .nick::after { content: " ✔"; color: #58b7ff; } .etq.curta { width: calc(96 * var(--u)); } .etq.curta p { display: none; } .etq.curta .vida { margin: 0; height: calc(12 * var(--u)); }
+ .num { position: absolute; opacity: 0; font-weight: 900; font-size: calc(42 * var(--u)); font-stretch: 100%; line-height: 1; -webkit-text-stroke: calc(7 * var(--u)) #000; paint-order: stroke fill; text-shadow: none; white-space: nowrap; will-change: transform, opacity; } .num.perfeito { color: var(--t1); font-size: calc(58 * var(--u)); } .num.bom { color: #fff; } .num.fora { color: #b9b9c4; font-size: calc(34 * var(--u)); } .num.forte { color: #ff9a3c; font-size: calc(74 * var(--u)); } .num.cura { color: #6dff7c; } .num.efeito { color: #ff8b6b; font-size: calc(32 * var(--u)); } .num.texto { font-size: calc(32 * var(--u)); color: #a9ecff; }
+-.carimbo { position: absolute; opacity: 0; color: var(--verm); border: calc(7 * var(--u)) solid var(--verm); padding: calc(2 * var(--u)) calc(14 * var(--u)); font-weight: 900; font-size: calc(54 * var(--u)); font-stretch: 100%; line-height: 1; text-shadow: none; background: rgb(244 236 216 / .92); -webkit-mask: url(/assets/tela/tinta.webp) 0 0 / 180% auto; mask: url(/assets/tela/tinta.webp) 0 0 / 180% auto; }
++.carimbo { position: absolute; opacity: 0; color: var(--verm); border: calc(7 * var(--u)) solid var(--verm); padding: calc(2 * var(--u)) calc(14 * var(--u)); font-weight: 900; font-size: calc(54 * var(--u)); font-stretch: 100%; line-height: 1; text-shadow: none; background: rgb(244 236 216 / .92); -webkit-mask: url(/assets/tela/tinta.webp) 0 0 / 180% auto; mask: url(/assets/tela/tinta.webp) 0 0 / 180% auto; } .carimbo small { display: block; margin-top: .08em; font-size: .46em; line-height: 1; text-align: center; color: #000; } .carimbo small:empty { display: none; }
+ .grande { left: 50%; top: 34%; transform: translate(-50%, -50%); text-align: center; opacity: 0; width: calc(80 * var(--vw)); } .grande b { display: block; font-weight: 900; font-stretch: 104%; font-size: calc(124 * var(--u)); line-height: .9; letter-spacing: -.015em; color: var(--papel); text-wrap: balance; } .grande span { display: inline-block; margin-top: calc(12 * var(--u)); background: #000; padding: calc(6 * var(--u)) calc(16 * var(--u)); font-size: calc(30 * var(--u)); font-weight: 800; text-wrap: balance; } .grande.ruim b { color: #ff5a48; } .grande.tinta b { color: var(--t1); }
+ .legenda { left: 50%; bottom: calc(170 * var(--u)); translate: -50% 0; max-width: calc(860 * var(--u)); text-align: center; font-size: calc(29 * var(--u)); font-weight: 700; background: rgb(0 0 0 / .72); padding: calc(6 * var(--u)) calc(16 * var(--u)); text-wrap: balance; } .legenda:empty { display: none; } .legenda b { color: var(--t1); }
+ 
+@@ -77,14 +80,14 @@ i { font-style: normal; } ul { list-style: none; padding: 0; } [hidden] { displa
+ .eu, .poderes, .regua, .hype, .serie, .live, .chat { transition: opacity .5s; } .calmo .poderes, .calmo .regua, .calmo .hype, .calmo .serie, .calmo .live { opacity: .28; } .calmo .eu, .calmo .chat { opacity: .75; }
+ 
+ /* toque: deitado no celular. --k é 1 ponto numa tela de 360 de altura e para de crescer no tablet, porque o dedo é do mesmo tamanho */
+-:root[data-modo="toque"] { --k: clamp(.9px, calc(calc(100 * var(--vh)) / 360), 1.25px); --u: calc(var(--k) * .5625); --sl: max(calc(14 * var(--k)), var(--il)); --sr: max(calc(14 * var(--k)), var(--ir)); --st: max(calc(8 * var(--k)), var(--it)); --sb: max(calc(8 * var(--k)), var(--ib)); }
+-[data-modo="toque"] .hora { display: none; } [data-modo="toque"] .eu { left: var(--sl); top: var(--st); gap: calc(8 * var(--k)); align-items: flex-start; } [data-modo="toque"] .foto { width: calc(48 * var(--k)); height: calc(48 * var(--k)); border-width: calc(2 * var(--k)); } [data-modo="toque"] .eu-dados { width: calc(150 * var(--k)); } [data-modo="toque"] .eu-nome { margin-bottom: calc(3 * var(--k)); } [data-modo="toque"] .eu-nome b { font-size: calc(17 * var(--k)); } [data-modo="toque"] .nivel { font-size: calc(12 * var(--k)); } [data-modo="toque"] .eu .vida { height: calc(15 * var(--k)); } [data-modo="toque"] .eu .vida i { inset: calc(2 * var(--k)); } [data-modo="toque"] .eu .vida b { font-size: calc(12 * var(--k)); right: calc(5 * var(--k)); }
+-[data-modo="toque"] .efeitos { position: absolute; left: 0; top: calc(54 * var(--k)); min-height: 0; margin: 0; font-size: calc(11.5 * var(--k)); white-space: nowrap; } [data-modo="toque"] .live { left: calc(var(--sl) + 56 * var(--k)); top: calc(var(--st) + 37 * var(--k)); font-size: calc(11.5 * var(--k)); } [data-modo="toque"] .live b { padding: calc(1 * var(--k)) calc(4 * var(--k)); } [data-modo="toque"] .gente { padding: calc(1 * var(--k)) calc(6 * var(--k)); } [data-modo="toque"] .cofre { left: calc(var(--sl) + 156 * var(--k)); top: calc(var(--st) + 37 * var(--k)); font-size: calc(11.5 * var(--k)); } [data-modo="toque"] .cofre b { font-size: calc(13 * var(--k)); }
+-[data-modo="toque"] .alto { display: contents; } [data-modo="toque"] .mapa { position: absolute; left: var(--sl); top: calc(var(--st) + 70 * var(--k)); width: calc(58 * var(--k)); height: calc(58 * var(--k)); border-width: calc(2 * var(--k)); } [data-modo="toque"] .tarefa { position: absolute; left: 50%; translate: -50% 0; top: var(--st); width: calc(240 * var(--k)); text-align: center; } [data-modo="toque"] .tarefa b { font-size: calc(14 * var(--k)); } [data-modo="toque"] .tarefa span { font-size: calc(14 * var(--k)); }
+-[data-modo="toque"] .serie { right: auto; left: calc(var(--sl) + 68 * var(--k)); top: calc(var(--st) + 70 * var(--k)); text-align: left; } [data-modo="toque"] .nota { transform-origin: 0 50%; font-size: calc(25 * var(--k)) !important; } [data-modo="toque"] .calor { margin: calc(4 * var(--k)) 0; width: calc(104 * var(--k)); height: calc(5 * var(--k)); } [data-modo="toque"] .calor i { transform-origin: 0 50%; } [data-modo="toque"] .golpes { transform-origin: 0 50%; font-size: calc(12 * var(--k)); } [data-modo="toque"] .golpes b { font-size: calc(22 * var(--k)); }
+-[data-modo="toque"] .chat { right: auto; bottom: auto; left: var(--sl); top: calc(var(--st) + 134 * var(--k)); width: calc(224 * var(--k)); text-align: left; font-size: calc(12 * var(--k)); } [data-modo="toque"] .chat li { margin-top: calc(2 * var(--k)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } [data-modo="toque"] .chat li:nth-last-child(n + 3) { display: none; }
+-[data-modo="toque"] .regua { width: calc(196 * var(--k)); margin-left: calc(-98 * var(--k)); bottom: calc(var(--sb) + 4 * var(--k)); height: calc(16 * var(--k)); } [data-modo="toque"] .julgou { bottom: calc(100% + 7 * var(--k)); font-size: calc(20 * var(--k)); } [data-modo="toque"] .chefao { top: calc(var(--st) + 36 * var(--k)); width: calc(240 * var(--k)); } [data-modo="toque"] .chefao b { font-size: calc(15 * var(--k)); } [data-modo="toque"] .chefao p i { font-size: calc(12 * var(--k)); } [data-modo="toque"] .chefao .vida { height: calc(12 * var(--k)); }
+-[data-modo="toque"] .legenda { bottom: auto; top: calc(var(--st) + 36 * var(--k)); width: max-content; max-width: calc(250 * var(--k)); font-size: calc(12.5 * var(--k)); padding: calc(3 * var(--k)) calc(8 * var(--k)); } [data-modo="toque"] .chefao:not([hidden]) ~ .legenda { top: calc(var(--st) + 68 * var(--k)); } [data-modo="toque"] .grande { left: 46%; top: 33%; width: min(calc(320 * var(--k)), calc(44 * var(--vw))); } [data-modo="toque"] .grande b { font-size: calc(30 * var(--k)); } [data-modo="toque"] .grande span { max-width: calc(225 * var(--k)); font-size: calc(13 * var(--k)); padding: calc(3 * var(--k)) calc(8 * var(--k)); margin-top: calc(5 * var(--k)); }
++:root[data-modo="toque"] { --faixa: min(calc(250 * var(--k)), calc(100% - var(--sl) - var(--sr) - 385 * var(--k))); --meio: max(50%, calc(var(--sl) + 212 * var(--k) + .5 * var(--faixa))); --k: clamp(.9px, calc(calc(100 * var(--vh)) / 360), 1.25px); --u: calc(var(--k) * .5625); --sl: max(calc(14 * var(--k)), var(--il)); --sr: max(calc(14 * var(--k)), var(--ir)); --st: max(calc(8 * var(--k)), var(--it)); --sb: max(calc(8 * var(--k)), var(--ib)); }
++[data-modo="toque"] .hora { display: none; } [data-modo="toque"] .eu { left: var(--sl); top: var(--st); gap: calc(8 * var(--k)); align-items: flex-start; } [data-modo="toque"] .foto { width: calc(48 * var(--k)); height: calc(48 * var(--k)); border-width: calc(2 * var(--k)); } [data-modo="toque"] .eu-dados { width: calc(150 * var(--k)); } [data-modo="toque"] .eu-nome { margin-bottom: calc(3 * var(--k)); } [data-modo="toque"] .eu-nome b { font-size: calc(17 * var(--k)); } [data-modo="toque"] .nivel { font-size: calc(12.5 * var(--k)); } [data-modo="toque"] .xis { height: calc(7 * var(--k)); margin-top: calc(1.5 * var(--k)); padding: calc(1.5 * var(--k)); } [data-modo="toque"] .eu .vida { height: calc(15 * var(--k)); } [data-modo="toque"] .eu .vida i { inset: calc(2 * var(--k)); } [data-modo="toque"] .eu .vida b { font-size: calc(12 * var(--k)); right: calc(5 * var(--k)); }
++[data-modo="toque"] .efeitos { position: absolute; left: 0; top: calc(61 * var(--k)); min-height: 0; margin: 0; font-size: calc(11.5 * var(--k)); white-space: nowrap; } [data-modo="toque"] .live { left: calc(var(--sl) + 56 * var(--k)); top: calc(var(--st) + 45 * var(--k)); font-size: calc(11.5 * var(--k)); } [data-modo="toque"] .live b { padding: calc(1 * var(--k)) calc(4 * var(--k)); } [data-modo="toque"] .gente { padding: calc(1 * var(--k)) calc(6 * var(--k)); } [data-modo="toque"] .cofre { left: calc(var(--sl) + 152 * var(--k)); top: calc(var(--st) + 45 * var(--k)); display: flex; align-items: center; gap: calc(3.5 * var(--k)); font-size: 0; } [data-modo="toque"] .cofre::before { content: ""; width: calc(10.5 * var(--k)); height: calc(10.5 * var(--k)); border-radius: 50%; background: currentColor; border: calc(2 * var(--k)) solid #c98a00; } [data-modo="toque"] .cofre b { font-size: calc(13 * var(--k)); }
++[data-modo="toque"] .alto { display: contents; } [data-modo="toque"] .mapa { position: absolute; left: var(--sl); top: calc(var(--st) + 76 * var(--k)); width: calc(58 * var(--k)); height: calc(58 * var(--k)); border-width: calc(2 * var(--k)); } [data-modo="toque"] .tarefa { position: absolute; left: var(--meio); translate: -50% 0; top: var(--st); width: var(--faixa); text-align: center; } [data-modo="toque"] .tarefa b { font-size: calc(14 * var(--k)); } [data-modo="toque"] .tarefa span { font-size: calc(14 * var(--k)); }
++[data-modo="toque"] .serie { right: auto; left: calc(var(--sl) + 68 * var(--k)); top: calc(var(--st) + 76 * var(--k)); text-align: left; } [data-modo="toque"] .nota { transform-origin: 0 50%; font-size: calc(25 * var(--k)) !important; } [data-modo="toque"] .calor { margin: calc(4 * var(--k)) 0; width: calc(104 * var(--k)); height: calc(5 * var(--k)); } [data-modo="toque"] .calor i { transform-origin: 0 50%; } [data-modo="toque"] .golpes { transform-origin: 0 50%; font-size: calc(12 * var(--k)); } [data-modo="toque"] .golpes b { font-size: calc(22 * var(--k)); }
++[data-modo="toque"] .chat { right: auto; bottom: auto; left: var(--sl); top: calc(var(--st) + 140 * var(--k)); width: calc(224 * var(--k)); text-align: left; font-size: calc(12 * var(--k)); } [data-modo="toque"] .chat li { margin-top: calc(2 * var(--k)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } [data-modo="toque"] .chat li:nth-last-child(n + 3) { display: none; }
++[data-modo="toque"] .regua { width: calc(196 * var(--k)); margin-left: calc(-98 * var(--k)); bottom: calc(var(--sb) + 4 * var(--k)); height: calc(16 * var(--k)); } [data-modo="toque"] .julgou { bottom: calc(100% + 7 * var(--k)); font-size: calc(20 * var(--k)); } [data-modo="toque"] .chefao { left: var(--meio); top: calc(var(--st) + 36 * var(--k)); width: min(calc(240 * var(--k)), var(--faixa)); } [data-modo="toque"] .chefao b { font-size: calc(15 * var(--k)); } [data-modo="toque"] .chefao p i { font-size: calc(12 * var(--k)); } [data-modo="toque"] .chefao .vida { height: calc(12 * var(--k)); }
++[data-modo="toque"] .legenda { left: var(--meio); bottom: auto; top: calc(var(--st) + 36 * var(--k)); width: max-content; max-width: var(--faixa); font-size: calc(12.5 * var(--k)); padding: calc(3 * var(--k)) calc(8 * var(--k)); } [data-modo="toque"] .chefao:not([hidden]) ~ .legenda { top: calc(var(--st) + 68 * var(--k)); } [data-modo="toque"] .grande { left: 46%; top: 33%; width: min(calc(320 * var(--k)), calc(44 * var(--vw))); } [data-modo="toque"] .grande b { font-size: calc(30 * var(--k)); } [data-modo="toque"] .grande span { max-width: calc(225 * var(--k)); font-size: calc(13 * var(--k)); padding: calc(3 * var(--k)) calc(8 * var(--k)); margin-top: calc(5 * var(--k)); }
+ 
+ #toque { position: fixed; inset: 0; touch-action: none; text-shadow: 0 1px 3px #000; }
+ .manche { position: absolute; left: 0; top: 0; width: calc(124 * var(--k)); height: calc(124 * var(--k)); margin: calc(-62 * var(--k)); border-radius: 50%; border: calc(2.5 * var(--k)) solid rgb(255 255 255 / .5); background: rgb(0 0 0 / .22); pointer-events: none; translate: calc(var(--sl) + 84 * var(--k)) calc(calc(100 * var(--vh)) - var(--sb) - 78 * var(--k)); opacity: .42; } .manche.vivo { opacity: .9; } .manche i { position: absolute; left: 50%; top: 50%; width: 44%; height: 44%; margin: -22%; border-radius: 50%; background: rgb(255 255 255 / .8); } @supports (height: calc(100 * var(--vh))) { .manche { translate: calc(var(--sl) + 84 * var(--k)) calc(calc(100 * var(--vh)) - var(--sb) - 78 * var(--k)); } }
+@@ -93,6 +96,7 @@ i { font-style: normal; } ul { list-style: none; padding: 0; } [hidden] { displa
+ .acoes .bt, .acoes .poder, .acoes .amigo, .acoes .hype { position: absolute; right: auto; bottom: auto; left: calc((var(--x) - var(--d) / 2) * var(--k)); top: calc((var(--y) - var(--d) / 2) * var(--k)); width: calc(var(--d) * var(--k)); height: calc(var(--d) * var(--k)); border: 0; border-radius: 50%; background: none; padding: 0; overflow: visible; display: grid; place-content: center; justify-items: center; text-align: center; transition: opacity .15s; }
+ .bt { position: absolute; display: grid; place-content: center; font-weight: 900; font-stretch: 74%; font-size: calc(12.5 * var(--k)); color: #fff; } .bt::before, .acoes .poder::before { content: ""; position: absolute; inset: calc(3 * var(--k)); border-radius: 50%; background: rgb(0 0 0 / .42); box-shadow: inset 0 0 0 calc(2 * var(--k)) rgb(255 255 255 / .62); z-index: -1; } .bt.leve { font-size: calc(18 * var(--k)); } .bt.leve::before { background: rgb(0 0 0 / .5); box-shadow: inset 0 0 0 calc(3.5 * var(--k)) var(--t1); } .bt.apertado, .acoes .poder.apertado { color: #000; text-shadow: none; scale: .93; } .bt.apertado::before, .acoes .poder.apertado::before { background: var(--t1); }
+ .bt.pausa { right: calc(var(--sr) - 6 * var(--k)); top: calc(var(--st) - 4 * var(--k)); width: calc(64 * var(--k)); height: calc(64 * var(--k)); grid-auto-flow: column; gap: calc(5 * var(--k)); } .bt.pausa::before { inset: calc(11 * var(--k)); } .bt.pausa i { width: calc(5 * var(--k)); height: calc(16 * var(--k)); background: currentColor; }
++#toque .gasta { left: auto; right: calc(var(--sr) + 62 * var(--k)); top: calc(var(--st) + 3 * var(--k)); height: calc(50 * var(--k)); gap: calc(7 * var(--k)); padding: 0 calc(11 * var(--k)); background: none; font-stretch: 84%; font-size: calc(15 * var(--k)); transform-origin: 100% 50%; z-index: 1; } #toque .gasta::before { content: ""; position: absolute; inset: calc(7 * var(--k)) 0; background: var(--t1); z-index: -1; } #toque .gasta.apertado::before { background: #fff; } #toque .gasta kbd { display: none; } #toque .gasta i { padding: calc(2 * var(--k)) calc(6 * var(--k)); }
+ .acoes .poder::before { box-shadow: inset 0 0 0 calc(2 * var(--k)) rgb(255 255 255 / .34); } .acoes .poder.pronto::before { box-shadow: inset 0 0 0 calc(2 * var(--k)) var(--t1); } .acoes .poder span { font-size: calc(var(--fs, 12) * var(--k)); max-width: calc(54 * var(--k)); line-height: .98; } .acoes .poder:not(.pronto) span { opacity: .45; } .acoes kbd { display: none; } .acoes .poder > b { inset: 0; font-size: calc(25 * var(--k)); }
+ .acoes .falta { inset: calc(3 * var(--k)); border-radius: 50%; scale: 1 !important; background: conic-gradient(rgb(0 0 0 / .66) calc(var(--f, 0) * 1turn), transparent 0); }
+ .acoes .fotoA { position: absolute; inset: calc(4 * var(--k)); border-radius: 50%; outline: 0; box-shadow: 0 0 0 calc(2 * var(--k)) rgb(255 255 255 / .5); } .acoes .amigo.pronto .fotoA { box-shadow: 0 0 0 calc(2.5 * var(--k)) var(--c); } .acoes .amigo .falta { inset: 0; } .acoes .amigo img { height: 100%; } .acoes .amigo b { font-size: calc(22 * var(--k)); } .acoes .amigo.caido b { font-size: calc(12.5 * var(--k)); } .acoes .amigo.apertado { scale: .93; }
+@@ -126,18 +130,22 @@ i { font-style: normal; } ul { list-style: none; padding: 0; } [hidden] { displa
+ .f-comandos { grid-template-columns: max-content minmax(0, 1fr); column-gap: calc(60 * var(--u)); } .f-comandos h3 { color: var(--t1); margin-bottom: calc(14 * var(--u)); } .dupla-bt { display: flex; flex-wrap: wrap; gap: calc(14 * var(--u)); } .lembra { display: grid; grid-template-columns: max-content auto; gap: calc(12 * var(--u)) calc(24 * var(--u)); font-size: calc(30 * var(--u)); } .lembra dt { font-weight: 900; color: var(--t1); text-align: right; white-space: nowrap; } .lembra dd { margin: 0; font-weight: 800; } .lembra dd small { display: block; max-width: 34em; } @media (max-aspect-ratio: 13/10) and (orientation: landscape) { .f-comandos { grid-template-columns: minmax(0, 1fr); } }
+ 
+ /* pausa e fim */
+-.painel { position: fixed; inset: 0; z-index: 6; display: grid; align-content: center; justify-items: start; gap: calc(20 * var(--u)); padding: calc(60 * var(--u)) max(calc(90 * var(--u)), var(--il)); background: linear-gradient(90deg, rgb(0 0 0 / .92) 30%, rgb(0 0 0 / .35)); overflow: auto; touch-action: pan-y; } .painel h2 { font-weight: 900; font-stretch: 102%; font-size: calc(120 * var(--u)); line-height: .86; letter-spacing: -.025em; color: var(--t1); margin-bottom: calc(18 * var(--u)); } .painel h3 { font-weight: 800; font-size: calc(32 * var(--u)); } .painel p { text-wrap: pretty; } .painel small { font-size: calc(24 * var(--u)); font-weight: 600; opacity: .8; }
++.painel { position: fixed; inset: 0; z-index: 6; display: grid; align-content: center; justify-items: start; gap: calc(20 * var(--u)); padding: calc(60 * var(--u)) max(calc(90 * var(--u)), var(--il)); background: linear-gradient(90deg, rgb(0 0 0 / .92) 30%, rgb(0 0 0 / .35)); overflow: auto; touch-action: pan-y; } .painel h2 { font-weight: 900; font-stretch: 102%; font-size: min(calc(120 * var(--u)), calc(7.2 * var(--vw))); line-height: .86; letter-spacing: -.025em; color: var(--t1); margin-bottom: calc(18 * var(--u)); } .painel h3 { font-weight: 800; font-size: calc(32 * var(--u)); } .painel p { text-wrap: pretty; } .painel small { font-size: calc(24 * var(--u)); font-weight: 600; opacity: .8; }
+ .painel .op { position: relative; font-weight: 900; font-size: calc(38 * var(--u)); line-height: 1; padding: calc(12 * var(--u)) calc(18 * var(--u)); margin-left: calc(-18 * var(--u)); text-align: left; touch-action: manipulation; text-decoration: none; color: #fff; } .painel .op:hover, .painel .op:focus-visible { background: #fff; color: #000; } .painel .op.aqui { background: var(--t1); color: #000; } .novo { margin-left: .5em; background: var(--verm); color: #fff; padding: .05em .35em; font-size: .8em; }
+-.pausa.painel { grid-template-columns: auto minmax(0, 1fr); align-content: stretch; align-items: center; column-gap: calc(70 * var(--u)); background: rgb(0 0 0 / .9); overflow: hidden; } .pausa.cima { z-index: 7; background: #000; } .menu { display: grid; justify-items: start; gap: calc(2 * var(--u)); } .folha { justify-self: stretch; max-height: 100%; overflow: auto; touch-action: pan-y; overscroll-behavior: contain; display: grid; align-content: start; gap: calc(12 * var(--u)); padding: calc(6 * var(--u)); scrollbar-width: thin; }
++.pausa.painel { grid-template-columns: auto minmax(0, 1fr); align-content: stretch; align-items: center; column-gap: calc(70 * var(--u)); background: rgb(0 0 0 / .9); overflow: hidden; } .pausa.cima { z-index: 7; background: #000; } .menu { display: grid; justify-items: start; gap: calc(2 * var(--u)); } .folha { container-type: inline-size; justify-self: stretch; max-height: 100%; overflow: auto; touch-action: pan-y; overscroll-behavior: contain; display: grid; align-content: start; gap: calc(12 * var(--u)); padding: calc(6 * var(--u)); scrollbar-width: thin; }
+ .mapao { width: 100%; max-width: calc(1180 * var(--u)); max-height: calc(calc(100 * var(--vh)) - 220 * var(--u)); object-fit: contain; object-position: 0 50%; } .pe { font-size: calc(24 * var(--u)); opacity: .75; } .bolso { font-weight: 900; font-size: calc(44 * var(--u)); color: #ffd24a; }
+-.status { display: grid; gap: calc(16 * var(--u)); max-width: calc(1000 * var(--u)); } .st { display: grid; grid-template-columns: calc(190 * var(--u)) 1fr calc(60 * var(--u)) auto; align-items: center; gap: calc(2 * var(--u)) calc(18 * var(--u)); } .st b { font-weight: 900; font-size: calc(34 * var(--u)); } .st small { grid-column: 2 / 4; } .barrinha { height: calc(24 * var(--u)); background: rgb(255 255 255 / .16); } .barrinha i { display: block; height: 100%; background: linear-gradient(90deg, var(--t2), var(--t1)); transform-origin: 0 50%; transition: scale .15s; } .st .v { font-weight: 900; font-size: calc(34 * var(--u)); font-variant-numeric: tabular-nums; text-align: right; } .mais { grid-row: 1 / 3; grid-column: 4; width: calc(72 * var(--u)); height: calc(72 * var(--u)); background: var(--t1); color: #000; font-weight: 900; font-size: calc(48 * var(--u)); line-height: 1; } .mais:disabled { opacity: .18; }
+-.vitrine { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(480 * var(--u)), 1fr)); gap: calc(12 * var(--u)); } .item { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: calc(14 * var(--u)); background: rgb(255 255 255 / .08); padding: calc(14 * var(--u)) calc(16 * var(--u)); } .item b { display: block; font-weight: 900; font-size: calc(30 * var(--u)); line-height: 1.05; } .item small { display: block; margin-top: calc(4 * var(--u)); } .item.falta { opacity: .5; } .preco { min-width: calc(110 * var(--u)); padding: calc(14 * var(--u)); background: var(--t1); color: #000; font-weight: 900; font-size: calc(28 * var(--u)); line-height: 1; text-align: center; touch-action: manipulation; } .preco:disabled { background: rgb(255 255 255 / .16); color: #fff; } .preco.ligado { background: #fff; } .preco.nada { background: none; color: #fff; }
++.status { display: grid; gap: calc(10 * var(--u)); max-width: calc(1000 * var(--u)); } .nivelao { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: calc(6 * var(--u)) calc(24 * var(--u)); max-width: calc(1000 * var(--u)); } .nivelao b { grid-row: 1 / 3; font-weight: 900; font-stretch: 100%; font-size: calc(56 * var(--u)); line-height: .9; letter-spacing: -.02em; color: var(--t1); font-variant-numeric: tabular-nums; white-space: nowrap; transform-origin: 0 50%; } .nivelao .barrinha { align-self: end; height: calc(26 * var(--u)); } .nivelao .barrinha i { background: var(--papel); transition: none; } .nivelao small { align-self: start; text-wrap: balance; }
++.gastos { display: flex; flex-wrap: wrap; align-items: center; gap: calc(10 * var(--u)) calc(14 * var(--u)); max-width: calc(1000 * var(--u)); } .gastos h3 { margin-right: auto; } @container (max-width: 33.5em) { .gastos h3 span { display: none; } } .gastos h3.tem { padding: calc(8 * var(--u)) calc(14 * var(--u)); background: var(--verm); font-weight: 900; } [aria-disabled="true"] { opacity: .25; cursor: default; }
++.st { display: grid; grid-template-columns: calc(190 * var(--u)) minmax(0, 1fr) calc(52 * var(--u)) auto auto; align-items: center; gap: calc(2 * var(--u)) calc(14 * var(--u)); } .st b { font-weight: 900; font-size: calc(34 * var(--u)); } .st small { grid-column: 2 / 4; opacity: 1; color: rgb(255 255 255 / .8); } .st small em { font-style: normal; font-weight: 800; } .st small strong { color: var(--t1); font-weight: 900; } .premios { display: flex; flex-wrap: wrap; gap: calc(12 * var(--u)); padding: 0; list-style: none; max-width: calc(1000 * var(--u)); } .premios li { flex: 1 1 calc(300 * var(--u)); display: grid; align-content: start; gap: calc(3 * var(--u)); padding: calc(9 * var(--u)) calc(16 * var(--u)); background: rgb(255 255 255 / .08); font-size: calc(27 * var(--u)); line-height: 1.15; font-weight: 800; } .premios b { font-weight: 900; color: var(--t1); } .folha.f-evoluir { gap: calc(10 * var(--u)); } .f-evoluir .auto { grid-template-columns: 1fr auto; max-width: calc(1000 * var(--u)); padding: 0; }
++.barrinha { position: relative; display: block; height: calc(24 * var(--u)); background: rgb(255 255 255 / .16); } .barrinha i { display: block; height: 100%; background: linear-gradient(90deg, var(--t2), var(--t1)); transform-origin: 0 50%; transition: scale .15s; } .barrinha .dele { position: absolute; inset: 0; background: var(--papel); } .st .v { font-weight: 900; font-size: calc(34 * var(--u)); font-variant-numeric: tabular-nums; text-align: right; } .mais { grid-row: 1 / 3; grid-column: 5; width: calc(64 * var(--u)); height: calc(64 * var(--u)); touch-action: none; background: var(--t1); color: #000; font-weight: 900; font-size: calc(48 * var(--u)); line-height: 1; } .mais.menos { grid-column: 4; background: rgb(255 255 255 / .2); color: #fff; }
++.vitrine { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(480 * var(--u)), 1fr)); gap: calc(12 * var(--u)); } .item { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: calc(14 * var(--u)); background: rgb(255 255 255 / .08); padding: calc(14 * var(--u)) calc(16 * var(--u)); } .item b { display: block; font-weight: 900; font-size: calc(30 * var(--u)); line-height: 1.05; } .item small { display: block; margin-top: calc(4 * var(--u)); } .item.falta { opacity: .5; } .preco { min-width: calc(110 * var(--u)); padding: calc(14 * var(--u)); background: var(--t1); color: #000; font-weight: 900; font-size: calc(28 * var(--u)); line-height: 1; text-align: center; touch-action: manipulation; } .preco:disabled { background: rgb(255 255 255 / .16); color: #fff; } .preco.ligado { background: #fff; } .preco.nada { background: none; color: #fff; } .preco.calmo { background: rgb(255 255 255 / .2); color: #fff; }
+ .turma { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(170 * var(--u)), 1fr)); gap: calc(12 * var(--u)); } .cara { touch-action: manipulation; text-align: left; font-weight: 900; font-size: calc(25 * var(--u)); } .cara img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; object-position: 50% 12%; background: var(--c); opacity: .55; } .cara.dentro img { opacity: 1; box-shadow: 0 0 0 calc(6 * var(--u)) var(--t1); } .cara.dentro { color: var(--t1); } .cara span { display: block; margin-top: calc(6 * var(--u)); }
+ .opc { display: grid; grid-template-columns: 1fr calc(360 * var(--u)) calc(90 * var(--u)); align-items: center; gap: calc(16 * var(--u)); max-width: calc(1100 * var(--u)); padding: calc(8 * var(--u)) 0; } .opc b { display: block; font-size: calc(29 * var(--u)); font-weight: 800; } .opc small { display: block; } .opc input[type="range"] { width: 100%; height: calc(56 * var(--u)); accent-color: var(--t1); touch-action: none; } .opc output { font-variant-numeric: tabular-nums; } .opc .chave { width: calc(52 * var(--u)); height: calc(52 * var(--u)); accent-color: var(--t1); } .opc select { font: inherit; font-weight: 800; color: #000; background: var(--t1); border: 0; border-radius: 0; padding: calc(12 * var(--u)); } .f-opcoes h3 { color: var(--t1); margin-top: calc(14 * var(--u)); } .calib { grid-template-columns: 1fr auto; } .calib .preco { min-width: calc(300 * var(--u)); padding-block: calc(26 * var(--u)); }
+ html.metronomo #hud::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 calc(12 * var(--u)) var(--t1); opacity: var(--g, 0); } html.streamer .chat { display: none; }
+ @media (prefers-reduced-motion: reduce) { .entrar, .hype.cheia div i { animation: none; } .nota { scale: 1; } }
+ 
+ html:has(.painel) #hud, html:has(.painel) #toque { visibility: hidden; }
+-.fim { background: linear-gradient(90deg, rgb(0 0 0 / .94) 44%, rgb(0 0 0 / .10) 78%); } .fim .selo { font-weight: 900; font-stretch: 102%; font-size: calc(210 * var(--u)); line-height: .8; letter-spacing: -.03em; color: var(--t1); margin: 0 0 0 -.04em; } .fim h3 { font-size: calc(36 * var(--u)); font-weight: 800; } .fim dl { display: grid; grid-template-columns: repeat(3, auto); gap: calc(12 * var(--u)) calc(44 * var(--u)); } .fim dt { font-size: calc(24 * var(--u)); opacity: .8; } .fim dd { margin: 0; font-size: calc(46 * var(--u)); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; } .fim .sobe { background: var(--t1); color: #000; font-weight: 900; font-size: calc(32 * var(--u)); padding: calc(8 * var(--u)) calc(16 * var(--u)); } .linha { display: flex; flex-wrap: wrap; gap: calc(8 * var(--u)) calc(26 * var(--u)); }
++.fim { background: linear-gradient(90deg, rgb(0 0 0 / .94) 44%, rgb(0 0 0 / .10) 78%); } .fim .selo { font-weight: 900; font-stretch: 102%; font-size: calc(210 * var(--u)); line-height: .8; letter-spacing: -.03em; color: var(--t1); margin: 0 0 0 -.04em; } .fim h3 { font-size: calc(36 * var(--u)); font-weight: 800; } .fim dl { display: grid; grid-template-columns: repeat(3, auto); gap: calc(12 * var(--u)) calc(44 * var(--u)); } .fim dt { font-size: calc(24 * var(--u)); opacity: .8; } .fim dd { margin: 0; font-size: calc(46 * var(--u)); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; } .fim .nivelao { width: min(calc(900 * var(--u)), 100%); } .fim .sobe { background: var(--t1); color: #000; font-weight: 900; font-size: calc(32 * var(--u)); padding: calc(8 * var(--u)) calc(16 * var(--u)); } .linha { display: flex; flex-wrap: wrap; gap: calc(8 * var(--u)) calc(26 * var(--u)); }
++[data-modo="toque"] .status { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(calc(400 * var(--u)), calc(50% - 17 * var(--u)))), 1fr)); gap: calc(14 * var(--u)) calc(34 * var(--u)); max-width: none; } [data-modo="toque"] .st { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: calc(3 * var(--u)) calc(9 * var(--u)); } [data-modo="toque"] .st b { grid-area: 1 / 1; font-size: calc(30 * var(--u)); } [data-modo="toque"] .st .v { grid-area: 1 / 2; font-size: calc(30 * var(--u)); } [data-modo="toque"] .st .barrinha { grid-area: 2 / 1 / 3 / 3; height: calc(14 * var(--u)); } [data-modo="toque"] .st small { grid-area: 3 / 1 / 4 / 3; } [data-modo="toque"] .mais { grid-area: 1 / 4 / 4 / 5; width: calc(80 * var(--u)); height: calc(80 * var(--u)); } [data-modo="toque"] .mais.menos { grid-area: 1 / 3 / 4 / 4; } [data-modo="toque"] .nivelao, [data-modo="toque"] .gastos, [data-modo="toque"] .premios, [data-modo="toque"] .f-evoluir .auto { max-width: none; } [data-modo="toque"] .nivelao b { font-size: calc(48 * var(--u)); } [data-modo="toque"] .nivelao .barrinha { height: calc(18 * var(--u)); } [data-modo="toque"] .gastos .preco { padding-block: calc(20 * var(--u)); } [data-modo="toque"] .f-evoluir .chave { width: calc(76 * var(--u)); height: calc(76 * var(--u)); }
+ [data-modo="toque"] .fim .selo { font-size: calc(110 * var(--u)); } [data-modo="toque"] .painel h2 { font-size: calc(64 * var(--u)); margin-bottom: calc(6 * var(--u)); } [data-modo="toque"] .painel { padding: calc(20 * var(--u)) max(calc(40 * var(--u)), var(--il)); gap: calc(12 * var(--u)); } [data-modo="toque"] .pausa.painel { column-gap: calc(36 * var(--u)); } [data-modo="toque"] .pausa .op { font-size: calc(32 * var(--u)); padding-block: calc(17 * var(--u)); } [data-modo="toque"] .fim dd { font-size: calc(36 * var(--u)); } [data-modo="toque"] .mapao { max-height: calc(calc(100 * var(--vh)) - 100 * var(--u)); }
+ .apagado > :not(.regua, .grande, .legenda, .numeros, .carimbos) { opacity: 0 !important; transition: opacity .1s; }
+diff --git a/src/jogo/mundo.js b/src/jogo/mundo.js
+index ac2c1c8..fb46074 100644
+--- a/src/jogo/mundo.js
++++ b/src/jogo/mundo.js
+@@ -179,8 +179,8 @@ export class Mundo {
+ 
+ 	}
+ 
+-	/** quem cuida do hater chama quando ele perde: conta na missão, na nota e nas moedas */
+-	banido( h, de ) { if ( h.copiaDe ) return; this.banidos ++; this.esquenta( 2.5 ); this.itens?.moeda( h.pos, h.chefe ? 30 : h.verificado ? 8 : 2 + ( Math.random() * 2 | 0 ) ); if ( ! h.chefe && Math.random() < .10 ) this.itens?.solta( 'batata', h.pos ); this.roteiro?.banido?.( h, de ); if ( this.diretor && this.diretor !== this.roteiro ) this.diretor.banido( h ); }
++	/** quem cuida do hater chama quando ele perde: conta na missão, na nota, na experiência e nas moedas */
++	banido( h, de ) { if ( h.copiaDe ) return; this.banidos ++; this.esquenta( 2.5 ); h.xp = this.evolucao?.banido( h ) ?? 0; this.itens?.moeda( h.pos, h.chefe ? 30 : h.verificado ? 8 : 2 + ( Math.random() * 2 | 0 ) ); if ( ! h.chefe && Math.random() < .10 ) this.itens?.solta( 'batata', h.pos ); this.roteiro?.banido?.( h, de ); if ( this.diretor && this.diretor !== this.roteiro ) this.diretor.banido( h ); }
+ 	descarta() { ritmo.ouvintes.delete( this.ouvinte ); }
+ 
+ }
+diff --git a/src/jogo/paineis.js b/src/jogo/paineis.js
+index 16526ee..8bf6b1b 100644
+--- a/src/jogo/paineis.js
++++ b/src/jogo/paineis.js
+@@ -3,7 +3,8 @@ import { ELENCO } from '../elenco/dados.js';
+ import { RAIZ } from '../elenco/comum.js';
+ import { GRAFICOS } from '../elenco/aparelho.js';
+ import { progresso } from './progresso.js';
+-import { TETO, ARMA } from './contas.js';
++import { TETO, ARMA, NIVEL_MAX, PONTOS_POR_NIVEL, nivelDoXp, vidaMax, forca, recebe, corre, janelaPerfeita, enche } from './contas.js';
++import { proximos } from './evolucao.js';
+ import { FIGURINHAS, ESPACOS, PRECO_ARMA, PRECO_PODER } from './figurinhas.js';
+ import { LISTA, muda, calibra } from './opcoes.js';
+ 
+@@ -17,7 +18,11 @@ const cofre = pai => { const p = el( 'p', 'bolso', pai ); const m = () => { p.te
+ 
+ // ───────────── folhas
+ 
+-const STATUS = [ [ 'Vida', '+20 de vida' ], [ 'Força', '+5% de dano' ], [ 'Defesa', '2% menos dano recebido' ], [ 'Velocidade', 'corre 2% mais e recarrega 1% mais rápido' ], [ 'Ritmo', '+1 ms na janela do PERFEITO' ], [ 'Hype', 'a barra enche 4% mais rápido' ] ];
++const pct = x => Math.round( x * 100 ) + '%';
++/** [ nome, quanto vale com estes status, do que se trata ] */
++const STATUS = [ [ 'Vida', vidaMax, 'de vida' ], [ 'Força', s => pct( forca( s ) ), 'de dano' ], [ 'Defesa', s => pct( 1 - recebe( s ) ), 'menos dano' ], [ 'Velocidade', s => '+' + pct( corre( s ) - 1 ), 'correndo' ], [ 'Ritmo', janelaPerfeita, 'ms no PERFEITO' ], [ 'Hype', s => '+' + pct( enche( s ) - 1 ), 'de HYPE' ] ];
++/** um toque faz uma vez; segurando, vai rápido. Teclado e controle chegam como clique */
++const segura = ( b, f ) => { let t = 0; const solta = () => clearTimeout( t ), anda = espera => { if ( b.isConnected && f() ) t = setTimeout( anda, espera, 75 ); }; b.addEventListener( 'pointerdown', e => { if ( ! e.button ) { solta(); anda( 420 ); } } ); for ( const x of [ 'pointerup', 'pointerleave', 'pointercancel' ] ) b.addEventListener( x, solta ); b.onclick = e => { if ( ! e.detail ) f(); }; };
+ const FOLHAS = {
+ 
+ 	mapa( f ) {
+@@ -32,8 +37,18 @@ const FOLHAS = {
+ 
+ 	evoluir( f, id ) {
+ 
+-		const t = el( 'h3', '', f ), g = el( 'div', 'status', f ), L = STATUS.map( ( [ n, faz ], i ) => { const d = el( 'div', 'st', g ); el( 'b', '', d, n ); const b = el( 'i', 'barrinha', d ), c = el( 'i', '', b ), v = el( 'span', 'v', d ); el( 'small', '', d, faz ); const m = bt( d, '+', () => { if ( progresso.gasta( id, i ) ) { som( 'moeda', i ); J?.mundo.bonus?.le(); } pinta(); }, 'mais' ); m.setAttribute( 'aria-label', 'Pôr um ponto em ' + n ); return { c, v, m }; } );
+-		const pinta = () => { const s = progresso.status( id ), q = progresso.sobra( id ); t.textContent = `Nível ${progresso.nivel} · ${q ? q + ( q === 1 ? ' ponto' : ' pontos' ) + ' para gastar' : 'sem pontos agora: cada nível dá 2'}`; L.forEach( ( l, i ) => { l.c.style.scale = s[ i ] / TETO + ' 1'; l.v.textContent = s[ i ]; l.m.disabled = ! q || s[ i ] >= TETO; } ); }; pinta();
++		const base = ELENCO[ id ].status, { nivel, resto, falta } = nivelDoXp( progresso.d.xp ), no = el( 'div', 'nivelao', f ); el( 'b', '', no, 'Nível ' + nivel ); el( 'i', '', el( 'i', 'barrinha', no ) ).style.scale = ( falta ? resto / falta : 1 ) + ' 1'; el( 'small', '', no, nivel >= NIVEL_MAX ? 'Nível máximo!' : `Faltam ${falta - resto} XP para o nível ${nivel + 1}. Banir hater dá XP, e com a nota LENDA dá o dobro.` );
++		const l0 = el( 'div', 'gastos', f ), t = el( 'h3', '', l0 ), fez = ( ok, tom ) => { if ( ok ) { som( 'moeda', tom ); J?.mundo.bonus?.le(); J?.mundo.diretor?.prepara(); } pinta(); return ok; }, tudo = bt( l0, 'Distribuir para mim', () => { if ( ! progresso.sobra( id ) ) return; progresso.distribui( id ); som( 'sobe', 2 ); fez( true, 4 ); }, 'preco' ), zera = bt( l0, 'Tirar todos', () => { progresso.devolve( id ); som( 'desce' ); fez( true, 0 ); }, 'preco calmo' );
++		const g = el( 'div', 'status', f ), L = STATUS.map( ( [ n, , de ], i ) => { const d = el( 'div', 'st', g ); el( 'b', '', d, n ); const b = el( 'i', 'barrinha', d ), c = el( 'i', '', b ); el( 'i', 'dele', b ).style.scale = base[ i ] / TETO + ' 1'; const v = el( 'span', 'v', d ), x = el( 'small', '', d ), ha = el( 'em', '', x ), vira = el( 'strong', '', x ); x.append( ' ' + de ); const teto = el( 'strong', '', x ); const m = bt( d, '\u2212', null, 'mais menos' ), p = bt( d, '+', null, 'mais' ); segura( m, () => fez( progresso.devolve( id, i ), i ) ); segura( p, () => fez( progresso.gasta( id, i ), i + 2 ) ); m.setAttribute( 'aria-label', 'Tirar um ponto de ' + n ); p.setAttribute( 'aria-label', 'Pôr um ponto em ' + n ); return { c, v, m, p, ha, vira, teto }; } );
++		const pinta = () => {
++
++			const s = progresso.status( id ), q = progresso.sobra( id ), G = progresso.de( id ).pontos, apaga = ( b, x ) => b.setAttribute( 'aria-disabled', !! x ); t.textContent = q ? `${q} ${q === 1 ? 'ponto' : 'pontos'}` : nivel >= NIVEL_MAX || s.every( x => x >= TETO ) ? 'Todos os pontos gastos' : `Cada nível dá ${PONTOS_POR_NIVEL} pontos`; if ( q ) el( 'span', '', t, ' para gastar' ); t.classList.toggle( 'tem', q > 0 ); apaga( tudo, ! q ); apaga( zera, ! G.some( Boolean ) ); f.conta?.();
++			L.forEach( ( l, i ) => { const da = q > 0 && s[ i ] < TETO, mais = [ ...s ]; mais[ i ] ++; l.c.style.scale = s[ i ] / TETO + ' 1'; l.v.textContent = s[ i ]; l.ha.textContent = STATUS[ i ][ 1 ]( s ); l.vira.textContent = da ? ' → ' + STATUS[ i ][ 1 ]( mais ) : ''; l.teto.textContent = s[ i ] >= TETO ? ', no máximo' : ''; apaga( l.p, ! da ); apaga( l.m, ! G[ i ] ); } );
++
++		}; pinta();
++		const a = el( 'label', 'opc auto', f ), at = el( 'span', '', a ); el( 'b', '', at, 'Distribuir sozinho' ); el( 'small', '', at, 'Cada nível novo já entra nos status, sem parar a luta' ); const k = el( 'input', 'chave', a ); k.type = 'checkbox'; k.checked = progresso.d.opcoes.sozinho; k.onchange = () => { muda( J, 'sozinho', k.checked ); if ( k.checked ) { tudo.click(); J?.mundo.diretor?.prepara(); } };
++		const P = proximos(); if ( P.length ) { el( 'h3', 'titulo', f, 'Próximos prêmios' ); const ol = el( 'ol', 'premios', f ); for ( const x of P ) { const li = el( 'li', '', ol ); el( 'b', '', li, 'Nível ' + x.nivel ); el( 'span', '', li, `${reais( x.moedas )} moedas` ); if ( x.figurinha ) { el( 'span', '', li, 'Figurinha ' + FIGURINHAS[ x.figurinha ].nome ); el( 'small', '', li, FIGURINHAS[ x.figurinha ].faz ); } } }
++		el( 'p', 'pe', f, 'O nível vale para o elenco todo. Os pontos, cada um gasta do seu jeito.' );
+ 
+ 	},
+ 
+@@ -54,7 +69,7 @@ const FOLHAS = {
+ 	/** no computador a luta fica limpa: os comandos e os poderes moram aqui */
+ 	comandos( f, id ) {
+ 
+-		const D = ELENCO[ id ], pad = J.entrada.modo === 'controle', C = pad ? [ [ 'X', 'golpe leve' ], [ 'Y', 'golpe pesado' ], [ 'A', 'pulo' ], [ 'B', 'esquiva' ], [ 'LB', 'defesa' ], [ 'Select', 'travar a mira' ] ] : [ [ 'W A S D', 'andar' ], [ 'Clique', 'golpe leve' ], [ 'Botão direito', 'golpe pesado' ], [ 'Espaço', 'pulo' ], [ 'Shift', 'esquiva' ], [ 'F', 'defesa' ], [ 'T', 'travar a mira' ] ], P = pad ? [ 'RB+A', 'RB+B', 'RB+X', 'RB+Y', 'RB+LB', 'L3+R3' ] : [ '1', '2', '3', '4', '5', 'R' ];
++		const D = ELENCO[ id ], pad = J.entrada.modo === 'controle', C = pad ? [ [ 'X', 'golpe leve' ], [ 'Y', 'golpe pesado' ], [ 'A', 'pulo' ], [ 'B', 'esquiva' ], [ 'LB', 'defesa' ], [ 'Select', 'travar a mira' ], [ '→', 'evoluir' ] ] : [ [ 'W A S D', 'andar' ], [ 'Clique', 'golpe leve' ], [ 'Botão direito', 'golpe pesado' ], [ 'Espaço', 'pulo' ], [ 'Shift', 'esquiva' ], [ 'F', 'defesa' ], [ 'T', 'travar a mira' ], [ 'E', 'evoluir' ] ], P = pad ? [ 'RB+A', 'RB+B', 'RB+X', 'RB+Y', 'RB+LB', 'L3+R3' ] : [ '1', '2', '3', '4', '5', 'R' ];
+ 		for ( const [ t, L ] of [ [ 'Luta', C ], [ 'Poderes de ' + D.nome, [ ...D.poderes, D.especial ].map( ( p, i ) => [ P[ i ], p[ 0 ], p.at( - 1 ) ] ) ] ] ) { const c = el( 'div', '', f ); el( 'h3', '', c, t ); const l = el( 'dl', 'lembra', c ); for ( const [ k, n, x ] of L ) { el( 'dt', '', l, k ); const d = el( 'dd', '', l, n ); if ( x ) el( 'small', '', d, x ); } }
+ 
+ 	},
+@@ -71,11 +86,11 @@ const FOLHAS = {
+ };
+ let para = null;
+ const ABAS = [ [ 'mapa', 'Mapa' ], [ 'evoluir', 'Evoluir' ], [ 'loja', 'Lojinha da Live' ], [ 'album', 'Figurinhas' ], [ 'comandos', 'Comandos' ], [ 'opcoes', 'Opções' ] ];
+-function abas( d, menu, id, primeira ) { const f = el( 'section', 'folha', d ), B = {}, abre = k => { para?.(); para = null; for ( const x in B ) B[ x ].classList.toggle( 'aqui', x === k ); f.innerHTML = ''; f.className = 'folha f-' + k; FOLHAS[ k ]( f, id ); f.scrollTop = 0; }; for ( const [ k, t ] of ABAS ) { if ( k === 'comandos' && J?.entrada.modo === 'toque' ) continue; B[ k ] = bt( menu, t, () => abre( k ) ); if ( k === 'evoluir' && progresso.sobra( id ) > 0 ) el( 'i', 'novo', B[ k ], String( progresso.sobra( id ) ) ); } abre( primeira ); return f; }
++function abas( d, menu, id, primeira ) { const f = el( 'section', 'folha', d ), B = {}, abre = k => { para?.(); para = null; for ( const x in B ) B[ x ].classList.toggle( 'aqui', x === k ); f.innerHTML = ''; f.className = 'folha f-' + k; FOLHAS[ k ]( f, id ); f.scrollTop = 0; d.aba = k; }; for ( const [ k, t ] of ABAS ) { if ( k === 'comandos' && J?.entrada.modo === 'toque' ) continue; B[ k ] = bt( menu, t, () => abre( k ) ); if ( k === 'evoluir' ) { const n = el( 'i', 'novo', B[ k ] ); ( f.conta = () => { const q = progresso.sobra( id ); n.textContent = q; n.hidden = ! q; } )(); } } abre( primeira ); d.evoluir = () => d.aba !== 'evoluir' && ( abre( 'evoluir' ), true ); return f; }
+ 
+-export function abrePausa( j, id, volta ) {
++export function abrePausa( j, id, volta, aba ) {
+ 
+-	J = j; const d = faz( 'pausa' ), menu = el( 'nav', 'menu', d ); el( 'h2', '', menu, 'JÁ VOLTO' ); const c = bt( menu, 'Continuar', volta ); d.volta = volta; abas( d, menu, id, 'mapa' ); troca( menu, id ); c.focus( { preventScroll: true } ); const tira = d.remove.bind( d ); d.remove = () => { para?.(); para = null; tira(); }; return d;
++	J = j; const d = faz( 'pausa' ), menu = el( 'nav', 'menu', d ); el( 'h2', '', menu, 'JÁ VOLTO' ); const c = bt( menu, 'Continuar', volta ); d.volta = volta; abas( d, menu, id, aba ?? ( progresso.sobra( id ) ? 'evoluir' : 'mapa' ) ); troca( menu, id ); c.focus( { preventScroll: true } ); const tira = d.remove.bind( d ); d.remove = () => { para?.(); para = null; tira(); }; return d;
+ 
+ }
+ /** evolução, loja e companhia por cima do resultado */
+@@ -83,9 +98,12 @@ function porCima( id, primeira, aoVoltar ) { const d = faz( 'pausa cima' ), menu
+ 
+ export function abreFim( r, { id, denovo, proxima, livre } ) {
+ 
+-	const min = Math.floor( r.tempo / 60 ), seg = String( r.tempo % 60 ).padStart( 2, '0' ), d = faz( 'fim' ); el( 'h3', '', d, 'Missão ' + r.missao + ': ' + r.nome ); el( 'p', 'selo', d, r.notaNome ); const dl = el( 'dl', '', d ), sobe = el( 'p', 'sobe', d ), L = el( 'div', 'linha', d );
++	const min = Math.floor( r.tempo / 60 ), seg = String( r.tempo % 60 ).padStart( 2, '0' ), d = faz( 'fim' ); el( 'h3', '', d, 'Missão ' + r.missao + ': ' + r.nome ); el( 'p', 'selo', d, r.notaNome ); const dl = el( 'dl', '', d ), no = el( 'div', 'nivelao', d ), sobe = el( 'p', 'sobe', d ), L = el( 'div', 'linha', d );
+ 	for ( const [ t, x ] of [ [ 'Tempo', min + ':' + seg ], [ 'Na batida', r.noTempo + '%' ], [ 'PERFEITO', r.perfeitos + '%' ], [ 'Maior combo', r.combo ], [ 'Pico de viewers', reais( r.viewers ) ], [ 'Moedas', '+' + r.moedas ] ] ) { const g = el( 'div', '', dl ); el( 'dt', '', g, t ); el( 'dd', '', g, x ); }
+-	const f = g => () => { d.remove(); g(); }, pontos = () => { const q = progresso.sobra( id ); sobe.hidden = ! ( r.subiu > 0 || q > 0 ); sobe.textContent = ( r.subiu > 0 ? `Nível ${r.nivel}! ` : '' ) + ( q ? `${q} ${q === 1 ? 'ponto' : 'pontos'} de status para gastar.` : 'Pontos gastos.' ); }; pontos();
++	// a barra anda do nível em que a missão começou até o de agora
++	const n0 = nivelDoXp( r.xpAntes ).nivel, xp = progresso.d.xp, nb = el( 'b', '', no ), nc = el( 'i', '', el( 'i', 'barrinha', no ) ), t0 = performance.now(), dura = matchMedia( '(prefers-reduced-motion: reduce)' ).matches ? 1 : 500 + Math.min( 1600, ( progresso.nivel - n0 ) * 320 ); el( 'small', '', no, `+${reais( xp - r.xpAntes )} XP nesta missão` + ( r.figurinhas?.length ? '. Ganhou a figurinha ' + r.figurinhas.join( ' e ' ) : '' ) ); let era = n0;
++	const anda = () => { if ( ! no.isConnected ) return; const k = Math.min( 1, ( performance.now() - t0 ) / dura ), x = nivelDoXp( r.xpAntes + ( xp - r.xpAntes ) * k * ( 2 - k ) ); nb.textContent = 'Nível ' + x.nivel; nc.style.scale = ( x.falta ? x.resto / x.falta : 1 ) + ' 1'; if ( x.nivel !== era ) { era = x.nivel; som( 'moeda', Math.min( 7, era - n0 ) ); nb.animate( [ { scale: 1.3 }, { scale: 1 } ], 220 ); } if ( k < 1 ) requestAnimationFrame( anda ); }; anda();
++	const f = g => () => { d.remove(); g(); }, pontos = () => { const q = progresso.sobra( id ), s = progresso.nivel - n0; sobe.hidden = ! ( s || q ); sobe.textContent = ( s ? `Subiu ${s} ${s === 1 ? 'nível' : 'níveis'}! ` : '' ) + ( q ? `${q} ${q === 1 ? 'ponto' : 'pontos'} para gastar.` : 'Pontos gastos.' ); }; pontos();
+ 	if ( r.proxima ) bt( L, 'Próxima missão', f( proxima ) ); bt( L, 'Evoluir', () => { const b = document.activeElement; porCima( id, progresso.sobra( id ) ? 'evoluir' : 'loja', () => { pontos(); b?.focus(); } ); } ); bt( L, 'Soltar na rua', f( livre ) ); bt( L, 'Jogar de novo', f( denovo ) ); troca( L, id ); L.firstChild.focus( { preventScroll: true } ); return d;
+ 
+ }
+@@ -94,6 +112,12 @@ export function abreFim( r, { id, denovo, proxima, livre } ) {
+ export function navega( ac ) {
+ 
+ 	const d = [ ...document.querySelectorAll( '.painel' ) ].at( - 1 ); if ( ! d || J?.entrada.modo !== 'controle' ) return false; const F = [ ...d.querySelectorAll( 'button:not(:disabled), a, input, select' ) ], i = F.indexOf( document.activeElement ), vai = n => F[ ( n + F.length ) % F.length ]?.focus(), a = document.activeElement;
++	const st = a?.closest?.( '.st' ); if ( st ) { // nos status: para cima e para baixo troca de linha, para os lados vai do menos ao mais
++
++		const tira = a.classList.contains( 'menos' ), bt_ = ( l, m ) => l.querySelector( m ? '.menos' : '.mais:not(.menos)' ), outra = ac === 'usa' ? st.previousElementSibling : ac === 'baixo' ? st.nextElementSibling : null;
++		if ( ac === 'usa' || ac === 'baixo' ) { if ( outra ) bt_( outra, tira ).focus(); else vai( F.indexOf( bt_( st, ac === 'usa' ) ) + ( ac === 'usa' ? - 1 : 1 ) ); return true; } if ( ac === 'parceiro2' || ac === 'parceiro1' && ! tira ) { bt_( st, ac === 'parceiro1' ).focus(); return true; }
++
++	}
+ 	if ( ac === 'usa' ) vai( i - 1 ); else if ( ac === 'baixo' ) vai( i + 1 ); else if ( ac === 'pulo' ) a?.click(); else if ( ( ac === 'parceiro1' || ac === 'parceiro2' ) && a?.type === 'range' ) { a[ ac === 'parceiro1' ? 'stepDown' : 'stepUp' ](); a.dispatchEvent( new Event( 'input' ) ); } else if ( ac === 'parceiro1' ) d.querySelector( '.menu .aqui' )?.focus(); else if ( ac === 'parceiro2' ) d.querySelector( '.folha button:not(:disabled), .folha input' )?.focus(); else if ( ac === 'esquiva' ) d.querySelector( '.menu .op' )?.click(); else return false; return true;
+ 
+ }
+diff --git a/src/jogo/principal.js b/src/jogo/principal.js
+index 391f81f..960e21c 100644
+--- a/src/jogo/principal.js
++++ b/src/jogo/principal.js
+@@ -23,7 +23,8 @@ import { Missao, MISSOES } from './missao.js';
+ import { Diretor } from './diretor.js';
+ import { Tutorial } from './tutorial.js';
+ import { progresso } from './progresso.js';
+-import { tintaDeLuta } from './contas.js';
++import { tintaDeLuta, xpDoFim } from './contas.js';
++import { Evolucao, recebe } from './evolucao.js';
+ import { abrePausa, abreFim, liga, navega } from './paineis.js';
+ import { Bonus, statusDeLuta } from './figurinhas.js';
+ import { aplica } from './opcoes.js';
+@@ -60,11 +61,11 @@ async function comeca() {
+ 	const Cidade_ = await cidadeVem, [ cidade, pers ] = await Promise.all( [ Cidade_.cria( r, { hora, qualidade: capricho, aviso: avisa( 'cidade', .35 ), lugar: MISSOES[ n0 ]?.lugar } ), traz( id, { leve: J.leve, aviso: avisa( 'pers', .35 ) } ) ] ); J.cidade = cidade;
+ 	const fx = new Fx( cidade.cena, cidade.luz ?? 4 ), imagem = J.imagem = new Imagem( r, cidade.cena, cam, { capricho, brilho: GRAF.brilho } ); J.nitidez = new Nitidez( x => imagem.nitidez( x / NITIDEZ ), { max: NITIDEZ, min: Math.min( .6, NITIDEZ * .7 ), passo: Math.max( .15, NITIDEZ * .11 ) } ); if ( CELULAR && NITIDEZ >= 1 ) J.nitidez.vai( 1, 3 ); imagem.hora( hora, cidade.exposicao, cidade.ar ); const camera3 = new CameraAcao( cam, cidade );
+ 	const M = J.mundo = new Mundo( { renderer: r, cidade, camera: cam, camera3, musica, sons, fx, imagem, entrada: J.entrada } ); cidade.cena.add( pers.grupo ); pers.ambiente( cidade.ambiente ); M.inimigos = await ( await inimigosVem ).cria( M, avisa( 'haters', .2 ) ); M.itens = new Itens( M ); const eu = J.eu = new Jogador( M, pers, { status: statusDeLuta( id ), arma: progresso.de( id ).arma } ); M.dono = id; M.jogador = eu; M.lutadores.push( eu ); M.vai( M.casa( MISSOES[ n0 ]?.lugar ) ); await Promise.all( [ cidade.carregaPerto?.( eu.pos ) ] );
+-	M.qualidade = capricho; M.teto = GRAF.teto; M.poderes = new PoderesDoJogo( await poderesVem, M, { personagem: x => traz( x, { leve: J.leve } ), troca } ); if ( M.poderes.r ) M.poderes.r.depois = []; const hud = J.hud = new Hud( $( '#hud' ), $( '#toque' ), M ); M.hud = hud; hud.veste( eu, progresso.nivel ); await M.poderes.prepara( id, pers ); new Bonus( M ); aplica( J ); liga( J ); J.entrada.trocou = m => hud.modo( m ); J.entrada.toque( $( '#toque' ), $( '#toque .manche' ) );
++	recebe(); new Evolucao( M ); M.qualidade = capricho; M.teto = GRAF.teto; M.poderes = new PoderesDoJogo( await poderesVem, M, { personagem: x => traz( x, { leve: J.leve } ), troca } ); if ( M.poderes.r ) M.poderes.r.depois = []; const hud = J.hud = new Hud( $( '#hud' ), $( '#toque' ), M ); M.hud = hud; hud.veste( eu ); await M.poderes.prepara( id, pers ); new Bonus( M ); M.diretor = new Diretor( M ); M.diretor.prepara(); aplica( J ); liga( J ); J.entrada.trocou = m => hud.modo( m ); J.entrada.toque( $( '#toque' ), $( '#toque .manche' ) );
+ 	M.aoPerder = () => { hud.grande( 'CAIU A CONEXÃO', 'Voltando em 2 segundos', 2, 'ruim' ); musica.abafa( 3, 500 ); const t = M.t; const volta = () => { if ( M.t - t < 2 ) { M.emBatidas( .25, volta ); return; } const casa = M.roteiro?.casa; eu.volta( casa?.pos ?? M.ponto( 2.5 ), casa?.rumo ); if ( casa ) M.vai( casa ); M.roteiro?.voltou?.(); }; M.emBatidas( 1, volta ); };
+ 	quadro( 1 / 60, false ); await ensaia( r, cidade.cena, () => imagem.desenha() ); cidade.espelhou = false; avisa( 'fim', .1 )( 1 ); quadro( 1 / 60 ); semTravar( r ); self.__cedo?.pronto();
+ 	Promise.resolve( M.poderes.r?.resto?.( g => imagem.prepara( g ) ) ).catch( e => console.warn( 'corpo não chegou:', e ) ).then( () => cidade.capricha?.() ).catch( e => console.warn( 'a rua cheia não chegou, segue a leve:', e ) ); if ( ! TESTE ) r.setAnimationLoop( laco ); const bt = capa.querySelector( '.entrar' ); capa.querySelector( '.barra' ).hidden = true; bt.hidden = false;
+-	const entra = () => { if ( J.dentro ) return; J.dentro = true; J.entrada.ouve = null; J.entrada.ligada = true; J.entrada.fila.length = 0; musica.liga().then( () => sons.aquece() ); capa.classList.add( 'saindo' ); setTimeout( () => { capa.hidden = true; }, 460 ); $( '#hud' ).hidden = false; hud.modo( J.entrada.modo ); M.diretor = new Diretor( M ); if ( Q.has( 'livre' ) ) livre(); else if ( faltaAula() ) tutorial( ! Object.keys( progresso.d.aulas ?? {} ).length ); else missao( daVez() ); if ( J.entrada.modo === 'toque' ) document.documentElement.requestFullscreen?.( { navigationUI: 'hide' } )?.then?.( () => screen.orientation?.lock?.( 'landscape' ).catch( () => {} ) )?.catch?.( () => {} ); };
++	const entra = () => { if ( J.dentro ) return; J.dentro = true; J.entrada.ouve = null; J.entrada.ligada = true; J.entrada.fila.length = 0; musica.liga().then( () => sons.aquece() ); capa.classList.add( 'saindo' ); setTimeout( () => { capa.hidden = true; }, 460 ); $( '#hud' ).hidden = false; hud.modo( J.entrada.modo ); if ( Q.has( 'livre' ) ) livre(); else if ( faltaAula() ) tutorial( ! Object.keys( progresso.d.aulas ?? {} ).length ); else missao( daVez() ); if ( J.entrada.modo === 'toque' ) document.documentElement.requestFullscreen?.( { navigationUI: 'hide' } )?.then?.( () => screen.orientation?.lock?.( 'landscape' ).catch( () => {} ) )?.catch?.( () => {} ); };
+ 	J.entra = entra; bt.addEventListener( 'click', entra ); J.entrada.ouve = a => { if ( a !== 'pausa' ) entra(); return true; }; bt.focus( { preventScroll: true } ); document.addEventListener( 'visibilitychange', () => { if ( document.hidden && J.dentro ) pausa( true ); } ); document.title = 'pronto'; if ( TESTE ) window.__jogo = J; setTimeout( () => { if ( ! TESTE ) document.title = ELENCO[ id ].nome + ' ao vivo: HATE RUSH Perdizes'; }, 50 );
+ 
+ }
+@@ -73,16 +74,17 @@ async function comeca() {
+ 
+ const daVez = () => Math.min( progresso.d.missao, Math.max( ...Object.keys( MISSOES ).map( Number ) ) );
+ /** troca de corpo no meio da luta: B3NNY vira BENNET e volta */
+-function troca( q, pers ) { const M = J.mundo; q.pers.grupo.visible = false; if ( ! pers.grupo.parent ) M.cena.add( pers.grupo ); pers.grupo.visible = true; q.veste( pers ); q.desenha( 0, M.bat ); if ( q === M.jogador ) J.hud.veste( q, progresso.nivel ); }
+-function recomeca() { const M = J.mundo; M.roteiro?.descarta?.(); M.bat = J.musica.batida(); M.inimigos.limpa(); M.itens.limpa(); M.golpesVindo.length = M.tiros.length = 0; M.calor = 0; M.melhorNota = 0; M.moedas = 0; M.camera3.cena = null; M.diretor.livre = false; M.diretor.ev = null; if ( J.eu.estado === 'vence' ) J.eu.muda( 'livre' ); J.eu.vida = J.eu.vidaMax; J.hud.vida(); }
++function troca( q, pers ) { const M = J.mundo; q.pers.grupo.visible = false; if ( ! pers.grupo.parent ) M.cena.add( pers.grupo ); pers.grupo.visible = true; q.veste( pers ); q.desenha( 0, M.bat ); if ( q === M.jogador ) J.hud.veste( q ); }
++function recomeca() { const M = J.mundo; M.roteiro?.descarta?.(); M.bat = J.musica.batida(); M.inimigos.limpa(); M.itens.limpa(); M.golpesVindo.length = M.tiros.length = 0; M.calor = 0; M.melhorNota = 0; M.moedas = 0; M.xpAntes = progresso.d.xp; M.camera3.cena = null; M.diretor.livre = false; M.diretor.ev = null; if ( J.eu.estado === 'vence' ) J.eu.muda( 'livre' ); J.eu.vida = J.eu.vidaMax; J.hud.vida(); }
+ /** o tutorial vem logo depois da escolha. Quem já aprendeu com outro personagem só vê os poderes do novo */
+ const faltaAula = () => Q.has( 'aula' ) || ! TESTE && ! progresso.d.aulas?.[ id ];
+-function tutorial( todo = true ) { recomeca(); const M = J.mundo; M.roteiro = new Tutorial( M, { so: todo ? null : [ 'poderes', 'especial' ], fim: () => missao( daVez() ) } ); M.roteiro.comeca(); }
+-function missao( n ) { recomeca(); const M = J.mundo; M.roteiro = new Missao( M, n, { fim: fimDaMissao } ); M.roteiro.comeca(); }
+-function livre() { recomeca(); const M = J.mundo; M.roteiro = M.diretor; M.diretor.soltaRua(); }
++function tutorial( todo = true ) { recomeca(); const M = J.mundo; M.roteiro = new Tutorial( M, { so: todo ? null : [ 'poderes', 'especial' ], fim: () => missao( daVez() ) } ); M.roteiro.comeca(); J.hud.evolucao(); }
++function missao( n ) { recomeca(); const M = J.mundo; M.roteiro = new Missao( M, n, { fim: fimDaMissao } ); M.roteiro.comeca(); J.hud.evolucao(); }
++function livre() { recomeca(); const M = J.mundo; M.roteiro = M.diretor; M.diretor.soltaRua(); J.hud.evolucao(); }
+ function fimDaMissao( r ) {
+ 
+-	const M = J.mundo; r.moedas += M.moedas ?? 0; progresso.moedas( r.moedas ); const subiu = progresso.ganha( progresso.d.missao > r.missao ? r.xp * .25 : r.xp ); progresso.d.missao = Math.max( progresso.d.missao, r.missao + 1 ); progresso.salva(); r.subiu = subiu; r.nivel = progresso.nivel; r.proxima = MISSOES[ r.missao + 1 ] ? r.missao + 1 : null; document.exitPointerLock?.(); J.entrada.ligada = false; J.entrada.ouve = () => true;
++	const M = J.mundo; progresso.moedas( r.moedas ); progresso.ganha( xpDoFim( r.missao, progresso.nivel, r.nota ) ); const G = recebe(); if ( progresso.d.opcoes.sozinho ) progresso.distribui( id ); M.bonus.le(); M.diretor.prepara(); progresso.d.missao = Math.max( progresso.d.missao, r.missao + 1 ); progresso.salva(); r.moedas += ( M.moedas ?? 0 ) + G.moedas; r.figurinhas = G.figurinhas; r.xpAntes = M.xpAntes; // o que caiu no chão e a experiência de cada hater já foram guardados na hora
++	r.proxima = MISSOES[ r.missao + 1 ] ? r.missao + 1 : null; document.exitPointerLock?.(); J.entrada.ligada = false; J.entrada.ouve = () => true;
+ 	J.fim = abreFim( r, { id, denovo: () => { solta(); missao( r.missao ); }, proxima: () => { solta(); missao( r.proxima ); }, livre: () => { solta(); livre(); } } );
+ 
+ }
+@@ -91,10 +93,11 @@ function solta() { J.fim = null; J.entrada.ouve = null; J.entrada.ligada = true;
+ // ───────────── pausa
+ 
+ let painel = null;
+-function pausa( sim ) {
++/** aba: abre direto numa folha (o aviso de pontos e a tecla E vão para Evoluir) */
++function pausa( sim, aba ) {
+ 
+-	if ( ! J.dentro || J.fim || sim === !! painel ) return; const M = J.mundo; if ( sim ) { M.pausado = true; J.musica.dorme(); document.exitPointerLock?.(); J.entrada.ligada = false; J.entrada.ouve = ac => { if ( ac === 'pausa' ) pausa( false ); else navega( ac ); return true; }; painel = abrePausa( J, id, () => pausa( false ) ); }
+-	else { painel.remove(); painel = null; J.musica.acorda(); M.pausado = false; J.entrada.ligada = true; J.entrada.ouve = null; J.entrada.soltaTudo(); }
++	if ( ! J.dentro || J.fim || sim === !! painel ) return; const M = J.mundo; if ( sim ) { M.pausado = true; J.musica.dorme(); document.exitPointerLock?.(); J.entrada.ligada = false; J.entrada.ouve = ac => { if ( ac === 'pausa' || ac === 'evoluir' && ! painel.evoluir() ) pausa( false ); else if ( ac !== 'evoluir' ) navega( ac ); return true; }; painel = abrePausa( J, id, () => pausa( false ), aba ); M.diretor.prepara(); }
++	else { painel.remove(); painel = null; J.musica.acorda(); M.pausado = false; J.entrada.ligada = true; J.entrada.ouve = null; J.entrada.soltaTudo(); J.hud.evolucao(); J.hud.vida(); }
+ 
+ }
+ 
+@@ -108,7 +111,7 @@ function quadro( dt, desenha = true ) {
+ 	const M = J.mundo, E = J.entrada, j = J.eu, c = M.camera3; if ( M.pausado ) E.atualiza( dt ); else {
+ 
+ 		E.atualiza( dt ); const m = E.move, n = Math.hypot( m.x, m.y ), d = j.dir; const s = Math.sin( c.giro ), k = Math.cos( c.giro ); d.n = J.dentro ? Math.min( 1, n ) : 0; if ( n > .01 ) { d.x = ( s * m.y - k * m.x ) / n; d.z = ( k * m.y + s * m.x ) / n; }
+-		if ( J.dentro ) for ( const a of E.fila ) { if ( a.a === 'pausa' ) { E.fila.length = 0; pausa( true ); break; } if ( a.a === 'pula' || a.a === 'usa' && E.modo === 'controle' && M.roteiro?.pula ) M.roteiro?.pula?.(); else if ( a.a[ 0 ] === '-' ) j.solta( a.a.slice( 1 ) ); else if ( a.a !== 'mic' && ! a.a.startsWith( 'parceiro' ) ) j.aperta( a.a, J.musica.batida( a.ms ) - j.calibra / 1000 / M.spb ); else M.acao?.( a.a ); } E.fila.length = 0; if ( M.pausado ) return;
++		if ( J.dentro ) for ( const a of E.fila ) { if ( a.a === 'pausa' ) { E.fila.length = 0; pausa( true ); break; } if ( a.a === 'evoluir' || a.a === 'parceiro2' && E.modo === 'controle' ) { if ( ! M.roteiro?.poderes && progresso.sobra( id ) ) { E.fila.length = 0; pausa( true, 'evoluir' ); break; } M.hud.dica( 'SEM PONTOS AGORA' ); continue; } if ( a.a === 'pula' || a.a === 'usa' && E.modo === 'controle' && M.roteiro?.pula ) M.roteiro?.pula?.(); else if ( a.a[ 0 ] === '-' ) j.solta( a.a.slice( 1 ) ); else if ( a.a !== 'mic' && ! a.a.startsWith( 'parceiro' ) ) j.aperta( a.a, J.musica.batida( a.ms ) - j.calibra / 1000 / M.spb ); else M.acao?.( a.a ); } E.fila.length = 0; if ( M.pausado ) return;
+ 		M.passo( dt ); if ( J.dentro && ! M.roteiro?.poderes ) M.diretor.atualiza( dt ); if ( ! J.dentro ) c.giro += dt * .12; c.atualiza( dt, M.bat, j, J.dentro ? E.olha : olha0, j.trava, M.briga, ritmo.golpe ); U.batida.value = ritmo.golpe; M.cidade.atualiza( dt, J.cam ); M.cidade.segue( j.pos ); for ( const l of M.lutadores ) if ( l.pers ) { l.pers.rosto( dt, J.cam ); l.pers.carga?.passo( l.pers.t ); } if ( J.dentro ) J.hud.atualiza( dt );
+ 
+ 	}
+diff --git a/src/jogo/progresso.js b/src/jogo/progresso.js
+index 67d69b0..487ff4f 100644
+--- a/src/jogo/progresso.js
++++ b/src/jogo/progresso.js
+@@ -1,24 +1,37 @@
+ // O que fica guardado no navegador: nível, pontos, moedas, figurinhas, missão e opções. Sem internet e sem conta.
+ import { ELENCO } from '../elenco/dados.js';
+-import { nivelDoXp, PONTOS_POR_NIVEL, TETO } from './contas.js';
++import { nivelDoXp, PONTOS_POR_NIVEL, TETO, ESPACOS } from './contas.js';
+ 
+-const CHAVE = 'hate-rush-perdizes', NOVO = () => ( { v: 1, xp: 0, moedas: 0, missao: 1, gente: {}, figurinhas: {}, usadas: [], dupla: [], recordes: {}, opcoes: { musica: .8, efeitos: .9, tremor: 1, borrao: 1, calibra: 0, sens: 1, umBotao: false, daltonico: false, legenda: true, metronomo: false, streamer: false, vibra: true, qualidade: 'auto' } } );
+-let d = null; const junta = ( a, b ) => { for ( const k in b ) if ( b[ k ] && typeof b[ k ] === 'object' && ! Array.isArray( b[ k ] ) && a[ k ] && typeof a[ k ] === 'object' ) junta( a[ k ], b[ k ] ); else if ( typeof a[ k ] === typeof b[ k ] || a[ k ] === undefined ) a[ k ] = b[ k ]; return a; };
++const CHAVE = 'hate-rush-perdizes', NOVO = () => ( { v: 1, xp: 0, moedas: 0, missao: 1, premio: 1, gente: {}, figurinhas: {}, usadas: [], dupla: [], recordes: {}, opcoes: { musica: .8, efeitos: .9, tremor: 1, borrao: 1, calibra: 0, sens: 1, umBotao: false, daltonico: false, legenda: true, metronomo: false, streamer: false, vibra: true, qualidade: 'auto', sozinho: false } } );
++const PESO = [ 3, 3, 2, 1, 1, 1.5 ]; // quem pede para o jogo distribuir: vida e força na frente
++let d = null, tempo = 0; const junta = ( a, b ) => { for ( const k in b ) if ( b[ k ] && typeof b[ k ] === 'object' && ! Array.isArray( b[ k ] ) && a[ k ] && typeof a[ k ] === 'object' ) junta( a[ k ], b[ k ] ); else if ( typeof a[ k ] === typeof b[ k ] || a[ k ] === undefined ) a[ k ] = b[ k ]; return a; };
+ 
+ export const progresso = {
+ 
+ 	get d() { if ( ! d ) { d = NOVO(); try { junta( d, JSON.parse( localStorage.getItem( CHAVE ) ?? '{}' ) ); } catch { /* guardado estragado: começa do zero */ } if ( d.figurinhas.dupla ) { d.moedas += 260; delete d.figurinhas.dupla; } d.usadas = d.usadas.filter( x => x !== 'dupla' ); } return d; },
+-	salva() { try { localStorage.setItem( CHAVE, JSON.stringify( this.d ) ); } catch { /* navegador sem espaço ou em modo anônimo */ } },
++	salva() { clearTimeout( tempo ); tempo = 0; try { localStorage.setItem( CHAVE, JSON.stringify( this.d ) ); } catch { /* navegador sem espaço ou em modo anônimo */ } },
++	/** no meio da luta: junta o que mudou e grava de uma vez, 1 segundo e meio depois */
++	guarda() { tempo ||= setTimeout( () => this.salva(), 1500 ); },
++	/** saindo da página: o que ainda não foi gravado vai agora */
++	descarrega() { if ( tempo ) this.salva(); },
+ 	/** o nível é do jogador e vale para o elenco todo; os pontos cada personagem gasta do seu jeito */
+ 	get nivel() { return nivelDoXp( this.d.xp ).nivel; },
+ 	de( id ) { return this.d.gente[ id ] ??= { pontos: [ 0, 0, 0, 0, 0, 0 ], arma: 0, poderes: [ 1, 1, 1, 1, 1 ] }; },
+ 	status( id ) { const p = this.de( id ).pontos; return ELENCO[ id ].status.map( ( x, i ) => Math.min( TETO, x + ( p[ i ] ?? 0 ) ) ); },
+-	sobra( id ) { return ( this.nivel - 1 ) * PONTOS_POR_NIVEL - this.de( id ).pontos.reduce( ( a, b ) => a + b, 0 ); },
+-	gasta( id, i ) { if ( this.sobra( id ) <= 0 || this.status( id )[ i ] >= TETO ) return false; this.de( id ).pontos[ i ] ++; this.salva(); return true; },
++	gastos( id ) { return this.de( id ).pontos.reduce( ( a, b ) => a + b, 0 ); },
++	/** pontos que ainda dá para gastar: com todos os status no teto, não sobra nada pendurado */
++	sobra( id ) { const cabe = this.status( id ).reduce( ( a, s ) => a + Math.max( 0, TETO - s ), 0 ); return Math.max( 0, Math.min( cabe, ( this.nivel - 1 ) * PONTOS_POR_NIVEL - this.gastos( id ) ) ); },
++	gasta( id, i ) { if ( this.sobra( id ) <= 0 || this.status( id )[ i ] >= TETO ) return false; this.de( id ).pontos[ i ] ++; this.guarda(); return true; },
++	/** tira um ponto de um status, ou todos de uma vez: refazer é de graça */
++	devolve( id, i ) { const p = this.de( id ).pontos; if ( i === undefined ) p.fill( 0 ); else if ( p[ i ] > 0 ) p[ i ] --; else return false; this.guarda(); return true; },
++	/** gasta tudo sozinho: cada ponto vai para onde faz mais falta, puxando para o que o personagem já tem de bom */
++	distribui( id ) { const p = this.de( id ).pontos, B = ELENCO[ id ].status; for ( let q = this.sobra( id ); q > 0; q -- ) { let m = - 1, n = 0; for ( let i = 0; i < 6; i ++ ) { const k = ( PESO[ i ] + B[ i ] * .15 ) / ( p[ i ] + 1 ); if ( B[ i ] + p[ i ] < TETO && k > n ) { n = k; m = i; } } if ( m < 0 ) break; p[ m ] ++; } this.guarda(); },
+ 	/** soma experiência e devolve quantos níveis subiu */
+-	ganha( xp ) { const n = this.nivel; this.d.xp += Math.round( xp ); this.salva(); return this.nivel - n; },
++	ganha( xp ) { const n = this.nivel; this.d.xp += Math.round( xp ); this.guarda(); return this.nivel - n; },
+ 	moedas( q ) { this.d.moedas = Math.max( 0, this.d.moedas + q ); return this.d.moedas; },
+-	figurinha( id ) { this.d.figurinhas[ id ] = ( this.d.figurinhas[ id ] ?? 0 ) + 1; this.salva(); },
++	/** ganha uma figurinha. Com espaço livre, ela já começa valendo */
++	figurinha( id ) { const d = this.d; if ( ! d.figurinhas[ id ] && d.usadas.length < ESPACOS && ! d.usadas.includes( id ) ) d.usadas.push( id ); d.figurinhas[ id ] = ( d.figurinhas[ id ] ?? 0 ) + 1; this.salva(); },
+ 	usa( id ) { return this.d.usadas.includes( id ); }
+ 
+ };
++addEventListener( 'pagehide', () => progresso.descarrega() ); document.addEventListener( 'visibilitychange', () => { if ( document.hidden ) progresso.descarrega(); } );
